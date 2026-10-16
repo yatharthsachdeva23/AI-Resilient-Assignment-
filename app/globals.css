@@ -1,0 +1,43 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  --background: #090d16;
+  --foreground: #f1f5f9;
+}
+
+body {
+  color: var(--foreground);
+  background: var(--background);
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+/* Subtle micro-animation to disrupt phone camera rolling shutters and 1 FPS video capture */
+@keyframes micro-shimmer {
+  0% { opacity: 0.985; transform: translateY(0px); }
+  50% { opacity: 1; transform: translateY(0.15px); }
+  100% { opacity: 0.985; transform: translateY(0px); }
+}
+
+.camera-shimmer {
+  animation: micro-shimmer 0.08s infinite ease-in-out;
+}
+
+/* Custom scrollbars */
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+::-webkit-scrollbar-track {
+  background: #0f172a;
+}
+::-webkit-scrollbar-thumb {
+  background: #334155;
+  border-radius: 4px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: #475569;
+}
