@@ -12,9 +12,16 @@ export async function POST(req: NextRequest) {
     }
 
     const cleanRoll = rollNumber.trim().toUpperCase();
-    const student = Storage.getStudent(cleanRoll);
+    let student = Storage.getStudent(cleanRoll);
     if (!student) {
-      return NextResponse.json({ error: "No active session for this roll number" }, { status: 404 });
+      student = Storage.registerSession({
+        rollNumber: cleanRoll,
+        studentName: "Student (" + cleanRoll + ")",
+        deviceId: "session_" + cleanRoll,
+        ipAddress: "127.0.0.1",
+        userAgent: "Browser",
+        startedAt: new Date().toISOString(),
+      });
     }
 
     // Handle security strike logging (tab blur / focus loss)
