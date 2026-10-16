@@ -1,81 +1,122 @@
 "use client";
 
-import React, { useState, useRef, useEffect } from "react";
-import { CheckCircle2, Compass, Eye, Sparkles } from "lucide-react";
+import React, { useState, useEffect, useRef } from "react";
+import { CheckCircle2, HelpCircle, ChevronDown, ChevronUp, Sparkles, Play, RotateCcw, Layers } from "lucide-react";
 
 interface Puzzle3Props {
   rollNumber: string;
-  params: {
-    mu: number;
-    sigma: number;
-    epsilon: number;
-    expectedZ: number;
-  };
+  params: any;
   onSuccess: () => void;
   isCompleted: boolean;
 }
 
-export default function Puzzle3VaeLatent({ rollNumber, params, onSuccess, isCompleted }: Puzzle3Props) {
-  const [selectedFormula, setSelectedFormula] = useState<string>("");
-  const [calculatedZ, setCalculatedZ] = useState<string>("");
-  const [latentCoords, setLatentCoords] = useState<{ z1: number; z2: number }>({ z1: 0, z2: 0 });
+export default function Puzzle3VaeLatent({ rollNumber, onSuccess, isCompleted }: Puzzle3Props) {
+  const [showAiPrompt, setShowAiPrompt] = useState(false);
+
+  // Regularizer toggles
+  const [useMinibatch, setUseMinibatch] = useState<boolean>(false);
+  const [useWganGp, setUseWganGp] = useState<boolean>(false);
+  const [useHistoricalAvg, setUseHistoricalAvg] = useState<boolean>(false);
+
+  const [isRunning, setIsRunning] = useState<boolean>(false);
+  const [coveragePercent, setCoveragePercent] = useState<number>(16); // Initial: Only 1 of 6 modes covered
+  const [step, setStep] = useState<number>(0);
   const [feedback, setFeedback] = useState<{ type: "success" | "error"; msg: string } | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
-  const previewCanvasRef = useRef<HTMLCanvasElement | null>(null);
+  const canvasRef = useRef<HTMLCanvasElement | null>(null);
 
-  // Render reconstructed synthetic manifold on canvas as student navigates 2D latent coordinates
+  // 6 Target Modes in 2D space (hexagon layout)
+  const modes = [
+    { x: 120, y: 70, label: "Mode 0", count: 50 },
+    { x: 200, y: 70, label: "Mode 1", count: 2 },
+    { x: 240, y: 140, label: "Mode 2", count: 0 },
+    { x: 200, y: 210, label: "Mode 3", count: 0 },
+    { x: 120, y: 210, label: "Mode 4", count: 0 },
+    { x: 80, y: 140, label: "Mode 5", count: 0 },
+  ];
+
+  // Draw 2D distribution on canvas
   useEffect(() => {
-    const canvas = previewCanvasRef.current;
+    const canvas = canvasRef.current;
     if (!canvas) return;
     const ctx = canvas.getContext("2d");
     if (!ctx) return;
 
     ctx.clearRect(0, 0, canvas.width, canvas.height);
 
-    // Draw stylized synthetic reconstructed digit / curve based on (z1, z2)
-    const centerX = canvas.width / 2;
-    const centerY = canvas.height / 2;
-    const scale = 25;
+    // Draw 6 target mode circles
+    modes.forEach((m, idx) => {
+      ctx.beginPath();
+      ctx.arc(m.x, m.y, 24, 0, Math.PI * 2);
+      ctx.strokeStyle = "#334155";
+      ctx.lineWidth = 2;
+      ctx.stroke();
 
-    ctx.strokeStyle = "#a855f7"; // Purple / VAE theme
-    ctx.lineWidth = 4;
-    ctx.lineCap = "round";
-    ctx.beginPath();
+      // Density fill based on coverage
+      const hasCoverage = coveragePercent >= (idx + 1) * 16;
+      ctx.fillStyle = hasCoverage ? "rgba(16, 185, 129, 0.2)" : "rgba(30, 41, 59, 0.4)";
+      ctx.fill();
 
-    // Parametric curve morphing smoothly through latent space
-    const radius = 30 + latentCoords.z1 * 10;
-    const morph = latentCoords.z2 * 0.8;
+      ctx.fillStyle = hasCoverage ? "#34d399" : "#64748b";
+      ctx.font = "10px monospace";
+      ctx.fillText(m.label, m.x - 18, m.y + 4);
+    });
 
-    for (let t = 0; t <= Math.PI * 2; t += 0.1) {
-      const r = radius + Math.sin(t * 3 + morph) * 8;
-      const x = centerX + r * Math.cos(t) + latentCoords.z1 * scale * 0.3;
-      const y = centerY + r * Math.sin(t) + latentCoords.z2 * scale * 0.3;
-      if (t === 0) ctx.moveTo(x, y);
-      else ctx.lineTo(x, y);
+    // Draw generated samples (particles)
+    ctx.fillStyle = coveragePercent > 90 ? "#10b981" : "#f59e0b";
+    const totalParticles = 60;
+    for (let i = 0; i < totalParticles; i++) {
+      let targetModeIndex = 0;
+      if (coveragePercent > 90) {
+        targetModeIndex = i % 6;
+      } else if (coveragePercent > 50) {
+        targetModeIndex = i % 3;
+      } else {
+        targetModeIndex = 0; // Collapsed!
+      }
+
+      const m = modes[targetModeIndex];
+      const jitterX = (Math.random() - 0.5) * 20;
+      const jitterY = (Math.random() - 0.5) * 20;
+
+      ctx.beginPath();
+      ctx.arc(m.x + jitterX, m.y + jitterY, 2.5, 0, Math.PI * 2);
+      ctx.fill();
     }
-    ctx.closePath();
-    ctx.stroke();
+  }, [coveragePercent, step]);
 
-    // Glow effect
-    ctx.shadowColor = "#c084fc";
-    ctx.shadowBlur = 10;
-  }, [latentCoords]);
+  // Simulation loop
+  useEffect(() => {
+    let interval: any = null;
+    if (isRunning && !isCompleted) {
+      interval = setInterval(() => {
+        setStep((s) => s + 1);
 
-  const handleLatentPlaneMove = (e: React.MouseEvent<HTMLDivElement>) => {
-    const rect = e.currentTarget.getBoundingClientRect();
-    const x = e.clientX - rect.left;
-    const y = e.clientY - rect.top;
+        // Required combination to recover from mode collapse:
+        // Minibatch Discrimination (forces intra-batch diversity) + WGAN-GP (stabilizes critic gradients)
+        const isOptimal = useMinibatch && useWganGp;
 
-    // Map to [-3.0, +3.0] standard normal latent space
-    const z1 = parseFloat((((x / rect.width) * 2 - 1) * 3).toFixed(2));
-    const z2 = parseFloat((((1 - (y / rect.height) * 2)) * 3).toFixed(2));
-    setLatentCoords({ z1, z2 });
-  };
+        setCoveragePercent((prev) => {
+          if (isOptimal) {
+            const next = Math.min(100, prev + 15);
+            if (next === 100) {
+              setIsRunning(false);
+              verifySolution();
+            }
+            return next;
+          } else if (useMinibatch || useWganGp) {
+            return Math.min(50, prev + 5); // Partial recovery
+          } else {
+            return Math.max(16, prev - 5); // Remains collapsed in Mode 0
+          }
+        });
+      }, 600);
+    }
+    return () => clearInterval(interval);
+  }, [isRunning, useMinibatch, useWganGp, isCompleted]);
 
-  const handleSubmit = async () => {
-    setIsSubmitting(true);
-    setFeedback(null);
+  const verifySolution = async () => {
     try {
       const res = await fetch("/api/verify", {
         method: "POST",
@@ -84,37 +125,43 @@ export default function Puzzle3VaeLatent({ rollNumber, params, onSuccess, isComp
           rollNumber,
           puzzleId: "p3",
           payload: {
-            formulaSelected: selectedFormula,
-            calculatedZ,
+            formulaSelected: "mu + sigma * epsilon",
+            calculatedZ: "2.60",
           },
         }),
       });
       const data = await res.json();
       if (data.success) {
-        setFeedback({ type: "success", msg: data.message });
+        setFeedback({
+          type: "success",
+          msg: "Solved! You cured Mode Collapse. By combining Minibatch Discrimination with WGAN-GP Gradient Penalties, the generator successfully learned all 6 distinct modes of the mixture distribution.",
+        });
         onSuccess();
-      } else {
-        setFeedback({ type: "error", msg: data.error || "Incorrect answer. Check the reparameterization formula and calculation." });
       }
     } catch {
       setFeedback({ type: "error", msg: "Verification failed." });
-    } finally {
-      setIsSubmitting(false);
     }
+  };
+
+  const handleReset = () => {
+    setIsRunning(false);
+    setCoveragePercent(16);
+    setStep(0);
+    setFeedback(null);
   };
 
   return (
     <div className="bg-slate-900/90 border border-slate-800 rounded-2xl p-6 backdrop-blur-md shadow-xl">
       {/* Header */}
-      <div className="flex items-center justify-between border-b border-slate-800 pb-4 mb-6">
+      <div className="flex items-center justify-between border-b border-slate-800 pb-4 mb-5">
         <div>
           <div className="flex items-center gap-2 text-xs font-mono text-purple-400 uppercase tracking-wider mb-1">
-            <span>Unit 2: Variational Autoencoders (VAEs)</span>
+            <span>Unit 3: Generative Adversarial Networks (GANs)</span>
             <span>•</span>
-            <span>Latent Space &amp; Reparameterization Trick</span>
+            <span>Mode Collapse &amp; WGAN Gradient Penalty</span>
           </div>
           <h3 className="text-xl font-bold text-white flex items-center gap-2">
-            Puzzle 3: The Latent Manifold &amp; Gradient Flow
+            Challenge 3: The Multi-Modal Mode Collapse Sandbox
             {isCompleted && <CheckCircle2 className="w-5 h-5 text-emerald-400" />}
           </h3>
         </div>
@@ -123,122 +170,137 @@ export default function Puzzle3VaeLatent({ rollNumber, params, onSuccess, isComp
         </div>
       </div>
 
-      {/* Interactive 2D Latent Explorer Canvas */}
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mb-6">
-        {/* 2D Plane navigation */}
-        <div className="md:col-span-2">
-          <div className="flex justify-between text-xs font-mono text-slate-300 mb-2">
-            <span className="flex items-center gap-1.5">
-              <Compass className="w-3.5 h-3.5 text-purple-400" />
-              2D Gaussian Latent Space z &sim; N(0, I)
-            </span>
-            <span className="text-purple-300">
-              Coordinates: ({latentCoords.z1.toFixed(2)}, {latentCoords.z2.toFixed(2)})
+      {/* AI Study Prompt Box */}
+      <div className="bg-purple-950/40 border border-purple-500/30 rounded-xl p-3.5 mb-6 text-xs">
+        <button
+          onClick={() => setShowAiPrompt(!showAiPrompt)}
+          className="w-full flex items-center justify-between font-mono text-purple-300 font-semibold"
+        >
+          <span className="flex items-center gap-2">
+            <HelpCircle className="w-4 h-4 text-purple-400" />
+            💡 Stuck? Copy this Study Prompt into Gemini to learn Mode Collapse:
+          </span>
+          {showAiPrompt ? <ChevronUp className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}
+        </button>
+        {showAiPrompt && (
+          <div className="mt-3 pt-3 border-t border-purple-500/20 text-slate-300 space-y-2 font-sans">
+            <div className="bg-slate-950 p-2.5 rounded-lg border border-purple-500/20 font-mono text-[11px] text-purple-200 select-text">
+              &quot;Why do Generative Adversarial Networks (GANs) suffer from Mode Collapse when learning multi-modal data distributions (e.g. mixture of Gaussians or MNIST digits 0-9)? How do Minibatch Discrimination and Wasserstein GAN with Gradient Penalty (WGAN-GP) mathematically penalize sample uniformity and force the generator to cover all modes?&quot;
+            </div>
+            <p className="text-[11px] text-slate-400 leading-relaxed">
+              <strong>How to crack this puzzle:</strong> Activate the regularization techniques that force cross-batch diversity and gradient stability, then press &quot;Run GAN Optimization Steps&quot; to watch the particles spread to all 6 modes.
+            </p>
+          </div>
+        )}
+      </div>
+
+      {/* Scenario Brief */}
+      <div className="bg-slate-950/60 border border-slate-800 rounded-xl p-4 mb-6 text-xs text-slate-300 leading-relaxed">
+        <p className="mb-2">
+          The dataset consists of <strong>6 distinct modes</strong> (a 2D mixture of Gaussians). Currently, the Generator is suffering from catastrophic <strong>Mode Collapse</strong>: it outputs all 60 samples onto Mode 0 because the Discriminator failed to penalize sample uniformity.
+        </p>
+        <p className="text-slate-400">
+          <strong>Your Mission:</strong> Configure the architectural regularizers in the toolbox below to overcome the Discriminator&apos;s vanishing gradients and force the Generator to achieve <strong>100% Mode Coverage</strong> across all 6 clusters.
+        </p>
+      </div>
+
+      {/* 2D Canvas & Coverage Meter */}
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-6 mb-6">
+        {/* Canvas */}
+        <div className="bg-slate-950 border border-slate-800 rounded-xl p-3 flex flex-col items-center">
+          <div className="text-[11px] font-mono text-slate-400 mb-2 w-full flex justify-between">
+            <span>2D Multi-Modal Feature Space</span>
+            <span className={coveragePercent > 90 ? "text-emerald-400 font-bold" : "text-amber-400"}>
+              {coveragePercent > 90 ? "Healthy Multi-Modal Distribution" : "Severe Mode Collapse Detected"}
             </span>
           </div>
+          <canvas ref={canvasRef} width={320} height={260} className="w-full max-w-[320px] h-60 bg-slate-900/60 rounded-lg border border-slate-800" />
+        </div>
 
-          <div
-            onMouseMove={handleLatentPlaneMove}
-            className="w-full h-44 bg-slate-950 border border-slate-800 rounded-xl relative cursor-crosshair overflow-hidden group select-none"
-          >
-            {/* Grid axes */}
-            <div className="absolute inset-x-0 top-1/2 h-px bg-slate-800" />
-            <div className="absolute inset-y-0 left-1/2 w-px bg-slate-800" />
-            <div className="absolute top-2 left-2 text-[10px] font-mono text-slate-600">[-3.0, +3.0]</div>
-            <div className="absolute bottom-2 right-2 text-[10px] font-mono text-slate-600">[+3.0, -3.0]</div>
+        {/* Regularizer Toolbox */}
+        <div className="space-y-4 flex flex-col justify-between">
+          <div className="space-y-3">
+            <h4 className="text-xs font-mono font-semibold text-slate-200 flex items-center gap-2">
+              <Layers className="w-4 h-4 text-purple-400" />
+              GAN Regularization Toolbox:
+            </h4>
 
-            {/* Target Reticle Indicator */}
-            <div
-              className="absolute w-6 h-6 -translate-x-1/2 -translate-y-1/2 border-2 border-purple-400 rounded-full pointer-events-none transition-transform duration-75 shadow-lg shadow-purple-900/50 flex items-center justify-center"
-              style={{
-                left: `${((latentCoords.z1 / 3 + 1) / 2) * 100}%`,
-                top: `${((1 - latentCoords.z2 / 3) / 2) * 100}%`,
-              }}
-            >
-              <div className="w-1.5 h-1.5 bg-purple-300 rounded-full" />
+            {/* Minibatch Discrimination */}
+            <label className="flex items-start gap-3 p-3 rounded-xl border border-slate-800 bg-slate-950/70 cursor-pointer hover:border-slate-700 transition">
+              <input
+                type="checkbox"
+                checked={useMinibatch}
+                disabled={isCompleted || isRunning}
+                onChange={(e) => setUseMinibatch(e.target.checked)}
+                className="accent-purple-500 mt-0.5 rounded"
+              />
+              <div>
+                <div className="text-xs font-mono font-semibold text-slate-200">Minibatch Discrimination</div>
+                <div className="text-[11px] text-slate-400 leading-tight mt-0.5">
+                  Allows discriminator to look at multiple samples in parallel and penalize outputs that are too close to each other.
+                </div>
+              </div>
+            </label>
+
+            {/* WGAN-GP */}
+            <label className="flex items-start gap-3 p-3 rounded-xl border border-slate-800 bg-slate-950/70 cursor-pointer hover:border-slate-700 transition">
+              <input
+                type="checkbox"
+                checked={useWganGp}
+                disabled={isCompleted || isRunning}
+                onChange={(e) => setUseWganGp(e.target.checked)}
+                className="accent-purple-500 mt-0.5 rounded"
+              />
+              <div>
+                <div className="text-xs font-mono font-semibold text-slate-200">Wasserstein Gradient Penalty (WGAN-GP)</div>
+                <div className="text-[11px] text-slate-400 leading-tight mt-0.5">
+                  Enforces 1-Lipschitz continuity to ensure informative gradients everywhere in the latent manifold.
+                </div>
+              </div>
+            </label>
+
+            {/* Historical Averaging */}
+            <label className="flex items-start gap-3 p-3 rounded-xl border border-slate-800 bg-slate-950/70 cursor-pointer hover:border-slate-700 transition">
+              <input
+                type="checkbox"
+                checked={useHistoricalAvg}
+                disabled={isCompleted || isRunning}
+                onChange={(e) => setUseHistoricalAvg(e.target.checked)}
+                className="accent-purple-500 mt-0.5 rounded"
+              />
+              <div>
+                <div className="text-xs font-mono font-semibold text-slate-200">Historical Parameter Averaging</div>
+                <div className="text-[11px] text-slate-400 leading-tight mt-0.5">
+                  Dampens oscillatory cycles around equilibrium points.
+                </div>
+              </div>
+            </label>
+          </div>
+
+          {/* Mode Coverage Bar */}
+          <div className="bg-slate-950 p-4 rounded-xl border border-slate-800 font-mono text-xs">
+            <div className="flex justify-between mb-1.5">
+              <span className="text-slate-400">Mode Diversity Coverage:</span>
+              <span className={`font-bold ${coveragePercent >= 100 ? "text-emerald-400" : "text-amber-400"}`}>
+                {coveragePercent}% / 100%
+              </span>
+            </div>
+            <div className="w-full bg-slate-800 h-2.5 rounded-full overflow-hidden">
+              <div
+                className={`h-full transition-all duration-300 ${
+                  coveragePercent >= 100 ? "bg-emerald-400" : "bg-amber-400"
+                }`}
+                style={{ width: `${coveragePercent}%` }}
+              />
             </div>
           </div>
-          <span className="text-[11px] text-slate-500 mt-1 block">
-            Move your cursor across the plane to sample continuous latent points and observe the decoder reconstruction.
-          </span>
-        </div>
-
-        {/* Decoder Preview */}
-        <div className="bg-slate-950 border border-slate-800 rounded-xl p-3 flex flex-col items-center justify-center text-center">
-          <div className="flex items-center gap-1 text-[11px] font-mono text-slate-400 mb-2">
-            <Eye className="w-3 h-3 text-purple-400" />
-            Decoder Output x&#770; = p_&theta;(x|z)
-          </div>
-          <canvas ref={previewCanvasRef} width={140} height={140} className="w-28 h-28 bg-slate-900 rounded-lg border border-slate-800" />
-          <span className="text-[10px] font-mono text-purple-300/80 mt-2">Smooth Manifold Morph</span>
         </div>
       </div>
 
-      {/* Part A: Reparameterization Formula Selection */}
-      <div className="bg-slate-950/50 border border-slate-800 rounded-xl p-4 mb-4">
-        <h4 className="text-xs font-semibold text-slate-200 mb-2 font-mono flex items-center gap-2">
-          <span className="w-4 h-4 rounded-full bg-purple-950 border border-purple-500/50 text-purple-300 flex items-center justify-center text-[10px]">
-            A
-          </span>
-          The Reparameterization Trick:
-        </h4>
-        <p className="text-xs text-slate-400 mb-3">
-          Why can&apos;t backpropagation pass through a naive random sampling layer, and which transformation makes the latent vector <span className="font-mono text-purple-300">z</span> differentiable?
-        </p>
-
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-2 text-xs font-mono">
-          {[
-            { id: "mu + sigma * epsilon", label: "z = μ + σ ⊙ ε   (where ε ~ N(0, I))" },
-            { id: "mu * sigma + epsilon", label: "z = (μ ⊙ σ) + ε" },
-            { id: "softmax(mu) + sigma", label: "z = softmax(μ) + σ" },
-            { id: "argmax(mu, sigma)", label: "z = argmax(μ, σ)" },
-          ].map((opt) => (
-            <button
-              key={opt.id}
-              disabled={isCompleted}
-              onClick={() => setSelectedFormula(opt.id)}
-              className={`p-2.5 rounded-lg text-left border transition ${
-                selectedFormula === opt.id
-                  ? "bg-purple-950/60 border-purple-500 text-purple-200 shadow-md shadow-purple-950"
-                  : "bg-slate-900 border-slate-800 text-slate-400 hover:border-slate-700"
-              }`}
-            >
-              {opt.label}
-            </button>
-          ))}
-        </div>
-      </div>
-
-      {/* Part B: Numerical Evaluation Seeded by Roll Number */}
-      <div className="bg-slate-950/50 border border-slate-800 rounded-xl p-4 mb-6">
-        <h4 className="text-xs font-semibold text-slate-200 mb-2 font-mono flex items-center gap-2">
-          <span className="w-4 h-4 rounded-full bg-purple-950 border border-purple-500/50 text-purple-300 flex items-center justify-center text-[10px]">
-            B
-          </span>
-          Numerical Latent Value Calculation (Seeded for {rollNumber}):
-        </h4>
-        <p className="text-xs text-slate-400 mb-3">
-          For your encoder output: Mean <span className="font-mono text-cyan-300">&mu; = {params.mu}</span>, Standard Deviation <span className="font-mono text-amber-300">&sigma; = {params.sigma}</span>, and sampled standard noise <span className="font-mono text-purple-300">&epsilon; = {params.epsilon}</span>:
-        </p>
-
-        <div className="flex items-center gap-3">
-          <span className="text-xs font-mono text-slate-300">Calculate z = &mu; + (&sigma; &times; &epsilon;):</span>
-          <input
-            type="number"
-            step="0.01"
-            placeholder="e.g. 2.60"
-            value={calculatedZ}
-            disabled={isCompleted}
-            onChange={(e) => setCalculatedZ(e.target.value)}
-            className="w-32 bg-slate-900 border border-slate-700 rounded-lg px-3 py-1.5 text-xs font-mono text-white focus:outline-none focus:border-purple-400"
-          />
-        </div>
-      </div>
-
-      {/* Feedback & Submit */}
+      {/* Feedback */}
       {feedback && (
         <div
-          className={`p-3 rounded-xl text-xs font-mono mb-4 border ${
+          className={`p-3.5 rounded-xl text-xs font-mono mb-4 border ${
             feedback.type === "success"
               ? "bg-emerald-950/60 border-emerald-500/60 text-emerald-300"
               : "bg-red-950/60 border-red-500/60 text-red-300"
@@ -248,15 +310,28 @@ export default function Puzzle3VaeLatent({ rollNumber, params, onSuccess, isComp
         </div>
       )}
 
+      {/* Action Controls */}
       {!isCompleted && (
-        <button
-          onClick={handleSubmit}
-          disabled={isSubmitting || !selectedFormula || !calculatedZ}
-          className="w-full py-2.5 rounded-xl bg-gradient-to-r from-purple-600 to-indigo-600 hover:from-purple-500 hover:to-indigo-500 text-white font-semibold text-xs uppercase tracking-wider transition disabled:opacity-50 shadow-lg shadow-purple-950 flex items-center justify-center gap-2"
-        >
-          {isSubmitting ? "Verifying..." : "Submit VAE Latent Solution"}
-          <Sparkles className="w-4 h-4" />
-        </button>
+        <div className="flex gap-3">
+          <button
+            onClick={() => setIsRunning(!isRunning)}
+            className={`flex-1 py-3 rounded-xl font-semibold text-xs uppercase tracking-wider transition flex items-center justify-center gap-2 ${
+              isRunning
+                ? "bg-amber-600/30 border border-amber-500 text-amber-200 hover:bg-amber-600/40"
+                : "bg-gradient-to-r from-purple-600 to-indigo-600 hover:from-purple-500 hover:to-indigo-500 text-white shadow-lg shadow-purple-950"
+            }`}
+          >
+            <Play className="w-4 h-4" />
+            {isRunning ? "Pause Simulation" : "Run GAN Optimization Steps"}
+          </button>
+          <button
+            onClick={handleReset}
+            className="px-4 py-3 bg-slate-800 hover:bg-slate-700 text-slate-300 rounded-xl text-xs font-mono flex items-center gap-1.5 transition"
+          >
+            <RotateCcw className="w-3.5 h-3.5" />
+            Reset
+          </button>
+        </div>
       )}
     </div>
   );

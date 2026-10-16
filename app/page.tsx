@@ -277,10 +277,10 @@ export default function StudentPortal() {
               {/* Puzzle Navigation Tabs */}
               <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
                 {[
-                  { id: "p1", title: "1. Sampling & Top-K/P", key: "p1Completed", unit: "Unit 1 & 4" },
-                  { id: "p2", title: "2. GAN Stabilizer", key: "p2Completed", unit: "Unit 3" },
-                  { id: "p3", title: "3. VAE Latent Trick", key: "p3Completed", unit: "Unit 2" },
-                  { id: "p4", title: "4. Adversarial Prompt", key: "p4Completed", unit: "Unit 4 & 5" },
+                  { id: "p1", title: "1. Beam Search Maze", key: "p1Completed", unit: "Unit 2 & 4" },
+                  { id: "p2", title: "2. StyleGAN Disentangle", key: "p2Completed", unit: "Unit 3" },
+                  { id: "p3", title: "3. Mode Collapse Sandbox", key: "p3Completed", unit: "Unit 3" },
+                  { id: "p4", title: "4. Adversarial Arena", key: "p4Completed", unit: "Unit 4 & 5" },
                 ].map((tab) => {
                   const isDone = studentProgress?.puzzleProgress?.[tab.key];
                   const isActive = activeTab === tab.id;
