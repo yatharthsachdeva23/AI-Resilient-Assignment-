@@ -5,11 +5,11 @@ import { getStudentPuzzleParams } from "@/lib/seeding";
 export async function POST(req: NextRequest) {
   try {
     const body = await req.json();
-    const { rollNumber, studentName, deviceFingerprint } = body;
+    const { rollNumber, studentName, deviceId } = body;
 
-    if (!rollNumber || !studentName || !deviceFingerprint) {
+    if (!rollNumber || !studentName || !deviceId) {
       return NextResponse.json(
-        { error: "Roll number, Student name, and Device Fingerprint are required." },
+        { error: "Roll number, Student name, and Device ID are required." },
         { status: 400 }
       );
     }
@@ -17,11 +17,11 @@ export async function POST(req: NextRequest) {
     const cleanRoll = rollNumber.trim().toUpperCase();
 
     // Check device locking: Has this device already been used by someone else?
-    const deviceCheck = Storage.isDeviceAssigned(deviceFingerprint, cleanRoll);
+    const deviceCheck = Storage.isDeviceAssigned(deviceId, cleanRoll);
     if (deviceCheck.locked) {
       return NextResponse.json(
         {
-          error: `DEVICE LOCKED: This machine is already permanently bound to student roll number ${deviceCheck.assignedTo}. Each student must take this exam on their own dedicated laptop.`,
+          error: `SESSION LOCKED: This browser/laptop is already registered to student roll number ${deviceCheck.assignedTo}. Each student must take this exam on their own dedicated laptop session.`,
         },
         { status: 403 }
       );
@@ -35,7 +35,7 @@ export async function POST(req: NextRequest) {
     const record = Storage.registerSession({
       rollNumber: cleanRoll,
       studentName: studentName.trim(),
-      deviceFingerprint,
+      deviceId,
       ipAddress: ip.split(",")[0].trim(),
       userAgent,
       startedAt: new Date().toISOString(),

@@ -1,7 +1,7 @@
 export interface StudentRecord {
   rollNumber: string;
   studentName: string;
-  deviceFingerprint: string;
+  deviceId: string;
   ipAddress: string;
   userAgent: string;
   startedAt: string;
@@ -22,7 +22,7 @@ export interface StudentRecord {
 // Global in-memory cache for serverless lifecycle (persists across warm invocations)
 // For permanent production, Supabase or Vercel KV can be plugged in seamlessly.
 const globalRecords: Map<string, StudentRecord> = new Map();
-const fingerprintToRollMap: Map<string, string> = new Map();
+const deviceToRollMap: Map<string, string> = new Map();
 
 export const Storage = {
   getStudent(rollNumber: string): StudentRecord | undefined {
@@ -35,8 +35,8 @@ export const Storage = {
     );
   },
 
-  isDeviceAssigned(fingerprint: string, rollNumber: string): { locked: boolean; assignedTo?: string } {
-    const existingRoll = fingerprintToRollMap.get(fingerprint);
+  isDeviceAssigned(deviceId: string, rollNumber: string): { locked: boolean; assignedTo?: string } {
+    const existingRoll = deviceToRollMap.get(deviceId);
     const cleanRoll = rollNumber.trim().toUpperCase();
     if (existingRoll && existingRoll !== cleanRoll) {
       return { locked: true, assignedTo: existingRoll };
@@ -68,7 +68,7 @@ export const Storage = {
     };
 
     globalRecords.set(cleanRoll, newRecord);
-    fingerprintToRollMap.set(record.deviceFingerprint, cleanRoll);
+    deviceToRollMap.set(record.deviceId, cleanRoll);
     return newRecord;
   },
 
