@@ -52,8 +52,9 @@ export default function Puzzle2GanStabilizer({ rollNumber, onSuccess, isComplete
           rollNumber,
           puzzleId: "p2",
           payload: {
-            consecutiveEpochsInGreen: 5,
-            finalFid: 15.2,
+            currentPose,
+            currentLighting,
+            currentDetail,
           },
         }),
       });
@@ -61,12 +62,17 @@ export default function Puzzle2GanStabilizer({ rollNumber, onSuccess, isComplete
       if (data.success) {
         setFeedback({
           type: "success",
-          msg: "Solved! You successfully decoupled the intermediate W latent space and aligned Pose, Lighting, and Detail simultaneously without cross-attribute corruption.",
+          msg: data.message || "Solved! You successfully decoupled the intermediate W latent space.",
         });
         onSuccess();
+      } else {
+        setFeedback({
+          type: "error",
+          msg: data.error || "Attributes not yet aligned! All three feature gauges must be in the green band.",
+        });
       }
     } catch {
-      setFeedback({ type: "error", msg: "Verification failed." });
+      setFeedback({ type: "error", msg: "Verification request failed." });
     } finally {
       setIsSubmitting(false);
     }

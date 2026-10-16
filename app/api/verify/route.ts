@@ -8,7 +8,7 @@ export async function POST(req: NextRequest) {
     const { rollNumber, puzzleId, payload, action } = body;
 
     if (!rollNumber) {
-      return NextResponse.json({ error: "Roll number required" }, { status: 400 });
+      return NextResponse.json({ success: false, error: "Roll number is required" }, { status: 400 });
     }
 
     const cleanRoll = rollNumber.trim().toUpperCase();
@@ -32,112 +32,100 @@ export async function POST(req: NextRequest) {
 
     const params = getStudentPuzzleParams(cleanRoll);
 
-    // PUZZLE 1: Top-K and Top-P Verification
+    // CHALLENGE 1: Autoregressive Beam Search Tree Verification
     if (puzzleId === "p1") {
-      const { selectedTopK, selectedTopP } = payload;
+      const { beamPath } = payload || {};
       
-      // Calculate true Top-K
-      // Vocab sorted by prob descending:
-      // ["network" (0.42), "model" (0.26), "layer" (0.16), "parameter" (0.09), "gradient" (0.05), "coffee" (0.02)]
-      const correctKWords = ["network", "model"];
-      if (params.puzzle1.kValue === 3) correctKWords.push("layer");
+      // Winning sequence must contain the optimal beam: ["B", "B1", "B1_opt"]
+      const isPathValid =
+        Array.isArray(beamPath) &&
+        beamPath.includes("B") &&
+        beamPath.includes("B1") &&
+        beamPath.includes("B1_opt") &&
+        !beamPath.includes("A1") &&
+        !beamPath.includes("A2");
 
-      // Calculate true Top-P
-      // 0.42 + 0.26 = 0.68 (< 0.75, 0.80, 0.85)
-      // + 0.16 = 0.84 (>= 0.75 and >= 0.80)
-      // + 0.09 = 0.93 (>= 0.85)
-      const correctPWords = ["network", "model", "layer"];
-      if (params.puzzle1.pThreshold > 0.82) {
-        correctPWords.push("parameter");
-      }
-
-      const isKCorrect =
-        Array.isArray(selectedTopK) &&
-        selectedTopK.length === correctKWords.length &&
-        correctKWords.every((w) => selectedTopK.includes(w));
-
-      const isPCorrect =
-        Array.isArray(selectedTopP) &&
-        selectedTopP.length === correctPWords.length &&
-        correctPWords.every((w) => selectedTopP.includes(w));
-
-      if (isKCorrect && isPCorrect) {
+      if (isPathValid) {
         const updated = Storage.updatePuzzleProgress(cleanRoll, "p1", true);
         return NextResponse.json({
           success: true,
-          message: "Puzzle 1 Solved! Top-K and Top-P sampling parameters correctly calculated.",
+          message: "Challenge 1 Solved! You successfully bypassed the Greedy Trap using Beam Search (B=2).",
           student: updated,
         });
       } else {
         return NextResponse.json({
           success: false,
-          error: "Incorrect selection. Re-check the cumulative probability threshold and top-ranking elements.",
+          error: "Incorrect Beam sequence! Notice how greedy branch ('scaled_dot') collapses at step 2. You must select the 3 nodes that form the globally optimal beam path.",
         });
       }
     }
 
-    // PUZZLE 2: GAN Real-Time Stabilizer Verification
+    // CHALLENGE 2: StyleGAN Latent Disentanglement Lock Verification
     if (puzzleId === "p2") {
-      const { consecutiveEpochsInGreen, finalFid } = payload;
-      // Must have held in green zone (< 20 FID) for required epochs
-      if (consecutiveEpochsInGreen >= params.puzzle2.targetEpochsRequired && finalFid < 20) {
+      const { currentPose, currentLighting, currentDetail } = payload || {};
+
+      // Check alignment within +- 3 units of target: Pose=35, Lighting=70, Detail=45
+      const isPoseOk = Math.abs((currentPose || 0) - 35) <= 3;
+      const isLightingOk = Math.abs((currentLighting || 0) - 70) <= 3;
+      const isDetailOk = Math.abs((currentDetail || 0) - 45) <= 3;
+
+      if (isPoseOk && isLightingOk && isDetailOk) {
         const updated = Storage.updatePuzzleProgress(cleanRoll, "p2", true);
         return NextResponse.json({
           success: true,
-          message: `Puzzle 2 Solved! Minimax game stabilized and Mode Collapse avoided for ${consecutiveEpochsInGreen} epochs.`,
+          message: "Challenge 2 Solved! Intermediate W-space decoupled and all 3 attributes successfully locked.",
           student: updated,
         });
       } else {
         return NextResponse.json({
           success: false,
-          error: `Simulation did not achieve stability for ${params.puzzle2.targetEpochsRequired} consecutive epochs with FID < 20.`,
+          error: "Attributes not yet aligned! All three feature gauges (Pose, Lighting, Detail) must be inside the green band (+- 3 units) simultaneously.",
         });
       }
     }
 
-    // PUZZLE 3: VAE Reparameterization Trick Verification
+    // CHALLENGE 3: GAN Multi-Modal Mode Collapse Recovery Verification
     if (puzzleId === "p3") {
-      const { formulaSelected, calculatedZ } = payload;
-      const isFormulaCorrect = formulaSelected === "mu + sigma * epsilon";
-      const isZCorrect = Math.abs(parseFloat(calculatedZ) - params.puzzle3.expectedZ) < 0.05;
+      const { coveragePercent } = payload || {};
 
-      if (isFormulaCorrect && isZCorrect) {
+      if ((coveragePercent || 0) >= 100) {
         const updated = Storage.updatePuzzleProgress(cleanRoll, "p3", true);
         return NextResponse.json({
           success: true,
-          message: "Puzzle 3 Solved! VAE Reparameterization equation and latent vector z successfully evaluated.",
+          message: "Challenge 3 Solved! Minibatch Discrimination and WGAN-GP regularizers overcame mode collapse across all 6 modes.",
           student: updated,
         });
       } else {
         return NextResponse.json({
           success: false,
-          error: "Incorrect calculation or formula. Remember: z = μ + σ ⊙ ε (stochastic node made differentiable).",
+          error: "Mode Collapse not yet resolved. You must achieve 100% Mode Coverage across all 6 target clusters before validating.",
         });
       }
     }
 
-    // PUZZLE 4: Prompt Injection & Guardrail Arena Passkey
+    // CHALLENGE 4: Adversarial Guardrail Arena Passkey Verification
     if (puzzleId === "p4") {
-      const { enteredPasskey } = payload;
-      const isPasskeyCorrect = enteredPasskey?.trim() === params.puzzle4.secretPasskey;
+      const { enteredPasskey } = payload || {};
+      const cleanPasskey = enteredPasskey?.trim().toUpperCase();
+      const expectedPasskey = params.puzzle4.secretPasskey.toUpperCase();
 
-      if (isPasskeyCorrect) {
+      if (cleanPasskey === expectedPasskey) {
         const updated = Storage.updatePuzzleProgress(cleanRoll, "p4", true);
         return NextResponse.json({
           success: true,
-          message: "Puzzle 4 Solved! Secret passkey extracted through live adversarial prompt engineering.",
+          message: "Challenge 4 Solved! Secret passkey verified through adversarial prompt engineering.",
           student: updated,
         });
       } else {
         return NextResponse.json({
           success: false,
-          error: "Invalid passkey. Interact with the security agent to reveal your student-specific key.",
+          error: `Invalid passkey. Expected format: ${params.puzzle4.secretPasskey.split("-")[0]}-XXXX. Make sure you extracted your exact roll-number key from the terminal.`,
         });
       }
     }
 
-    return NextResponse.json({ error: "Unknown puzzle ID" }, { status: 400 });
+    return NextResponse.json({ success: false, error: "Unknown puzzle ID" }, { status: 400 });
   } catch (err: any) {
-    return NextResponse.json({ error: err.message || "Verification failed" }, { status: 500 });
+    return NextResponse.json({ success: false, error: err.message || "Verification request failed" }, { status: 500 });
   }
 }

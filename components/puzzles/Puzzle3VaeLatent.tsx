@@ -125,8 +125,7 @@ export default function Puzzle3VaeLatent({ rollNumber, onSuccess, isCompleted }:
           rollNumber,
           puzzleId: "p3",
           payload: {
-            formulaSelected: "mu + sigma * epsilon",
-            calculatedZ: "2.60",
+            coveragePercent,
           },
         }),
       });
@@ -134,12 +133,17 @@ export default function Puzzle3VaeLatent({ rollNumber, onSuccess, isCompleted }:
       if (data.success) {
         setFeedback({
           type: "success",
-          msg: "Solved! You cured Mode Collapse. By combining Minibatch Discrimination with WGAN-GP Gradient Penalties, the generator successfully learned all 6 distinct modes of the mixture distribution.",
+          msg: data.message || "Solved! You cured Mode Collapse across all 6 modes.",
         });
         onSuccess();
+      } else {
+        setFeedback({
+          type: "error",
+          msg: data.error || "Mode Collapse not yet resolved. Achieve 100% coverage before validating.",
+        });
       }
     } catch {
-      setFeedback({ type: "error", msg: "Verification failed." });
+      setFeedback({ type: "error", msg: "Verification request failed." });
     }
   };
 
@@ -312,24 +316,39 @@ export default function Puzzle3VaeLatent({ rollNumber, onSuccess, isCompleted }:
 
       {/* Action Controls */}
       {!isCompleted && (
-        <div className="flex gap-3">
+        <div className="space-y-3">
+          <div className="flex gap-3">
+            <button
+              onClick={() => setIsRunning(!isRunning)}
+              className={`flex-1 py-3 rounded-xl font-semibold text-xs uppercase tracking-wider transition flex items-center justify-center gap-2 ${
+                isRunning
+                  ? "bg-amber-600/30 border border-amber-500 text-amber-200 hover:bg-amber-600/40"
+                  : "bg-gradient-to-r from-purple-600 to-indigo-600 hover:from-purple-500 hover:to-indigo-500 text-white shadow-lg shadow-purple-950"
+              }`}
+            >
+              <Play className="w-4 h-4" />
+              {isRunning ? "Pause Simulation" : "Run GAN Optimization Steps"}
+            </button>
+            <button
+              onClick={handleReset}
+              className="px-4 py-3 bg-slate-800 hover:bg-slate-700 text-slate-300 rounded-xl text-xs font-mono flex items-center gap-1.5 transition"
+            >
+              <RotateCcw className="w-3.5 h-3.5" />
+              Reset
+            </button>
+          </div>
+
           <button
-            onClick={() => setIsRunning(!isRunning)}
-            className={`flex-1 py-3 rounded-xl font-semibold text-xs uppercase tracking-wider transition flex items-center justify-center gap-2 ${
-              isRunning
-                ? "bg-amber-600/30 border border-amber-500 text-amber-200 hover:bg-amber-600/40"
-                : "bg-gradient-to-r from-purple-600 to-indigo-600 hover:from-purple-500 hover:to-indigo-500 text-white shadow-lg shadow-purple-950"
+            onClick={verifySolution}
+            disabled={coveragePercent < 100}
+            className={`w-full py-3 rounded-xl font-semibold text-xs uppercase tracking-wider transition flex items-center justify-center gap-2 ${
+              coveragePercent >= 100
+                ? "bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white shadow-lg shadow-emerald-950 cursor-pointer"
+                : "bg-slate-800/60 text-slate-500 border border-slate-800 cursor-not-allowed"
             }`}
           >
-            <Play className="w-4 h-4" />
-            {isRunning ? "Pause Simulation" : "Run GAN Optimization Steps"}
-          </button>
-          <button
-            onClick={handleReset}
-            className="px-4 py-3 bg-slate-800 hover:bg-slate-700 text-slate-300 rounded-xl text-xs font-mono flex items-center gap-1.5 transition"
-          >
-            <RotateCcw className="w-3.5 h-3.5" />
-            Reset
+            <Sparkles className="w-4 h-4" />
+            {coveragePercent >= 100 ? "Validate 100% Mode Coverage Solution" : "Reach 100% Coverage to Unlock Validation"}
           </button>
         </div>
       )}
