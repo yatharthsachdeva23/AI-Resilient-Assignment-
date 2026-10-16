@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useState } from "react";
-import { CheckCircle2, GitFork, HelpCircle, ChevronDown, ChevronUp, Sparkles, AlertCircle } from "lucide-react";
+import { CheckCircle2, GitBranch, HelpCircle, ChevronDown, ChevronUp, Sparkles, AlertCircle } from "lucide-react";
 
 interface Puzzle1Props {
   rollNumber: string;
@@ -178,7 +178,7 @@ export default function Puzzle1Sampling({ rollNumber, onSuccess, isCompleted }: 
         {/* Level 1 */}
         <div>
           <div className="text-[11px] text-slate-400 mb-2 flex items-center gap-2">
-            <GitFork className="w-3.5 h-3.5 text-cyan-400" />
+            <GitBranch className="w-3.5 h-3.5 text-cyan-400" />
             <span>STEP 1 CANDIDATES (Top 2 Beams kept):</span>
           </div>
           <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
@@ -214,7 +214,7 @@ export default function Puzzle1Sampling({ rollNumber, onSuccess, isCompleted }: 
         {/* Level 2 */}
         <div>
           <div className="text-[11px] text-slate-400 mb-2 flex items-center gap-2">
-            <GitFork className="w-3.5 h-3.5 text-indigo-400" />
+            <GitBranch className="w-3.5 h-3.5 text-indigo-400" />
             <span>STEP 2 EXPANSIONS (Evaluate Cumulative Log-P = Step 1 + Step 2):</span>
           </div>
           <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
@@ -277,7 +277,7 @@ export default function Puzzle1Sampling({ rollNumber, onSuccess, isCompleted }: 
         {/* Level 3 */}
         <div>
           <div className="text-[11px] text-slate-400 mb-2 flex items-center gap-2">
-            <GitFork className="w-3.5 h-3.5 text-emerald-400" />
+            <GitBranch className="w-3.5 h-3.5 text-emerald-400" />
             <span>STEP 3 TERMINAL BEAMS:</span>
           </div>
           <div className="grid grid-cols-1 md:grid-cols-2 gap-3">

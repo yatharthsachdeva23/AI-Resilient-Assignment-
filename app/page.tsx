@@ -9,7 +9,6 @@ import Puzzle2GanStabilizer from "@/components/puzzles/Puzzle2GanStabilizer";
 import Puzzle3VaeLatent from "@/components/puzzles/Puzzle3VaeLatent";
 import Puzzle4PromptArena from "@/components/puzzles/Puzzle4PromptArena";
 import { GraduationCap, Award, Timer, Shield, CheckCircle, ChevronRight, User } from "lucide-react";
-import confetti from "canvas-confetti";
 
 export default function StudentPortal() {
   const [rollNumber, setRollNumber] = useState("");
@@ -120,11 +119,16 @@ export default function StudentPortal() {
       if (data.student) {
         setStudentProgress(data.student);
         if (data.student.score === 100) {
-          confetti({
-            particleCount: 100,
-            spread: 70,
-            origin: { y: 0.6 },
-          });
+          import("canvas-confetti").then((m) => {
+            const confetti = m.default;
+            if (typeof confetti === "function") {
+              confetti({
+                particleCount: 100,
+                spread: 70,
+                origin: { y: 0.6 },
+              });
+            }
+          }).catch(() => {});
         }
       }
     } catch (e) {
