@@ -12,7 +12,7 @@ export async function POST(req: NextRequest) {
     }
 
     const cleanRoll = rollNumber.trim().toUpperCase();
-    const student = Storage.getStudent(cleanRoll);
+    const student = await Storage.getStudent(cleanRoll);
     const { x, y, z } = placedCoord;
 
     // Retrieve unique VAE target entity and ground-truth coordinates for this student
@@ -45,7 +45,7 @@ export async function POST(req: NextRequest) {
     const effectiveScore = Math.max(0, Math.min(100, Math.round(rawSpatialScore * attemptMultiplier)));
 
     // Record attempt; Storage keeps the maximum score across all attempts (prior scores never risked)
-    const updated = Storage.recordAttempt(cleanRoll, "vae", effectiveScore, {
+    const updated = await Storage.recordAttempt(cleanRoll, "vae", effectiveScore, {
       targetName: studentTarget.name,
       placedCoord: { x, y, z },
       targetCoord: { x: targetX, y: targetY, z: targetZ },

@@ -105,7 +105,7 @@ Return ONLY a valid JSON object with keys "p1" through "p20", where each value h
       });
     }
 
-    const updated = Storage.recordAttempt(cleanRoll, "gan", totalScore, {
+    const updated = await Storage.recordAttempt(cleanRoll, "gan", totalScore, {
       themeTitle: assignment.themeTitle,
       passedCount: checksResult.filter((c) => c.passed).length,
       totalChecks: 20,

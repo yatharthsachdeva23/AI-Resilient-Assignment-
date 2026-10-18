@@ -35,7 +35,7 @@ export async function POST(req: NextRequest) {
     const survivedCount = evaluatedFacts.filter((f) => f.survived).length;
     const score = Math.round((survivedCount / 15) * 100);
 
-    const updated = Storage.recordAttempt(cleanRoll, "lstm", score, {
+    const updated = await Storage.recordAttempt(cleanRoll, "lstm", score, {
       themeTitle: dataset.themeTitle,
       survivedCount,
       totalFacts: 15,

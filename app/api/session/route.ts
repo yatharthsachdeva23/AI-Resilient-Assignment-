@@ -17,7 +17,7 @@ export async function POST(req: NextRequest) {
     const cleanRoll = rollNumber.trim().toUpperCase();
 
     // Check device locking: Has this device already been used by someone else?
-    const deviceCheck = Storage.isDeviceAssigned(deviceId, cleanRoll);
+    const deviceCheck = await Storage.isDeviceAssigned(deviceId, cleanRoll);
     if (deviceCheck.locked) {
       return NextResponse.json(
         {
@@ -32,7 +32,7 @@ export async function POST(req: NextRequest) {
     const userAgent = req.headers.get("user-agent") || "unknown";
 
     // Register or get existing session
-    const record = Storage.registerSession({
+    const record = await Storage.registerSession({
       rollNumber: cleanRoll,
       studentName: studentName.trim(),
       deviceId,
@@ -61,7 +61,7 @@ export async function GET(req: NextRequest) {
     return NextResponse.json({ error: "Roll number required" }, { status: 400 });
   }
 
-  const student = Storage.getStudent(roll);
+  const student = await Storage.getStudent(roll);
   if (!student) {
     return NextResponse.json({ error: "Student not found" }, { status: 404 });
   }

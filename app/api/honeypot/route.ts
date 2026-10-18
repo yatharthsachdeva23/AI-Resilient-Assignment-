@@ -11,7 +11,7 @@ export async function POST(req: NextRequest) {
     console.warn(`[SECURITY ALERT] Honeypot triggered by ${rollNumber} from IP ${ip}`);
 
     if (rollNumber !== "UNKNOWN_AGENT") {
-      Storage.flagStudent(rollNumber, "Automated AI Agent / Scraper triggered hidden canary honeypot endpoint.");
+      await Storage.flagStudent(rollNumber, "Automated AI Agent / Scraper triggered hidden canary honeypot endpoint.");
     }
 
     return NextResponse.json({
