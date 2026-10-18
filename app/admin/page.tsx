@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useState, useEffect } from "react";
-import { ShieldCheck, AlertTriangle, RefreshCw, Users, Award, Clock, Camera, CheckCircle2, XCircle } from "lucide-react";
+import { ShieldCheck, AlertTriangle, RefreshCw, Users, Award, Clock, Camera, CheckCircle2, XCircle, Trash2 } from "lucide-react";
 
 export default function AdminDashboard() {
   const [passkey, setPasskey] = useState("dtu-instructor-2026");
@@ -9,6 +9,7 @@ export default function AdminDashboard() {
   const [students, setStudents] = useState<any[]>([]);
   const [lastUpdated, setLastUpdated] = useState<string>("");
   const [isRefreshing, setIsRefreshing] = useState(false);
+  const [isResetting, setIsResetting] = useState(false);
   const [authError, setAuthError] = useState<string | null>(null);
   const [zoomedPhoto, setZoomedPhoto] = useState<string | null>(null);
 
@@ -29,6 +30,30 @@ export default function AdminDashboard() {
       setAuthError("Failed to reach server");
     } finally {
       setIsRefreshing(false);
+    }
+  };
+
+  const handleResetAll = async () => {
+    if (!window.confirm("CONFIRMATION: This will permanently wipe all student submissions, test attempt history, and photos from the database. Proceed?")) {
+      return;
+    }
+    setIsResetting(true);
+    try {
+      const res = await fetch(`/api/admin?key=${encodeURIComponent(passkey)}`, {
+        method: "DELETE",
+      });
+      const data = await res.json();
+      if (res.ok) {
+        alert("Success: All student attempt histories have been wiped clean.");
+        setStudents([]);
+        fetchStudents();
+      } else {
+        alert(data.error || "Failed to purge database records");
+      }
+    } catch {
+      alert("Network error while trying to purge records");
+    } finally {
+      setIsResetting(false);
     }
   };
 
@@ -67,11 +92,21 @@ export default function AdminDashboard() {
               </div>
               <button
                 onClick={fetchStudents}
-                disabled={isRefreshing}
+                disabled={isRefreshing || isResetting}
                 className="px-3 py-1.5 bg-slate-800 hover:bg-slate-700 text-xs font-mono text-slate-300 rounded-lg flex items-center gap-1.5 transition cursor-pointer"
               >
                 <RefreshCw className={`w-3.5 h-3.5 ${isRefreshing ? "animate-spin text-purple-400" : ""}`} />
                 Refresh
+              </button>
+
+              <button
+                onClick={handleResetAll}
+                disabled={isResetting || isRefreshing}
+                className="px-3 py-1.5 bg-red-950/60 hover:bg-red-900 border border-red-800/80 text-xs font-mono text-red-300 rounded-lg flex items-center gap-1.5 transition cursor-pointer shadow-sm"
+                title="Permanently wipe all test attempts and student sessions"
+              >
+                <Trash2 className="w-3.5 h-3.5 text-red-400" />
+                {isResetting ? "Purging..." : "Purge All Attempt History"}
               </button>
             </div>
           )}
