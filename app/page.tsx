@@ -142,7 +142,7 @@ export default function StudentPortal() {
 
   return (
     <LaptopGuard>
-      <div className="min-h-screen bg-[#060913] text-slate-100 flex flex-col font-sans select-none">
+      <div className="min-h-screen bg-[#060913] text-slate-100 flex flex-col font-sans select-text">
         <AntiAiBanner rollNumber={rollNumber} />
 
         {/* Global Navigation Bar */}
