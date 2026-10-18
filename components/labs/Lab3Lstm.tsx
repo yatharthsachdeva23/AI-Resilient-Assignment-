@@ -3,6 +3,7 @@
 import React, { useState } from "react";
 import { Cpu, Send, AlertTriangle, RefreshCw, Sparkles, CheckCircle2, XCircle, Flame, FileText, ArrowRight, Shield } from "lucide-react";
 import { getStudentLstmDataset } from "@/lib/lstmFacts";
+import AntiAiGuardNotice from "@/components/AntiAiGuardNotice";
 
 interface Lab3LstmProps {
   rollNumber: string;
@@ -263,6 +264,8 @@ export default function Lab3Lstm({ rollNumber, bestScore, attempts, onAttemptCom
             <div className="text-[11px] text-slate-400 font-sans">
               Extract and distill the key information from above. Type your formatted phrase below and commit to trigger the next recurrent step.
             </div>
+
+            <AntiAiGuardNotice locationTag="Memory Intel Report" compact={true} />
           </div>
 
           {/* Form */}

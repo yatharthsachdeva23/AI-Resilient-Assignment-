@@ -4,6 +4,7 @@ import React, { useRef, useState, useEffect } from "react";
 import * as THREE from "three";
 import { LATENT_SAMPLE_NODES, getStudentVaeTarget, LatentNode } from "@/lib/latentNodes";
 import { Compass, Sparkles, MapPin, Target, Eye, RefreshCw, Info, ZoomIn, ZoomOut, CheckCircle2 } from "lucide-react";
+import AntiAiGuardNotice from "@/components/AntiAiGuardNotice";
 
 interface Lab2VaeProps {
   rollNumber: string;
@@ -369,6 +370,7 @@ export default function Lab2Vae({ rollNumber, bestScore, attempts, onAttemptComp
                 </p>
               </div>
             </div>
+            <AntiAiGuardNotice locationTag="Latent Space Mystery Target" compact={true} />
           </div>
 
           {/* Inspected Node Details */}

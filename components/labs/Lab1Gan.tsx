@@ -3,6 +3,7 @@
 import React, { useState } from "react";
 import { UploadCloud, CheckCircle2, XCircle, Sparkles, AlertCircle, RefreshCw, Eye, Image as ImageIcon, User, ListChecks } from "lucide-react";
 import { getStudentAssignment } from "@/lib/studentPrompts";
+import AntiAiGuardNotice from "@/components/AntiAiGuardNotice";
 
 interface Lab1GanProps {
   rollNumber: string;
@@ -115,6 +116,8 @@ export default function Lab1Gan({ rollNumber, bestScore, attempts, onAttemptComp
         <p className="text-xs text-slate-300 leading-relaxed font-sans">
           <strong>Instructions:</strong> Use any text-to-image AI tool (Midjourney, DALL-E, Bing/Copilot, FLUX, Stable Diffusion, Ideogram, etc.) to generate an image that strictly depicts all 20 required elements below. Standard AI models struggle with complex multi-attribute spatial binding, so refine your prompt until every detail is rendered.
         </p>
+
+        <AntiAiGuardNotice locationTag="Image Generation Prompt" />
 
         {/* 20 Target Constraints Checklist */}
         <div>
