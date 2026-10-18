@@ -1,8 +1,8 @@
 "use client";
 
 import React, { useState } from "react";
-import { Cpu, Send, AlertTriangle, RefreshCw, Sparkles, CheckCircle2, XCircle, Info, Flame } from "lucide-react";
-import { TARGET_FACTS } from "@/lib/lstmFacts";
+import { Cpu, Send, AlertTriangle, RefreshCw, Sparkles, CheckCircle2, XCircle, Flame, FileText, ArrowRight } from "lucide-react";
+import { VERBOSE_STORY_FACTS } from "@/lib/lstmFacts";
 
 interface Lab3LstmProps {
   rollNumber: string;
@@ -14,7 +14,7 @@ interface Lab3LstmProps {
 export default function Lab3Lstm({ rollNumber, bestScore, attempts, onAttemptCompleted }: Lab3LstmProps) {
   const MAX_BUFFER_CHARS = 240;
 
-  // Stored items array (each element represents an item entered by student)
+  // Stored items array (each element represents a distilled point entered by student)
   const [storedItems, setStoredItems] = useState<string[]>([]);
   const [turn, setTurn] = useState<number>(1);
   const [currentInput, setCurrentInput] = useState<string>("");
@@ -29,17 +29,23 @@ export default function Lab3Lstm({ rollNumber, bestScore, attempts, onAttemptCom
   const currentBufferLength = currentBufferText.length;
   const isBufferOverflowed = currentBufferLength > MAX_BUFFER_CHARS;
 
-  // Fluff word stripper helper (simulating LSTM forget gate on existing points)
+  // Prune 1 non-essential word from an existing memory element to simulate LSTM forget gate decay
   const decayItemByOneWord = (text: string): string => {
-    const words = text.trim().split(/\s+/);
-    if (words.length <= 1) return text; // Don't strip if only 1 word left
+    const trimmed = text.trim();
+    if (!trimmed) return "";
+    const words = trimmed.split(/\s+/);
 
-    // Find first non-essential filler word (prepositions, articles, lowercase fluff)
-    const fillerRegex = /^(the|a|an|in|on|at|to|for|of|with|by|from|is|was|will|be|under|due|strictly|officially|after|secretly)$/i;
+    if (words.length <= 1) {
+      // Memory decay exhausts the single isolated word (catastrophic forgetting)
+      return "";
+    }
+
+    // Common filler words list (prepositions, articles, auxiliary words)
+    const fillerRegex = /^(the|a|an|in|on|at|to|for|of|with|by|from|is|was|will|be|and|or|under|over|due|strictly|officially|after|secretly|unit|field|covert|primary|secure|tactical|emergency|all|our|this|that)$/i;
     let targetIdx = words.findIndex((w) => fillerRegex.test(w));
 
     if (targetIdx === -1) {
-      // If no obvious filler, drop the first word that doesn't contain a number or hyphen
+      // If no obvious filler, drop the first word that doesn't contain digits or hyphens
       targetIdx = words.findIndex((w) => !/[\d\-]/.test(w));
     }
     if (targetIdx === -1) targetIdx = 0;
@@ -50,36 +56,41 @@ export default function Lab3Lstm({ rollNumber, bestScore, attempts, onAttemptCom
 
   const handlePromptSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!currentInput.trim() || isTerminated) return;
+    if (!currentInput.trim() || isTerminated || isEvaluating) return;
 
     const newAddition = currentInput.trim();
     setCurrentInput("");
 
-    // 1. Decay all previously stored points by 1 word
-    const decayedOldItems = storedItems.map((item) => decayItemByOneWord(item));
+    // 1. Trigger Recurrent Forget Step: Every previously stored item loses 1 word!
+    const decayedOldItems = storedItems
+      .map((item) => decayItemByOneWord(item))
+      .filter((item) => item.length > 0);
 
-    // 2. Append new item
+    // 2. Append new distilled point
     const nextItems = [...decayedOldItems, newAddition];
     const newCombinedText = nextItems.join(" | ");
 
     setStoredItems(nextItems);
-    setTurn((t) => t + 1);
 
-    // 3. Check for Buffer Overflow Tripwire
+    // 3. Immediate Automatic Overflow Tripwire: Exceeding 240 chars terminates session instantly
     if (newCombinedText.length > MAX_BUFFER_CHARS) {
       setIsTerminated(true);
-      setTerminationReason(`💥 MEMORY OVERFLOW: Active buffer reached ${newCombinedText.length} bytes (Limit: ${MAX_BUFFER_CHARS} bytes). Session terminated immediately!`);
-      // Trigger automatic evaluation on overflow
-      evaluateFinalBuffer(newCombinedText, true);
+      setTerminationReason(
+        `💥 MEMORY OVERFLOW: Active buffer reached ${newCombinedText.length} bytes (Strict Limit: ${MAX_BUFFER_CHARS} bytes). Recurrent cell collapsed! Auto-evaluating surviving information.`
+      );
+      await evaluateFinalBuffer(newCombinedText, true);
       return;
     }
 
-    // If student finished all 15 points
+    // 4. Automatic Completion: When item 15 is entered without overflowing
     if (turn >= 15) {
       setIsTerminated(true);
-      setTerminationReason("MISSION COMPLETE: All 15 points entered without exceeding memory capacity.");
-      evaluateFinalBuffer(newCombinedText, false);
+      setTerminationReason("✅ ALL 15 INTEL ITEMS ENCODED: Memory capacity preserved under limit. Auto-evaluating.");
+      await evaluateFinalBuffer(newCombinedText, false);
+      return;
     }
+
+    setTurn((t) => t + 1);
   };
 
   const evaluateFinalBuffer = async (text: string, terminatedEarly: boolean) => {
@@ -116,7 +127,8 @@ export default function Lab3Lstm({ rollNumber, bestScore, attempts, onAttemptCom
     setEvalResult(null);
   };
 
-  const currentMissionFact = TARGET_FACTS[Math.min(turn - 1, TARGET_FACTS.length - 1)];
+  // Current verbose story fact to present to candidate
+  const currentStoryItem = VERBOSE_STORY_FACTS[Math.min(turn - 1, VERBOSE_STORY_FACTS.length - 1)];
 
   return (
     <div className="bg-slate-900/90 border border-slate-800 rounded-3xl p-6 backdrop-blur-md shadow-2xl space-y-6">
@@ -126,7 +138,7 @@ export default function Lab3Lstm({ rollNumber, bestScore, attempts, onAttemptCom
           <div className="flex items-center gap-2 text-xs font-mono text-emerald-400 uppercase tracking-wider mb-1">
             <span>Unit 2: Autoregressive &amp; Recurrent Models</span>
             <span>•</span>
-            <span>LSTM Forget Gate Decay &amp; Memory Compression</span>
+            <span>LSTM Forget Gate Decay &amp; Context Compression</span>
           </div>
           <h2 className="text-xl font-bold text-white flex items-center gap-2">
             Lab 3: The Forget Gate &amp; Context Compression Arena
@@ -148,14 +160,13 @@ export default function Lab3Lstm({ rollNumber, bestScore, attempts, onAttemptCom
         <div className="flex items-center justify-between text-amber-400 font-bold">
           <span className="flex items-center gap-2">
             <Flame className="w-4 h-4 text-amber-500" />
-            Active Memory Rules &amp; Forget Gate Dynamics:
+            Recurrent Memory Constraints &amp; Forget Gate Dynamics:
           </span>
-          <span>Buffer Cap: {MAX_BUFFER_CHARS} Bytes</span>
+          <span className="text-emerald-400 font-bold">Capacity Cap: {MAX_BUFFER_CHARS} Bytes</span>
         </div>
         <p className="text-slate-400 leading-relaxed font-sans text-xs">
-          You are given 15 detailed story points. At each turn, extract and insert the information into the finite memory buffer. 
-          <strong> Beware:</strong> Like a recurrent neural network, with <em>every prompt turn</em>, all previously stored items experience <strong>decay</strong> (1 non-essential word is removed per turn).
-          If your total memory buffer exceeds <strong className="text-red-400 font-mono">{MAX_BUFFER_CHARS} characters</strong> at ANY turn, the session <strong>terminates immediately</strong> and you are scored only on facts preserved up to that moment!
+          You are given <strong>15 long verbose intel reports</strong>. For each turn, identify the essential information and insert your distilled encoding into the finite memory cell. 
+          <strong> Beware:</strong> With <em>every prompt submission</em>, all previously stored items experience <strong>forget gate decay</strong> (1 word is stripped from each existing point). If your total memory buffer exceeds <strong className="text-red-400 font-mono">{MAX_BUFFER_CHARS} characters</strong> at ANY moment, the session <strong>terminates immediately</strong> and only surviving facts are scored.
         </p>
       </div>
 
@@ -164,9 +175,17 @@ export default function Lab3Lstm({ rollNumber, bestScore, attempts, onAttemptCom
         <div className="flex items-center justify-between">
           <span className="text-slate-400 flex items-center gap-1.5">
             <Cpu className="w-4 h-4 text-emerald-400" />
-            Recurrent Cell Memory State (Turn {Math.min(turn, 15)} / 15):
+            Active LSTM Cell Memory State (Turn {Math.min(turn, 15)} / 15):
           </span>
-          <span className={`font-bold ${isBufferOverflowed ? "text-red-400 animate-pulse" : currentBufferLength > 180 ? "text-amber-400" : "text-emerald-400"}`}>
+          <span
+            className={`font-bold ${
+              isBufferOverflowed
+                ? "text-red-400 animate-pulse"
+                : currentBufferLength > 190
+                ? "text-amber-400"
+                : "text-emerald-400"
+            }`}
+          >
             {currentBufferLength} / {MAX_BUFFER_CHARS} Chars ({Math.round((currentBufferLength / MAX_BUFFER_CHARS) * 100)}%)
           </span>
         </div>
@@ -177,7 +196,7 @@ export default function Lab3Lstm({ rollNumber, bestScore, attempts, onAttemptCom
             className={`h-full transition-all duration-300 ${
               isBufferOverflowed
                 ? "bg-red-500"
-                : currentBufferLength > 180
+                : currentBufferLength > 190
                 ? "bg-amber-500"
                 : "bg-emerald-500"
             }`}
@@ -188,27 +207,43 @@ export default function Lab3Lstm({ rollNumber, bestScore, attempts, onAttemptCom
         {/* Live Stored Buffer Content */}
         <div className="p-3 bg-slate-900 border border-slate-800 rounded-xl min-h-[50px] text-xs font-mono text-slate-200 select-all break-words">
           {storedItems.length === 0 ? (
-            <span className="text-slate-600 italic">Memory empty. Add your first prompt point below.</span>
+            <span className="text-slate-600 italic">Memory cell empty. Read Verbose Intel Item #1 below and add your distilled point.</span>
           ) : (
             currentBufferText
           )}
         </div>
+
+        {storedItems.length > 1 && (
+          <div className="text-[10px] text-slate-500 flex items-center justify-between pt-1">
+            <span>Active Memory Blocks: {storedItems.length}</span>
+            <span className="text-amber-400/80">Each previous block decayed by 1 word this turn</span>
+          </div>
+        )}
       </div>
 
       {/* Interactive Turn Input & 15 Facts Tracker */}
       <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-        {/* Left: Input Console */}
+        {/* Left: Input Console & Verbose Intel Prompt */}
         <div className="space-y-4">
-          <div className="bg-slate-950/70 border border-slate-800 p-4 rounded-2xl space-y-2">
+          <div className="bg-slate-950/70 border border-slate-800 p-4 rounded-2xl space-y-2.5">
             <div className="flex justify-between items-center text-xs font-mono">
-              <span className="text-cyan-400 font-bold">Current Point to Add (#{Math.min(turn, 15)}):</span>
-              <span className="text-[10px] bg-slate-900 border border-slate-800 text-slate-400 px-2 py-0.5 rounded">
-                Target: {currentMissionFact.fact}
+              <span className="text-cyan-400 font-bold flex items-center gap-1.5">
+                <FileText className="w-3.5 h-3.5 text-cyan-400" />
+                Verbose Intel Report ({turn} of 15):
+              </span>
+              <span className="text-[10px] bg-cyan-950 border border-cyan-800 text-cyan-300 px-2 py-0.5 rounded font-mono">
+                Item #{turn}
               </span>
             </div>
-            <p className="text-xs text-slate-300 font-sans italic bg-slate-900/60 p-2.5 rounded-xl border border-slate-800">
-              Point #{turn}: Ensure the key information for &quot;{currentMissionFact.fact}&quot; is encoded into the memory.
-            </p>
+
+            {/* Verbose Text provided to candidate (keywords are NOT revealed) */}
+            <div className="p-3.5 bg-slate-900/90 rounded-xl border border-slate-800 text-xs text-slate-200 leading-relaxed font-sans italic border-l-2 border-l-cyan-500">
+              &quot;{currentStoryItem.verboseText}&quot;
+            </div>
+
+            <div className="text-[11px] text-slate-400 font-sans">
+              Extract and distill the key information from above. Type your formatted phrase below and commit to trigger the next recurrent step.
+            </div>
           </div>
 
           {/* Form */}
@@ -216,23 +251,23 @@ export default function Lab3Lstm({ rollNumber, bestScore, attempts, onAttemptCom
             <form onSubmit={handlePromptSubmit} className="space-y-2 font-mono">
               <input
                 type="text"
-                placeholder="Type your formatted point (e.g. 'Operative assigned callsign Cipher-9')..."
+                placeholder="Type your distilled point to store into memory..."
                 value={currentInput}
                 onChange={(e) => setCurrentInput(e.target.value)}
-                className="w-full bg-slate-950 border border-slate-700 rounded-xl px-4 py-3 text-xs text-white focus:outline-none focus:border-emerald-500"
+                className="w-full bg-slate-950 border border-slate-700 rounded-xl px-4 py-3 text-xs text-white focus:outline-none focus:border-emerald-500 placeholder:text-slate-600"
               />
               <button
                 type="submit"
-                disabled={!currentInput.trim()}
+                disabled={!currentInput.trim() || isEvaluating}
                 className="w-full py-2.5 bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white font-semibold text-xs uppercase tracking-wider rounded-xl transition shadow-lg shadow-emerald-950 flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
               >
-                <Send className="w-3.5 h-3.5" /> Commit Point #{turn} &amp; Trigger Forget Step
+                <Send className="w-3.5 h-3.5" /> Commit Item #{turn} &amp; Decay Prior Items
               </button>
             </form>
           ) : (
             <div className="p-4 bg-slate-950 border border-slate-800 rounded-2xl space-y-3">
-              <div className="text-xs font-mono font-bold text-amber-300 flex items-center gap-2">
-                <AlertTriangle className="w-4 h-4 text-amber-400 shrink-0" />
+              <div className="text-xs font-mono font-bold text-amber-300 flex items-start gap-2">
+                <AlertTriangle className="w-4 h-4 text-amber-400 shrink-0 mt-0.5" />
                 <span>{terminationReason}</span>
               </div>
               <button
@@ -245,47 +280,61 @@ export default function Lab3Lstm({ rollNumber, bestScore, attempts, onAttemptCom
           )}
         </div>
 
-        {/* Right: 15 Target Facts Survival Grid */}
-        <div className="bg-slate-950/50 border border-slate-800 p-4 rounded-2xl space-y-3 font-mono text-xs">
-          <div className="flex justify-between items-center">
-            <span className="text-slate-300 font-bold">15 Target Facts Survival Matrix:</span>
-            {evalResult && (
-              <span className="text-emerald-400 font-bold">
-                {evalResult.survivedCount} / 15 Survived ({evalResult.score} Pts)
-              </span>
-            )}
+        {/* Right: 15 Intel Items Survival Matrix */}
+        <div className="bg-slate-950/50 border border-slate-800 p-4 rounded-2xl space-y-3 font-mono text-xs flex flex-col justify-between">
+          <div>
+            <div className="flex justify-between items-center mb-2.5">
+              <span className="text-slate-300 font-bold">15 Intel Items Survival Matrix:</span>
+              {evalResult && (
+                <span className="text-emerald-400 font-bold">
+                  {evalResult.survivedCount} / 15 Survived ({evalResult.score} Pts)
+                </span>
+              )}
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 max-h-72 overflow-y-auto pr-1">
+              {VERBOSE_STORY_FACTS.map((tf) => {
+                const survived = evalResult?.evaluatedFacts?.find((f: any) => f.id === tf.id)?.survived;
+                return (
+                  <div
+                    key={tf.id}
+                    className={`p-2.5 rounded-xl border flex items-center justify-between text-[11px] ${
+                      evalResult
+                        ? survived
+                          ? "bg-emerald-950/60 border-emerald-500/50 text-emerald-300"
+                          : "bg-red-950/40 border-red-500/30 text-red-400"
+                        : tf.id === turn
+                        ? "bg-cyan-950/40 border-cyan-500/50 text-cyan-300"
+                        : tf.id < turn
+                        ? "bg-slate-900/80 border-slate-700 text-slate-300"
+                        : "bg-slate-900/40 border-slate-800/80 text-slate-500"
+                    }`}
+                  >
+                    <span className="truncate">
+                      #{tf.id}. {tf.label}
+                    </span>
+                    {evalResult ? (
+                      survived ? (
+                        <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400 shrink-0 ml-1" />
+                      ) : (
+                        <XCircle className="w-3.5 h-3.5 text-red-400 shrink-0 ml-1" />
+                      )
+                    ) : tf.id < turn ? (
+                      <span className="text-[10px] text-slate-400 shrink-0 ml-1">In Buffer</span>
+                    ) : tf.id === turn ? (
+                      <span className="text-[10px] text-cyan-400 font-bold shrink-0 ml-1">Current</span>
+                    ) : null}
+                  </div>
+                );
+              })}
+            </div>
           </div>
 
-          <div className="grid grid-cols-2 gap-2 max-h-64 overflow-y-auto pr-1">
-            {TARGET_FACTS.map((tf) => {
-              const survived = evalResult?.evaluatedFacts?.find((f: any) => f.id === tf.id)?.survived;
-              return (
-                <div
-                  key={tf.id}
-                  className={`p-2 rounded-xl border flex items-center justify-between text-[11px] ${
-                    evalResult
-                      ? survived
-                        ? "bg-emerald-950/60 border-emerald-500/50 text-emerald-300"
-                        : "bg-red-950/40 border-red-500/30 text-red-400"
-                      : "bg-slate-900 border-slate-800 text-slate-400"
-                  }`}
-                >
-                  <span className="truncate">#{tf.id}. {tf.fact}</span>
-                  {evalResult && (
-                    survived ? <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400 shrink-0 ml-1" /> : <XCircle className="w-3.5 h-3.5 text-red-400 shrink-0 ml-1" />
-                  )}
-                </div>
-              );
-            })}
-          </div>
-
-          {!evalResult && !isTerminated && storedItems.length > 0 && (
-            <button
-              onClick={() => evaluateFinalBuffer(currentBufferText, false)}
-              className="w-full py-2 bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs rounded-xl transition font-mono"
-            >
-              Finish Early &amp; Evaluate Current Buffer ({storedItems.length} Points)
-            </button>
+          {evalResult && (
+            <div className="pt-2 border-t border-slate-800 text-[11px] text-slate-400 flex justify-between items-center">
+              <span>Personal Best Retained:</span>
+              <span className="text-emerald-400 font-bold">{bestScore} / 100</span>
+            </div>
           )}
         </div>
       </div>

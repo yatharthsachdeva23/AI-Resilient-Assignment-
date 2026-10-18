@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { Storage } from "@/lib/storage";
-import { TARGET_FACTS } from "@/lib/lstmFacts";
+import { VERBOSE_STORY_FACTS } from "@/lib/lstmFacts";
 
 export async function POST(req: NextRequest) {
   try {
@@ -12,14 +12,17 @@ export async function POST(req: NextRequest) {
     }
 
     const cleanRoll = rollNumber.trim().toUpperCase();
-    const text = (memoryBuffer || "").trim();
+    // Normalize memory buffer to lower case for case-insensitive robust semantic evaluation
+    const lowerBuffer = (memoryBuffer || "").toLowerCase();
 
-    // Check which of the 15 facts survived in the final memory buffer
-    const evaluatedFacts = TARGET_FACTS.map((tf) => {
-      const survived = tf.regex.test(text);
+    // Check which of the 15 verbose story facts survived in the finite memory cell
+    const evaluatedFacts = VERBOSE_STORY_FACTS.map((fact) => {
+      const survived = fact.keyPhrases.some((phrase) =>
+        lowerBuffer.includes(phrase.toLowerCase())
+      );
       return {
-        id: tf.id,
-        fact: tf.fact,
+        id: fact.id,
+        label: fact.label,
         survived,
       };
     });
@@ -31,7 +34,7 @@ export async function POST(req: NextRequest) {
       survivedCount,
       totalFacts: 15,
       isTerminatedEarly: !!isTerminatedEarly,
-      bufferLength: text.length,
+      bufferLength: memoryBuffer?.length || 0,
       evaluatedAt: new Date().toISOString(),
     });
 
@@ -42,6 +45,7 @@ export async function POST(req: NextRequest) {
       totalFacts: 15,
       evaluatedFacts,
       isTerminatedEarly: !!isTerminatedEarly,
+      personalBest: updated?.lstmScore || score,
       student: updated,
     });
   } catch (err: any) {
