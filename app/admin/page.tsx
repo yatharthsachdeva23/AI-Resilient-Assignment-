@@ -168,14 +168,13 @@ export default function AdminDashboard() {
                       <th className="p-3.5 text-center">Lab 2 (VAE)</th>
                       <th className="p-3.5 text-center">Lab 3 (LSTM)</th>
                       <th className="p-3.5 text-right">Composite Best</th>
-                      <th className="p-3.5 text-center">Strikes</th>
                       <th className="p-3.5 text-center">Integrity Status</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-800 font-mono">
                     {students.length === 0 ? (
                       <tr>
-                        <td colSpan={9} className="p-8 text-center text-slate-500">
+                        <td colSpan={8} className="p-8 text-center text-slate-500">
                           No active student sessions registered yet.
                         </td>
                       </tr>
@@ -246,17 +245,6 @@ export default function AdminDashboard() {
                           {/* Overall Best */}
                           <td className="p-3.5 text-right font-bold text-amber-300 text-sm">
                             {st.overallScore || 0} / 100
-                          </td>
-
-                          {/* Strikes */}
-                          <td className="p-3.5 text-center">
-                            <span
-                              className={`px-2 py-0.5 rounded text-[11px] ${
-                                st.strikes > 0 ? "bg-red-950 text-red-400 font-bold" : "text-slate-500"
-                              }`}
-                            >
-                              {st.strikes}
-                            </span>
                           </td>
 
                           {/* Integrity */}
