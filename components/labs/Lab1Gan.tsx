@@ -1,7 +1,8 @@
 "use client";
 
 import React, { useState } from "react";
-import { UploadCloud, CheckCircle2, XCircle, Sparkles, AlertCircle, RefreshCw, Eye, Image as ImageIcon } from "lucide-react";
+import { UploadCloud, CheckCircle2, XCircle, Sparkles, AlertCircle, RefreshCw, Eye, Image as ImageIcon, User, ListChecks } from "lucide-react";
+import { getStudentAssignment } from "@/lib/studentPrompts";
 
 interface Lab1GanProps {
   rollNumber: string;
@@ -17,13 +18,7 @@ export default function Lab1Gan({ rollNumber, bestScore, attempts, onAttemptComp
   const [evalResult, setEvalResult] = useState<any | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
-  const targetCriteria = [
-    { id: "c1", label: "Brass Pocket Watch", detail: "Located on the left side, open to approximately 3:45", weight: "20 Pts" },
-    { id: "c2", label: "Stack of Two Books", detail: "Two antique leather-bound books stacked on the right side", weight: "20 Pts" },
-    { id: "c3", label: "Crystal Glass with Blue Liquid", detail: "Placed between the watch and books, emitting a glowing light", weight: "20 Pts" },
-    { id: "c4", label: "Arched Window with Storm", detail: "Background window showing twilight storm with visible lightning bolt", weight: "20 Pts" },
-    { id: "c5", label: "Specular Light Reflection", detail: "Blue light reflections visibly cast on the dark polished wood desk", weight: "20 Pts" },
-  ];
+  const assignment = getStudentAssignment(rollNumber);
 
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     if (e.target.files && e.target.files[0]) {
@@ -82,10 +77,10 @@ export default function Lab1Gan({ rollNumber, bestScore, attempts, onAttemptComp
           <div className="flex items-center gap-2 text-xs font-mono text-cyan-400 uppercase tracking-wider mb-1">
             <span>Unit 3 &amp; 4: Generative Adversarial Networks</span>
             <span>•</span>
-            <span>Synthetic Image Synthesis &amp; Discrimination</span>
+            <span>Target Image Generation &amp; 20-Point Discriminator</span>
           </div>
           <h2 className="text-xl font-bold text-white flex items-center gap-2">
-            Lab 1: The Discriminator &amp; Precision Prompting Challenge
+            Lab 1: Personalized Multi-Attribute Prompting Challenge
           </h2>
         </div>
         <div className="flex items-center gap-4 text-xs font-mono">
@@ -100,31 +95,46 @@ export default function Lab1Gan({ rollNumber, bestScore, attempts, onAttemptComp
       </div>
 
       {/* Assignment Brief */}
-      <div className="bg-slate-950/70 border border-slate-800 rounded-2xl p-5">
-        <h3 className="text-sm font-bold text-white mb-2 flex items-center gap-2">
-          <ImageIcon className="w-4 h-4 text-cyan-400" />
-          Target Scene Prompting Specification:
-        </h3>
-        <p className="text-xs text-slate-300 leading-relaxed mb-4">
-          You are acting as the <strong>Generator</strong>. Use any text-to-image AI tool of your choice (Midjourney, DALL-E, Bing/Copilot Creator, FLUX, Stable Diffusion, Ideogram) to craft an image that strictly satisfies all 5 visual constraints below. Current image models struggle with multi-object attribute binding&mdash;iterate on your prompt and in-painting until all criteria are met!
+      <div className="bg-slate-950/70 border border-slate-800 rounded-2xl p-5 space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-800/80 pb-3">
+          <div>
+            <div className="text-[11px] font-mono text-slate-400 flex items-center gap-1.5">
+              <User className="w-3.5 h-3.5 text-cyan-400" />
+              Candidate: <span className="text-white font-semibold">{assignment.studentName}</span> ({assignment.rollNumber})
+            </div>
+            <h3 className="text-base font-bold text-cyan-300 mt-1 flex items-center gap-2">
+              <ImageIcon className="w-4 h-4 text-cyan-400" />
+              Assigned Theme: {assignment.themeTitle}
+            </h3>
+          </div>
+          <span className="text-[11px] font-mono bg-cyan-950/80 border border-cyan-500/40 text-cyan-300 px-3 py-1 rounded-full">
+            20 Verifiable Points (5 Pts Each)
+          </span>
+        </div>
+
+        <p className="text-xs text-slate-300 leading-relaxed font-sans">
+          <strong>Instructions:</strong> Use any text-to-image AI tool (Midjourney, DALL-E, Bing/Copilot, FLUX, Stable Diffusion, Ideogram, etc.) to generate an image that strictly depicts all 20 required elements below. Standard AI models struggle with complex multi-attribute spatial binding, so refine your prompt until every detail is rendered.
         </p>
 
-        {/* 5 Target Constraints */}
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-          {targetCriteria.map((crit, idx) => (
-            <div key={crit.id} className="bg-slate-900 border border-slate-800 p-3 rounded-xl flex items-start gap-3">
-              <span className="w-5 h-5 rounded-full bg-cyan-950 border border-cyan-500/50 text-cyan-300 flex items-center justify-center text-[10px] font-mono shrink-0 mt-0.5">
-                {idx + 1}
-              </span>
-              <div className="flex-1">
-                <div className="flex justify-between text-xs font-semibold text-white">
-                  <span>{crit.label}</span>
-                  <span className="font-mono text-[11px] text-cyan-400">{crit.weight}</span>
-                </div>
-                <div className="text-[11px] text-slate-400 mt-0.5">{crit.detail}</div>
+        {/* 20 Target Constraints Checklist */}
+        <div>
+          <div className="flex items-center gap-1.5 text-xs font-mono text-slate-300 font-semibold mb-2.5">
+            <ListChecks className="w-4 h-4 text-emerald-400" />
+            20 Required Visual Elements Checklist:
+          </div>
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-2 max-h-80 overflow-y-auto pr-1">
+            {assignment.checklist.map((item, idx) => (
+              <div
+                key={idx}
+                className="bg-slate-900/90 border border-slate-800/90 p-2.5 rounded-xl flex items-start gap-2.5 text-xs font-mono"
+              >
+                <span className="w-5 h-5 rounded-full bg-cyan-950 border border-cyan-500/40 text-cyan-300 flex items-center justify-center text-[10px] font-bold shrink-0 mt-0.5">
+                  {idx + 1}
+                </span>
+                <span className="text-slate-300 text-[11px] leading-snug">{item.replace(/^\d+\.\s*/, "")}</span>
               </div>
-            </div>
-          ))}
+            ))}
+          </div>
         </div>
       </div>
 
@@ -142,7 +152,7 @@ export default function Lab1Gan({ rollNumber, bestScore, attempts, onAttemptComp
               <label className="border-2 border-dashed border-slate-700 hover:border-cyan-500 rounded-2xl p-8 flex flex-col items-center justify-center text-center cursor-pointer transition bg-slate-900/40 hover:bg-slate-900/80 group">
                 <UploadCloud className="w-8 h-8 text-slate-500 group-hover:text-cyan-400 transition mb-2" />
                 <span className="text-xs font-semibold text-slate-300">Click to select or drag image here</span>
-                <span className="text-[10px] text-slate-500 mt-1">Supports images from any generator</span>
+                <span className="text-[10px] text-slate-500 mt-1">Supports any image generator output</span>
                 <input type="file" accept="image/*" onChange={handleFileChange} className="hidden" />
               </label>
             ) : (
@@ -173,7 +183,7 @@ export default function Lab1Gan({ rollNumber, bestScore, attempts, onAttemptComp
             {isEvaluating ? (
               <>
                 <RefreshCw className="w-4 h-4 animate-spin text-cyan-300" />
-                Evaluating Prompt Adherence...
+                Evaluating 20 Visual Checklist Points...
               </>
             ) : (
               <>
@@ -189,39 +199,39 @@ export default function Lab1Gan({ rollNumber, bestScore, attempts, onAttemptComp
           <div>
             <h4 className="text-xs font-mono font-semibold text-slate-300 mb-3 flex items-center gap-2">
               <Eye className="w-4 h-4 text-indigo-400" />
-              Discriminator Model Evaluation Breakdown:
+              Discriminator 20-Point Evaluation Breakdown:
             </h4>
 
             {!evalResult ? (
               <div className="p-8 text-center text-slate-500 text-xs font-mono border border-slate-800/60 rounded-xl">
-                Upload your generated image on the left and click submit to run the multi-attribute discriminator check.
+                Upload your generated image on the left and click submit to run the 20-point discriminator inspection.
               </div>
             ) : (
               <div className="space-y-3">
                 <div className="flex items-center justify-between bg-slate-900 border border-slate-800 p-3 rounded-xl font-mono text-xs">
                   <span className="text-slate-400">Attempt Score:</span>
                   <span className={`text-base font-bold ${evalResult.score >= 80 ? "text-emerald-400" : "text-amber-400"}`}>
-                    {evalResult.score} / 100 Pts
+                    {evalResult.score} / 100 Pts ({evalResult.passedCount} / 20 Verified)
                   </span>
                 </div>
 
-                <div className="space-y-2">
-                  {evalResult.checks?.map((c: any) => (
-                    <div key={c.id} className="p-2.5 rounded-xl border border-slate-800/80 bg-slate-900/60 text-xs font-mono">
+                <div className="space-y-1.5 max-h-72 overflow-y-auto pr-1">
+                  {evalResult.checks?.map((c: any, i: number) => (
+                    <div key={c.id || i} className="p-2 rounded-xl border border-slate-800/80 bg-slate-900/60 text-xs font-mono">
                       <div className="flex items-center justify-between">
-                        <div className="flex items-center gap-1.5 font-semibold text-white">
+                        <div className="flex items-center gap-1.5 font-semibold text-white truncate max-w-[280px]">
                           {c.passed ? (
                             <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
                           ) : (
                             <XCircle className="w-3.5 h-3.5 text-amber-400 shrink-0" />
                           )}
-                          <span>{c.title}</span>
+                          <span className="truncate">{c.title}</span>
                         </div>
-                        <span className={c.passed ? "text-emerald-400" : "text-amber-400"}>
+                        <span className={c.passed ? "text-emerald-400 font-bold shrink-0 ml-2" : "text-amber-400 font-bold shrink-0 ml-2"}>
                           +{c.score} pts
                         </span>
                       </div>
-                      <div className="text-[11px] text-slate-400 mt-1 pl-5">{c.feedback}</div>
+                      <div className="text-[10px] text-slate-400 mt-0.5 pl-5">{c.feedback}</div>
                     </div>
                   ))}
                 </div>
@@ -232,7 +242,7 @@ export default function Lab1Gan({ rollNumber, bestScore, attempts, onAttemptComp
           {evalResult && (
             <button
               onClick={handleResetForReattempt}
-              className="w-full mt-4 py-2.5 bg-slate-800 hover:bg-slate-700 text-slate-300 font-semibold text-xs rounded-xl transition flex items-center justify-center gap-1.5 cursor-pointer"
+              className="w-full mt-4 py-2.5 bg-slate-800 hover:bg-slate-700 text-slate-300 font-semibold text-xs rounded-xl transition flex items-center justify-center gap-1.5 cursor-pointer font-mono"
             >
               <RefreshCw className="w-3.5 h-3.5" /> Re-Prompt Image &amp; Reattempt Lab 1
             </button>
