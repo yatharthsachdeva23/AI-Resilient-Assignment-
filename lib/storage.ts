@@ -36,12 +36,38 @@ export interface StudentRecord {
   history: AttemptRecord[];
 }
 
-const globalRecords: Map<string, StudentRecord> = new Map();
-const deviceToRollMap: Map<string, string> = new Map();
+// Global persistent storage across Next.js dev hot-reloads
+const globalStore = globalThis as unknown as {
+  __dtu_globalRecords?: Map<string, StudentRecord>;
+  __dtu_deviceMap?: Map<string, string>;
+};
+
+if (!globalStore.__dtu_globalRecords) {
+  globalStore.__dtu_globalRecords = new Map<string, StudentRecord>();
+}
+if (!globalStore.__dtu_deviceMap) {
+  globalStore.__dtu_deviceMap = new Map<string, string>();
+}
+
+const globalRecords = globalStore.__dtu_globalRecords;
+const deviceToRollMap = globalStore.__dtu_deviceMap;
+
+function normalizeKey(roll: string): string {
+  return roll ? roll.trim().toUpperCase().replace(/[\/\-\s]/g, "") : "";
+}
 
 export const Storage = {
   getStudent(rollNumber: string): StudentRecord | undefined {
-    return globalRecords.get(rollNumber.trim().toUpperCase());
+    if (!rollNumber) return undefined;
+    const clean = rollNumber.trim().toUpperCase();
+    const normalized = normalizeKey(clean);
+    
+    // Check direct key, or find matching normalized key
+    if (globalRecords.has(clean)) return globalRecords.get(clean);
+    for (const [key, val] of globalRecords.entries()) {
+      if (normalizeKey(key) === normalized) return val;
+    }
+    return undefined;
   },
 
   getAllStudents(): StudentRecord[] {
@@ -53,7 +79,7 @@ export const Storage = {
   isDeviceAssigned(deviceId: string, rollNumber: string): { locked: boolean; assignedTo?: string } {
     const existingRoll = deviceToRollMap.get(deviceId);
     const cleanRoll = rollNumber.trim().toUpperCase();
-    if (existingRoll && existingRoll !== cleanRoll) {
+    if (existingRoll && normalizeKey(existingRoll) !== normalizeKey(cleanRoll)) {
       return { locked: true, assignedTo: existingRoll };
     }
     return { locked: false };
@@ -70,7 +96,7 @@ export const Storage = {
   }): StudentRecord {
     const cleanRoll = record.rollNumber.trim().toUpperCase();
     
-    const existing = globalRecords.get(cleanRoll);
+    let existing = Storage.getStudent(cleanRoll);
     if (existing) {
       if (record.photoBase64 && !existing.photoBase64) {
         existing.photoBase64 = record.photoBase64;
@@ -111,7 +137,7 @@ export const Storage = {
   },
 
   updatePhoto(rollNumber: string, photoBase64: string): StudentRecord | undefined {
-    const student = globalRecords.get(rollNumber.trim().toUpperCase());
+    const student = Storage.getStudent(rollNumber);
     if (student) {
       student.photoBase64 = photoBase64;
     }
@@ -123,9 +149,20 @@ export const Storage = {
     component: "gan" | "vae" | "lstm",
     score: number,
     details?: any
-  ): StudentRecord | undefined {
-    const student = globalRecords.get(rollNumber.trim().toUpperCase());
-    if (!student) return undefined;
+  ): StudentRecord {
+    const cleanRoll = rollNumber.trim().toUpperCase();
+    let student = Storage.getStudent(cleanRoll);
+    
+    // Auto-initialize if session was not explicitly registered
+    if (!student) {
+      student = Storage.registerSession({
+        rollNumber: cleanRoll,
+        studentName: cleanRoll,
+        deviceId: "auto_" + cleanRoll,
+        ipAddress: "127.0.0.1",
+        userAgent: "Browser",
+      });
+    }
 
     const attempt: AttemptRecord = {
       component,
@@ -157,7 +194,7 @@ export const Storage = {
   },
 
   recordStrike(rollNumber: string, reason: string): StudentRecord | undefined {
-    const student = globalRecords.get(rollNumber.trim().toUpperCase());
+    const student = Storage.getStudent(rollNumber);
     if (student) {
       student.strikes += 1;
       if (student.strikes >= 3) {
@@ -169,7 +206,7 @@ export const Storage = {
   },
 
   flagStudent(rollNumber: string, reason: string): StudentRecord | undefined {
-    const student = globalRecords.get(rollNumber.trim().toUpperCase());
+    const student = Storage.getStudent(rollNumber);
     if (student) {
       student.isFlagged = true;
       student.flagReason = reason;

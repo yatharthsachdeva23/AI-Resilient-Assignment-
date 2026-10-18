@@ -2,7 +2,7 @@
 
 import React, { useRef, useState, useEffect } from "react";
 import * as THREE from "three";
-import { LATENT_SAMPLE_NODES, TARGET_TEST_NODE, LatentNode } from "@/lib/latentNodes";
+import { LATENT_SAMPLE_NODES, getStudentVaeTarget, LatentNode } from "@/lib/latentNodes";
 import { Compass, Sparkles, MapPin, Target, Eye, RefreshCw, Info, ZoomIn, ZoomOut, CheckCircle2 } from "lucide-react";
 
 interface Lab2VaeProps {
@@ -14,6 +14,12 @@ interface Lab2VaeProps {
 
 export default function Lab2Vae({ rollNumber, bestScore, attempts, onAttemptCompleted }: Lab2VaeProps) {
   const mountRef = useRef<HTMLDivElement | null>(null);
+
+  // Retrieve unique VAE target assigned to this student
+  const studentTarget = getStudentVaeTarget(rollNumber);
+
+  // Attempt tracker guaranteed to increment on every attempt/reattempt
+  const [localAttempt, setLocalAttempt] = useState<number>(Math.max(attempts, 0) + 1);
 
   // Selected node for inspection
   const [inspectedNode, setInspectedNode] = useState<LatentNode | null>(LATENT_SAMPLE_NODES[0]);
@@ -231,12 +237,16 @@ export default function Lab2Vae({ rollNumber, bestScore, attempts, onAttemptComp
         body: JSON.stringify({
           rollNumber,
           placedCoord: { x: guessX, y: guessY, z: guessZ },
+          clientAttempt: localAttempt,
         }),
       });
 
       const data = await res.json();
       if (data.success) {
         setEvalResult(data);
+        if (data.totalAttempts) {
+          setLocalAttempt(data.totalAttempts + 1);
+        }
         onAttemptCompleted();
       } else {
         setErrorMsg(data.error || "Evaluation failed");
@@ -251,6 +261,7 @@ export default function Lab2Vae({ rollNumber, bestScore, attempts, onAttemptComp
   const handleResetForReattempt = () => {
     setEvalResult(null);
     setErrorMsg(null);
+    setLocalAttempt((prev) => prev + 1);
   };
 
   return (
@@ -341,8 +352,8 @@ export default function Lab2Vae({ rollNumber, bestScore, attempts, onAttemptComp
             <div className="flex gap-3 items-center">
               <div className="w-16 h-16 rounded-xl bg-slate-900 border border-amber-500/40 overflow-hidden shrink-0 flex items-center justify-center">
                 <img
-                  src="/latent-space/test_target.jpg"
-                  alt="Mystery Target"
+                  src={`/latent-space/${studentTarget.fileName}`}
+                  alt={studentTarget.name}
                   onError={(e) => {
                     // Fallback visual preview if user hasn't added images yet
                     (e.target as HTMLElement).style.display = "none";
@@ -352,9 +363,9 @@ export default function Lab2Vae({ rollNumber, bestScore, attempts, onAttemptComp
                 <Target className="w-8 h-8 text-amber-400/60" />
               </div>
               <div className="flex-1">
-                <h4 className="text-xs font-bold text-white leading-snug">Cyber-Hummingbird Drone Scout</h4>
+                <h4 className="text-xs font-bold text-white leading-snug">{studentTarget.name}</h4>
                 <p className="text-[11px] text-slate-400 mt-0.5 leading-relaxed">
-                  {TARGET_TEST_NODE.description}
+                  {studentTarget.description}
                 </p>
               </div>
             </div>
