@@ -10,10 +10,45 @@ export async function GET(req: NextRequest) {
     return NextResponse.json({ error: "Unauthorized access to Admin Dashboard" }, { status: 401 });
   }
 
-  const students = Storage.getAllStudents();
+  const students = await Storage.getAllStudents();
   return NextResponse.json({
     timestamp: new Date().toISOString(),
     totalActive: students.length,
     students,
   });
+}
+
+// Reset / Purge all attempt history and student records
+export async function DELETE(req: NextRequest) {
+  const { searchParams } = new URL(req.url);
+  const key = searchParams.get("key");
+
+  if (key !== "dtu-instructor-2026") {
+    return NextResponse.json({ error: "Unauthorized access to Admin Dashboard" }, { status: 401 });
+  }
+
+  await Storage.clearAll();
+  return NextResponse.json({
+    success: true,
+    message: "All student records and attempt histories have been wiped clean.",
+  });
+}
+
+export async function POST(req: NextRequest) {
+  const body = await req.json().catch(() => ({}));
+  const { key, action } = body;
+
+  if (key !== "dtu-instructor-2026") {
+    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  }
+
+  if (action === "reset_all") {
+    await Storage.clearAll();
+    return NextResponse.json({
+      success: true,
+      message: "All student attempt histories have been completely reset.",
+    });
+  }
+
+  return NextResponse.json({ error: "Unknown action" }, { status: 400 });
 }
