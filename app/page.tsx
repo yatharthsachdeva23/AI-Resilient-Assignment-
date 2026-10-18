@@ -3,7 +3,6 @@
 import React, { useState, useEffect } from "react";
 import LaptopGuard from "@/components/LaptopGuard";
 import AntiAiBanner from "@/components/AntiAiBanner";
-import FocusMonitor from "@/components/FocusMonitor";
 import WebcamCapture from "@/components/WebcamCapture";
 import Lab1Gan from "@/components/labs/Lab1Gan";
 import Lab2Vae from "@/components/labs/Lab2Vae";
@@ -164,8 +163,6 @@ export default function StudentPortal() {
 
           {sessionActive && (
             <div className="flex items-center gap-4">
-              <FocusMonitor rollNumber={rollNumber} />
-
               <div className="flex items-center gap-2 bg-slate-900 border border-slate-800 px-3 py-1.5 rounded-lg text-xs font-mono text-slate-300">
                 <Timer className="w-4 h-4 text-cyan-400" />
                 <span>Elapsed:</span>
