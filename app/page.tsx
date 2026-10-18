@@ -175,6 +175,22 @@ export default function StudentPortal() {
                   <img src={studentProgress.photoBase64} alt="Student" className="w-full h-full object-cover" />
                 </div>
               )}
+
+              <button
+                type="button"
+                onClick={() => {
+                  localStorage.removeItem("dtu_saved_roll");
+                  localStorage.removeItem("dtu_saved_name");
+                  localStorage.removeItem("dtu_saved_photo");
+                  setSessionActive(false);
+                  setStudentProgress(null);
+                  setActiveLab("hub");
+                }}
+                className="text-xs font-mono text-slate-400 hover:text-red-400 bg-slate-900 border border-slate-800 hover:border-red-900/50 px-2.5 py-1.5 rounded-lg transition cursor-pointer"
+                title="Exit session / clear local cache"
+              >
+                Exit Session
+              </button>
             </div>
           )}
         </header>
@@ -276,6 +292,25 @@ export default function StudentPortal() {
                   {isLoading ? "Binding Examination Session..." : "Enter Practical Labs"}
                   <ChevronRight className="w-4 h-4" />
                 </button>
+
+                <div className="pt-1 text-center">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      localStorage.removeItem("dtu_saved_roll");
+                      localStorage.removeItem("dtu_saved_name");
+                      localStorage.removeItem("dtu_saved_photo");
+                      setRollNumber("");
+                      setStudentName("");
+                      setCapturedPhoto(null);
+                      setSessionActive(false);
+                      setStudentProgress(null);
+                    }}
+                    className="text-[11px] font-mono text-slate-500 hover:text-slate-300 underline cursor-pointer transition"
+                  >
+                    Reset Cached Device Credentials / Test Different Roll
+                  </button>
+                </div>
               </form>
             </div>
           ) : activeLab === "hub" ? (
