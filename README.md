@@ -39,7 +39,7 @@ Every interactive puzzle maps directly to the official syllabus units:
 3. **Hardware & Device Protections (Zero Sensor Required):**
    - **Laptop-Only Enforcement:** Blocks phones and tablets using screen resolution (`>= 1024px`), fine pointer checks, and user-agent filters.
    - **One Student per Laptop Session:** Generates a software `deviceId` in browser storage. Once Roll Number `X` registers on a laptop, that laptop cannot be used to submit for another student.
-   - **Proctoring Focus Monitor:** Detects tab switches and window blurs. Accumulating 3 strikes flags the student in the instructor dashboard.
+   - **Unrestricted Window Freedom:** Students have full freedom to switch windows, run local Python scripts, or generate assets without arbitrary focus penalties.
 
 ---
 
