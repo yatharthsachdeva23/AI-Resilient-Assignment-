@@ -279,24 +279,31 @@ export default function Lab2Vae({ rollNumber, bestScore, attempts, onAttemptComp
       </div>
 
       {/* Axis Guide & Mission Banner */}
-      <div className="bg-slate-950/70 border border-slate-800 rounded-2xl p-4 flex flex-wrap items-center justify-between gap-4 text-xs font-mono">
-        <div className="flex items-center gap-4 flex-wrap">
-          <span className="text-slate-400 flex items-center gap-1.5">
-            <Compass className="w-4 h-4 text-purple-400" />
-            3D Manifold Axes:
-          </span>
-          <span className="bg-cyan-950/60 border border-cyan-800 text-cyan-300 px-2.5 py-1 rounded-lg">
-            X (0-10): Biological &rarr; Mecha
-          </span>
-          <span className="bg-emerald-950/60 border border-emerald-800 text-emerald-300 px-2.5 py-1 rounded-lg">
-            Y (0-10): Aquatic &rarr; Aerial
-          </span>
-          <span className="bg-fuchsia-950/60 border border-fuchsia-800 text-fuchsia-300 px-2.5 py-1 rounded-lg">
-            Z (0-10): Matte &rarr; Neon Glow
-          </span>
+      <div className="bg-slate-950/70 border border-slate-800 rounded-2xl p-4 space-y-2 text-xs font-mono">
+        <div className="flex flex-wrap items-center justify-between gap-4">
+          <div className="flex items-center gap-3 flex-wrap">
+            <span className="text-slate-400 flex items-center gap-1.5 font-bold">
+              <Compass className="w-4 h-4 text-purple-400" />
+              3D Latent Axes:
+            </span>
+            <span className="bg-cyan-950/60 border border-cyan-800 text-cyan-300 px-2.5 py-1 rounded-lg">
+              X (0-10): Biological &rarr; Mecha
+            </span>
+            <span className="bg-emerald-950/60 border border-emerald-800 text-emerald-300 px-2.5 py-1 rounded-lg">
+              Y (0-10): Aquatic &rarr; Aerial
+            </span>
+            <span className="bg-fuchsia-950/60 border border-fuchsia-800 text-fuchsia-300 px-2.5 py-1 rounded-lg">
+              Z (0-10): Matte &rarr; Neon Glow
+            </span>
+          </div>
+          <div className="text-slate-400 text-[11px]">
+            Click nodes in 3D to inspect &bull; Drag to rotate &bull; Scroll to zoom
+          </div>
         </div>
-        <div className="text-slate-400 text-[11px]">
-          Click nodes in 3D to inspect sample images &bull; Drag mouse to rotate view
+        <div className="text-[11px] text-amber-300/90 bg-amber-950/30 border border-amber-500/20 px-3 py-1.5 rounded-xl font-sans">
+          ⚡ <strong>Anti-Brute-Force Decay Rule:</strong> Random trial-and-error guessing is penalized by compound decay: 
+          <code className="font-mono text-amber-200 ml-1">Score = round(RawPrecision &times; 0.95^(Attempt - 1))</code>. 
+          Your highest score achieved is always safely retained as your personal best.
         </div>
       </div>
 
@@ -459,16 +466,25 @@ export default function Lab2Vae({ rollNumber, bestScore, attempts, onAttemptComp
               </button>
             ) : (
               <div className="space-y-3 pt-2">
-                <div className="p-3 bg-slate-900 border border-slate-800 rounded-xl">
-                  <div className="flex justify-between items-center mb-1">
-                    <span className="text-slate-400">Score Earned:</span>
+                <div className="p-3 bg-slate-900 border border-slate-800 rounded-xl space-y-1.5 font-mono text-xs">
+                  <div className="flex justify-between items-center pb-1.5 border-b border-slate-800">
+                    <span className="text-slate-400">Attempt #{evalResult.attemptNumber} Net Score:</span>
                     <span className="text-base font-bold text-purple-400">{evalResult.score} / 100</span>
                   </div>
-                  <div className="text-[11px] text-slate-400">
-                    Euclidean Distance to Truth: <strong className="text-white">{evalResult.distance} units</strong>
+                  <div className="flex justify-between text-[11px] text-slate-300">
+                    <span>Raw Spatial Precision:</span>
+                    <span className="font-semibold text-white">{evalResult.rawSpatialScore} pts (d={evalResult.distance})</span>
                   </div>
-                  <div className="text-[10px] text-slate-500 mt-1">
-                    Target was at ({evalResult.targetCoord?.x}, {evalResult.targetCoord?.y}, {evalResult.targetCoord?.z})
+                  <div className="flex justify-between text-[11px] text-slate-400">
+                    <span>Attempt Multiplier (0.95^{evalResult.attemptNumber - 1}):</span>
+                    <span className="text-amber-400 font-bold">&times;{evalResult.attemptMultiplier} (-{evalResult.discountPercent}%)</span>
+                  </div>
+                  <div className="flex justify-between text-[11px] text-slate-300 pt-1 border-t border-slate-800/80">
+                    <span className="text-emerald-400 font-bold">Retained Personal Best:</span>
+                    <span className="text-emerald-400 font-bold">{evalResult.personalBest} / 100</span>
+                  </div>
+                  <div className="text-[10px] text-slate-500 pt-1">
+                    Ground Truth: ({evalResult.targetCoord?.x}, {evalResult.targetCoord?.y}, {evalResult.targetCoord?.z})
                   </div>
                 </div>
 

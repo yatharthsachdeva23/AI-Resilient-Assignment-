@@ -12,6 +12,7 @@ export async function POST(req: NextRequest) {
     }
 
     const cleanRoll = rollNumber.trim().toUpperCase();
+    const student = Storage.getStudent(cleanRoll);
     const { x, y, z } = placedCoord;
 
     const targetX = TARGET_TEST_NODE.x;
@@ -24,21 +25,42 @@ export async function POST(req: NextRequest) {
     const dz = z - targetZ;
     const distance = parseFloat(Math.sqrt(dx * dx + dy * dy + dz * dz).toFixed(2));
 
-    // Scoring formula: Under 1.2 units distance = 100 pts. Decreases linearly with distance.
-    let score = Math.max(0, Math.min(100, Math.round(100 - Math.max(0, distance - 1.0) * 14)));
+    // 1. Raw spatial precision based on distance:
+    // Perfect <= 1.0 unit = 100. Decreases linearly with distance.
+    const rawSpatialScore = Math.max(0, Math.min(100, Math.round(100 - Math.max(0, distance - 1.0) * 14)));
 
-    const updated = Storage.recordAttempt(cleanRoll, "vae", score, {
+    // 2. Attempt decay formulation:
+    // Next attempt number k (1-indexed)
+    const currentAttemptNumber = (student?.vaeAttempts || 0) + 1;
+
+    // Attempt weight factor: W(k) = (0.95)^(k - 1)
+    // Attempt 1: 1.000, Attempt 2: 0.950, Attempt 3: 0.9025 (73 -> 66)
+    // Attempt 12: 0.5688 (99 -> 56). 73 on attempt 3 strictly beats 99 on attempt 12!
+    const attemptMultiplier = parseFloat(Math.pow(0.95, currentAttemptNumber - 1).toFixed(4));
+    const effectiveScore = Math.max(0, Math.min(100, Math.round(rawSpatialScore * attemptMultiplier)));
+
+    // Record attempt; Storage keeps the maximum score across all attempts (prior scores never risked)
+    const updated = Storage.recordAttempt(cleanRoll, "vae", effectiveScore, {
       placedCoord: { x, y, z },
       targetCoord: { x: targetX, y: targetY, z: targetZ },
       distance,
+      rawSpatialScore,
+      attemptNumber: currentAttemptNumber,
+      attemptMultiplier,
+      effectiveScore,
       evaluatedAt: new Date().toISOString(),
     });
 
     return NextResponse.json({
       success: true,
-      score,
+      score: effectiveScore,
+      rawSpatialScore,
+      attemptNumber: currentAttemptNumber,
+      attemptMultiplier,
+      discountPercent: Math.round((1 - attemptMultiplier) * 100),
       distance,
       targetCoord: { x: targetX, y: targetY, z: targetZ },
+      personalBest: updated?.vaeScore || effectiveScore,
       student: updated,
     });
   } catch (err: any) {
