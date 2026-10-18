@@ -12,13 +12,11 @@ export async function POST(req: NextRequest) {
 
     const cleanRoll = rollNumber.trim().toUpperCase();
 
-    // Handle security strike logging (tab blur / focus loss)
+    // Focus strikes have been removed - free window switching allowed
     if (action === "log_strike") {
-      const updated = Storage.recordStrike(cleanRoll, payload?.reason || "Tab switch / Window blur");
       return NextResponse.json({
         success: true,
-        strikes: updated?.strikes,
-        isFlagged: updated?.isFlagged,
+        message: "Focus restrictions disabled",
       });
     }
 
