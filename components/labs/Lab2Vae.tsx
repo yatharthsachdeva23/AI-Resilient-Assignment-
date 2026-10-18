@@ -1,0 +1,488 @@
+"use client";
+
+import React, { useRef, useState, useEffect } from "react";
+import * as THREE from "three";
+import { LATENT_SAMPLE_NODES, TARGET_TEST_NODE, LatentNode } from "@/lib/latentNodes";
+import { Compass, Sparkles, MapPin, Target, Eye, RefreshCw, Info, ZoomIn, ZoomOut, CheckCircle2 } from "lucide-react";
+
+interface Lab2VaeProps {
+  rollNumber: string;
+  bestScore: number;
+  attempts: number;
+  onAttemptCompleted: () => void;
+}
+
+export default function Lab2Vae({ rollNumber, bestScore, attempts, onAttemptCompleted }: Lab2VaeProps) {
+  const mountRef = useRef<HTMLDivElement | null>(null);
+
+  // Selected node for inspection
+  const [inspectedNode, setInspectedNode] = useState<LatentNode | null>(LATENT_SAMPLE_NODES[0]);
+
+  // Guess coordinate state
+  const [guessX, setGuessX] = useState<number>(5.0);
+  const [guessY, setGuessY] = useState<number>(5.0);
+  const [guessZ, setGuessZ] = useState<number>(5.0);
+
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [evalResult, setEvalResult] = useState<any | null>(null);
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
+
+  // References for Three.js objects to dynamically update the guess pin
+  const guessMeshRef = useRef<THREE.Mesh | null>(null);
+  const targetMeshRef = useRef<THREE.Mesh | null>(null);
+
+  useEffect(() => {
+    if (!mountRef.current) return;
+    const container = mountRef.current;
+    const width = container.clientWidth;
+    const height = container.clientHeight;
+
+    // 1. Scene, Camera, Renderer
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color("#050811");
+    scene.fog = new THREE.FogExp2("#050811", 0.025);
+
+    const camera = new THREE.PerspectiveCamera(50, width / height, 0.1, 1000);
+    camera.position.set(16, 14, 20);
+    camera.lookAt(0, 0, 0);
+
+    const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+    renderer.setSize(width, height);
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    container.innerHTML = "";
+    container.appendChild(renderer.domElement);
+
+    // 2. Lights
+    const ambientLight = new THREE.AmbientLight(0xffffff, 0.7);
+    scene.add(ambientLight);
+
+    const dirLight = new THREE.DirectionalLight(0x38bdf8, 1.2);
+    dirLight.position.set(15, 25, 15);
+    scene.add(dirLight);
+
+    // 3. Grid Floor & Axis Helpers (Mapped from [0, 10] -> [-5, +5] centered)
+    const grid = new THREE.GridHelper(16, 16, 0x1e293b, 0x0f172a);
+    grid.position.y = -5;
+    scene.add(grid);
+
+    // 4. Sample Nodes (25 Spheres)
+    const nodeGroup = new THREE.Group();
+    const sphereGeo = new THREE.SphereGeometry(0.35, 16, 16);
+
+    LATENT_SAMPLE_NODES.forEach((node) => {
+      // Map coordinate (0..10) to Three.js space (-5..+5)
+      const posX = node.x - 5;
+      const posY = node.y - 5;
+      const posZ = node.z - 5;
+
+      // Color glow based on Z coordinate (0 = dark bronze/slate, 10 = electric cyan/magenta)
+      const hue = 0.55 + (node.z / 10) * 0.35; // Cyan to Magenta
+      const sat = 0.3 + (node.z / 10) * 0.7;
+      const light = 0.4 + (node.z / 10) * 0.4;
+      const color = new THREE.Color().setHSL(hue, sat, light);
+
+      const mat = new THREE.MeshStandardMaterial({
+        color,
+        roughness: 0.2,
+        metalness: 0.8,
+        emissive: color,
+        emissiveIntensity: 0.3 + (node.z / 10) * 0.6,
+      });
+
+      const mesh = new THREE.Mesh(sphereGeo, mat);
+      mesh.position.set(posX, posY, posZ);
+      mesh.userData = { node };
+      nodeGroup.add(mesh);
+    });
+    scene.add(nodeGroup);
+
+    // 5. Interactive Guess Pin (Gold Star / Sphere)
+    const guessGeo = new THREE.SphereGeometry(0.5, 24, 24);
+    const guessMat = new THREE.MeshStandardMaterial({
+      color: 0xfacc15,
+      emissive: 0xeab308,
+      emissiveIntensity: 0.9,
+      metalness: 0.9,
+      roughness: 0.1,
+    });
+    const guessMesh = new THREE.Mesh(guessGeo, guessMat);
+    guessMesh.position.set(guessX - 5, guessY - 5, guessZ - 5);
+    scene.add(guessMesh);
+    guessMeshRef.current = guessMesh;
+
+    // 6. Raycasting for Clicking Nodes
+    const raycaster = new THREE.Raycaster();
+    const mouse = new THREE.Vector2();
+
+    const handleClick = (e: MouseEvent) => {
+      const rect = renderer.domElement.getBoundingClientRect();
+      mouse.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
+      mouse.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
+
+      raycaster.setFromCamera(mouse, camera);
+      const intersects = raycaster.intersectObjects(nodeGroup.children);
+
+      if (intersects.length > 0) {
+        const clicked = intersects[0].object.userData.node as LatentNode;
+        if (clicked) {
+          setInspectedNode(clicked);
+        }
+      }
+    };
+
+    renderer.domElement.addEventListener("click", handleClick);
+
+    // 7. Simple Mouse Orbit Rotation
+    let isDragging = false;
+    let prevMouseX = 0;
+    let prevMouseY = 0;
+    let sphericalTheta = Math.PI / 4;
+    let sphericalPhi = Math.PI / 3;
+    let radius = 28;
+
+    const handleMouseDown = (e: MouseEvent) => {
+      isDragging = true;
+      prevMouseX = e.clientX;
+      prevMouseY = e.clientY;
+    };
+
+    const handleMouseMove = (e: MouseEvent) => {
+      if (!isDragging) return;
+      const deltaX = e.clientX - prevMouseX;
+      const deltaY = e.clientY - prevMouseY;
+      prevMouseX = e.clientX;
+      prevMouseY = e.clientY;
+
+      sphericalTheta -= deltaX * 0.007;
+      sphericalPhi = Math.max(0.1, Math.min(Math.PI / 2 - 0.05, sphericalPhi - deltaY * 0.007));
+
+      camera.position.x = radius * Math.sin(sphericalPhi) * Math.sin(sphericalTheta);
+      camera.position.y = radius * Math.cos(sphericalPhi);
+      camera.position.z = radius * Math.sin(sphericalPhi) * Math.cos(sphericalTheta);
+      camera.lookAt(0, 0, 0);
+    };
+
+    const handleMouseUp = () => {
+      isDragging = false;
+    };
+
+    const handleWheel = (e: WheelEvent) => {
+      radius = Math.max(12, Math.min(45, radius + e.deltaY * 0.02));
+      camera.position.x = radius * Math.sin(sphericalPhi) * Math.sin(sphericalTheta);
+      camera.position.y = radius * Math.cos(sphericalPhi);
+      camera.position.z = radius * Math.sin(sphericalPhi) * Math.cos(sphericalTheta);
+      camera.lookAt(0, 0, 0);
+    };
+
+    const domEl = renderer.domElement;
+    domEl.addEventListener("mousedown", handleMouseDown);
+    window.addEventListener("mousemove", handleMouseMove);
+    window.addEventListener("mouseup", handleMouseUp);
+    domEl.addEventListener("wheel", handleWheel, { passive: true });
+
+    // 8. Animation Loop
+    let animId: number;
+    const animate = () => {
+      animId = requestAnimationFrame(animate);
+      // Gentle floating pulse for guess mesh
+      if (guessMeshRef.current) {
+        guessMeshRef.current.rotation.y += 0.02;
+      }
+      renderer.render(scene, camera);
+    };
+    animate();
+
+    const handleResize = () => {
+      if (!container) return;
+      const newW = container.clientWidth;
+      const newH = container.clientHeight;
+      camera.aspect = newW / newH;
+      camera.updateProjectionMatrix();
+      renderer.setSize(newW, newH);
+    };
+    window.addEventListener("resize", handleResize);
+
+    return () => {
+      cancelAnimationFrame(animId);
+      window.removeEventListener("resize", handleResize);
+      window.removeEventListener("mousemove", handleMouseMove);
+      window.removeEventListener("mouseup", handleMouseUp);
+      domEl.removeEventListener("click", handleClick);
+      domEl.removeEventListener("mousedown", handleMouseDown);
+      domEl.removeEventListener("wheel", handleWheel);
+      renderer.dispose();
+    };
+  }, []);
+
+  // Update Three.js Guess pin position when sliders move
+  useEffect(() => {
+    if (guessMeshRef.current) {
+      guessMeshRef.current.position.set(guessX - 5, guessY - 5, guessZ - 5);
+    }
+  }, [guessX, guessY, guessZ]);
+
+  const handleSubmitGuess = async () => {
+    setIsSubmitting(true);
+    setErrorMsg(null);
+    try {
+      const res = await fetch("/api/evaluate-vae", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          rollNumber,
+          placedCoord: { x: guessX, y: guessY, z: guessZ },
+        }),
+      });
+
+      const data = await res.json();
+      if (data.success) {
+        setEvalResult(data);
+        onAttemptCompleted();
+      } else {
+        setErrorMsg(data.error || "Evaluation failed");
+      }
+    } catch {
+      setErrorMsg("Network error verifying guess.");
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
+  const handleResetForReattempt = () => {
+    setEvalResult(null);
+    setErrorMsg(null);
+  };
+
+  return (
+    <div className="bg-slate-900/90 border border-slate-800 rounded-3xl p-6 backdrop-blur-md shadow-2xl space-y-6">
+      {/* Header */}
+      <div className="flex flex-wrap items-center justify-between gap-4 border-b border-slate-800 pb-4">
+        <div>
+          <div className="flex items-center gap-2 text-xs font-mono text-purple-400 uppercase tracking-wider mb-1">
+            <span>Unit 1 &amp; 2: Variational Autoencoders &amp; Latent Spaces</span>
+            <span>•</span>
+            <span>3D Manifold Navigation &amp; Coordinate Inversion</span>
+          </div>
+          <h2 className="text-xl font-bold text-white flex items-center gap-2">
+            Lab 2: The 3D Latent Space GeoGuessr
+          </h2>
+        </div>
+        <div className="flex items-center gap-4 text-xs font-mono">
+          <div className="bg-slate-950 border border-slate-800 px-3 py-1.5 rounded-xl">
+            <span className="text-slate-400">Personal Best: </span>
+            <span className="text-purple-400 font-bold">{bestScore} / 100</span>
+          </div>
+          <div className="bg-slate-950 border border-slate-800 px-3 py-1.5 rounded-xl text-slate-400">
+            Attempts: <span className="text-white font-bold">{attempts}</span>
+          </div>
+        </div>
+      </div>
+
+      {/* Axis Guide & Mission Banner */}
+      <div className="bg-slate-950/70 border border-slate-800 rounded-2xl p-4 flex flex-wrap items-center justify-between gap-4 text-xs font-mono">
+        <div className="flex items-center gap-4 flex-wrap">
+          <span className="text-slate-400 flex items-center gap-1.5">
+            <Compass className="w-4 h-4 text-purple-400" />
+            3D Manifold Axes:
+          </span>
+          <span className="bg-cyan-950/60 border border-cyan-800 text-cyan-300 px-2.5 py-1 rounded-lg">
+            X (0-10): Biological &rarr; Mecha
+          </span>
+          <span className="bg-emerald-950/60 border border-emerald-800 text-emerald-300 px-2.5 py-1 rounded-lg">
+            Y (0-10): Aquatic &rarr; Aerial
+          </span>
+          <span className="bg-fuchsia-950/60 border border-fuchsia-800 text-fuchsia-300 px-2.5 py-1 rounded-lg">
+            Z (0-10): Matte &rarr; Neon Glow
+          </span>
+        </div>
+        <div className="text-slate-400 text-[11px]">
+          Click nodes in 3D to inspect sample images &bull; Drag mouse to rotate view
+        </div>
+      </div>
+
+      {/* Main 3D Viewport & Split Panels */}
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+        {/* 3D Canvas Viewport */}
+        <div className="lg:col-span-2 bg-slate-950 rounded-2xl border border-slate-800 overflow-hidden relative h-[440px]">
+          <div ref={mountRef} className="w-full h-full cursor-grab active:cursor-grabbing" />
+
+          {/* Quick HUD controls */}
+          <div className="absolute top-3 left-3 bg-slate-900/80 backdrop-blur-md border border-slate-800 px-3 py-1.5 rounded-xl text-[11px] font-mono text-slate-300 pointer-events-none flex items-center gap-2">
+            <span className="w-2.5 h-2.5 rounded-full bg-yellow-400 animate-ping inline-block" />
+            <span>Yellow Marker = Your Guess Pin ({guessX.toFixed(1)}, {guessY.toFixed(1)}, {guessZ.toFixed(1)})</span>
+          </div>
+
+          <div className="absolute bottom-3 left-3 text-[10px] font-mono text-slate-500 pointer-events-none">
+            Left Click: Inspect node &bull; Drag: Orbit camera &bull; Scroll: Zoom
+          </div>
+        </div>
+
+        {/* Node Inspection Card / Mystery Target Panel */}
+        <div className="space-y-4 flex flex-col justify-between">
+          {/* Mystery Target Card */}
+          <div className="bg-slate-950/70 border border-amber-500/30 rounded-2xl p-4 shadow-lg shadow-amber-950/20">
+            <div className="flex items-center justify-between mb-2">
+              <span className="text-[10px] font-mono uppercase tracking-wider text-amber-400 font-bold flex items-center gap-1.5">
+                <Target className="w-3.5 h-3.5" />
+                Mystery Target Entity To Place:
+              </span>
+              <span className="text-[10px] bg-amber-950 text-amber-300 px-2 py-0.5 rounded font-mono border border-amber-800">
+                GeoGuessr Task
+              </span>
+            </div>
+
+            <div className="flex gap-3 items-center">
+              <div className="w-16 h-16 rounded-xl bg-slate-900 border border-amber-500/40 overflow-hidden shrink-0 flex items-center justify-center">
+                <img
+                  src="/latent-space/test_target.jpg"
+                  alt="Mystery Target"
+                  onError={(e) => {
+                    // Fallback visual preview if user hasn't added images yet
+                    (e.target as HTMLElement).style.display = "none";
+                  }}
+                  className="w-full h-full object-cover"
+                />
+                <Target className="w-8 h-8 text-amber-400/60" />
+              </div>
+              <div className="flex-1">
+                <h4 className="text-xs font-bold text-white leading-snug">Cyber-Hummingbird Drone Scout</h4>
+                <p className="text-[11px] text-slate-400 mt-0.5 leading-relaxed">
+                  {TARGET_TEST_NODE.description}
+                </p>
+              </div>
+            </div>
+          </div>
+
+          {/* Inspected Node Details */}
+          {inspectedNode && (
+            <div className="bg-slate-950/50 border border-slate-800 rounded-2xl p-4">
+              <div className="flex items-center justify-between mb-2">
+                <span className="text-[10px] font-mono text-slate-400 flex items-center gap-1.5">
+                  <Eye className="w-3.5 h-3.5 text-cyan-400" />
+                  Inspecting Node #{inspectedNode.id}:
+                </span>
+                <span className="font-mono text-[11px] text-cyan-300">
+                  ({inspectedNode.x}, {inspectedNode.y}, {inspectedNode.z})
+                </span>
+              </div>
+
+              <div className="flex gap-3 items-center">
+                <div className="w-14 h-14 rounded-xl bg-slate-900 border border-slate-800 overflow-hidden shrink-0 flex items-center justify-center">
+                  <img
+                    src={`/latent-space/${inspectedNode.fileName}`}
+                    alt={inspectedNode.name}
+                    onError={(e) => {
+                      (e.target as HTMLElement).style.display = "none";
+                    }}
+                    className="w-full h-full object-cover"
+                  />
+                  <Compass className="w-6 h-6 text-slate-600" />
+                </div>
+                <div className="flex-1">
+                  <h5 className="text-xs font-semibold text-white">{inspectedNode.name}</h5>
+                  <div className="text-[10px] font-mono text-purple-300">{inspectedNode.category}</div>
+                  <p className="text-[10px] text-slate-400 mt-0.5">{inspectedNode.description}</p>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* Guess Sliders & Submit */}
+          <div className="bg-slate-950/70 border border-slate-800 rounded-2xl p-4 space-y-3 font-mono text-xs">
+            <span className="text-slate-300 font-bold block mb-1">Position Your Guess Pin:</span>
+
+            {/* Slider X */}
+            <div>
+              <div className="flex justify-between text-[11px] mb-1">
+                <span className="text-cyan-300">X (Bio &rarr; Mecha):</span>
+                <span className="font-bold text-white">{guessX.toFixed(1)}</span>
+              </div>
+              <input
+                type="range"
+                min="0"
+                max="10"
+                step="0.1"
+                value={guessX}
+                onChange={(e) => setGuessX(parseFloat(e.target.value))}
+                className="w-full accent-cyan-500 bg-slate-800 cursor-pointer"
+              />
+            </div>
+
+            {/* Slider Y */}
+            <div>
+              <div className="flex justify-between text-[11px] mb-1">
+                <span className="text-emerald-300">Y (Aquatic &rarr; Aerial):</span>
+                <span className="font-bold text-white">{guessY.toFixed(1)}</span>
+              </div>
+              <input
+                type="range"
+                min="0"
+                max="10"
+                step="0.1"
+                value={guessY}
+                onChange={(e) => setGuessY(parseFloat(e.target.value))}
+                className="w-full accent-emerald-500 bg-slate-800 cursor-pointer"
+              />
+            </div>
+
+            {/* Slider Z */}
+            <div>
+              <div className="flex justify-between text-[11px] mb-1">
+                <span className="text-fuchsia-300">Z (Matte &rarr; Neon Glow):</span>
+                <span className="font-bold text-white">{guessZ.toFixed(1)}</span>
+              </div>
+              <input
+                type="range"
+                min="0"
+                max="10"
+                step="0.1"
+                value={guessZ}
+                onChange={(e) => setGuessZ(parseFloat(e.target.value))}
+                className="w-full accent-fuchsia-500 bg-slate-800 cursor-pointer"
+              />
+            </div>
+
+            {errorMsg && (
+              <div className="p-2.5 bg-red-950/60 border border-red-500/50 rounded-xl text-[11px] text-red-300">
+                {errorMsg}
+              </div>
+            )}
+
+            {!evalResult ? (
+              <button
+                onClick={handleSubmitGuess}
+                disabled={isSubmitting}
+                className="w-full py-2.5 bg-gradient-to-r from-purple-600 to-indigo-600 hover:from-purple-500 hover:to-indigo-500 text-white font-semibold text-xs uppercase tracking-wider rounded-xl transition shadow-lg shadow-purple-950 flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
+              >
+                <Sparkles className="w-4 h-4" />
+                {isSubmitting ? "Calculating Distance..." : "Lock In 3D Latent Guess"}
+              </button>
+            ) : (
+              <div className="space-y-3 pt-2">
+                <div className="p-3 bg-slate-900 border border-slate-800 rounded-xl">
+                  <div className="flex justify-between items-center mb-1">
+                    <span className="text-slate-400">Score Earned:</span>
+                    <span className="text-base font-bold text-purple-400">{evalResult.score} / 100</span>
+                  </div>
+                  <div className="text-[11px] text-slate-400">
+                    Euclidean Distance to Truth: <strong className="text-white">{evalResult.distance} units</strong>
+                  </div>
+                  <div className="text-[10px] text-slate-500 mt-1">
+                    Target was at ({evalResult.targetCoord?.x}, {evalResult.targetCoord?.y}, {evalResult.targetCoord?.z})
+                  </div>
+                </div>
+
+                <button
+                  onClick={handleResetForReattempt}
+                  className="w-full py-2 bg-slate-800 hover:bg-slate-700 text-slate-300 rounded-xl text-xs flex items-center justify-center gap-1.5 transition cursor-pointer"
+                >
+                  <RefreshCw className="w-3.5 h-3.5" /> Reattempt 3D Guess
+                </button>
+              </div>
+            )}
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}

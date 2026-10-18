@@ -4,25 +4,27 @@ import React, { useState, useEffect } from "react";
 import LaptopGuard from "@/components/LaptopGuard";
 import AntiAiBanner from "@/components/AntiAiBanner";
 import FocusMonitor from "@/components/FocusMonitor";
-import Puzzle1Sampling from "@/components/puzzles/Puzzle1Sampling";
-import Puzzle2GanStabilizer from "@/components/puzzles/Puzzle2GanStabilizer";
-import Puzzle3VaeLatent from "@/components/puzzles/Puzzle3VaeLatent";
-import Puzzle4PromptArena from "@/components/puzzles/Puzzle4PromptArena";
-import { GraduationCap, Award, Timer, Shield, CheckCircle, ChevronRight, User } from "lucide-react";
+import WebcamCapture from "@/components/WebcamCapture";
+import Lab1Gan from "@/components/labs/Lab1Gan";
+import Lab2Vae from "@/components/labs/Lab2Vae";
+import Lab3Lstm from "@/components/labs/Lab3Lstm";
+import { GraduationCap, Award, Timer, Shield, CheckCircle2, ChevronRight, User, ArrowLeft, Camera, RefreshCw } from "lucide-react";
 
 export default function StudentPortal() {
   const [rollNumber, setRollNumber] = useState("");
   const [studentName, setStudentName] = useState("");
   const [deviceId, setDeviceId] = useState("");
+  const [capturedPhoto, setCapturedPhoto] = useState<string | null>(null);
+  const [isPhotoModalOpen, setIsPhotoModalOpen] = useState(false);
+
   const [sessionActive, setSessionActive] = useState(false);
-  const [puzzleParams, setPuzzleParams] = useState<any>(null);
   const [studentProgress, setStudentProgress] = useState<any>(null);
-  const [activeTab, setActiveTab] = useState<"p1" | "p2" | "p3" | "p4">("p1");
+  const [activeLab, setActiveLab] = useState<"hub" | "gan" | "vae" | "lstm">("hub");
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(false);
   const [elapsedSeconds, setElapsedSeconds] = useState<number>(0);
 
-  // Initialize or retrieve unique software device ID from localStorage (Zero biometric sensor required)
+  // Initialize software device ID
   useEffect(() => {
     let savedId = localStorage.getItem("dtu_laptop_device_id");
     if (!savedId) {
@@ -34,25 +36,27 @@ export default function StudentPortal() {
     // Restore existing session if present
     const savedRoll = localStorage.getItem("dtu_saved_roll");
     const savedName = localStorage.getItem("dtu_saved_name");
+    const savedPhoto = localStorage.getItem("dtu_saved_photo");
     if (savedRoll && savedName) {
       setRollNumber(savedRoll);
       setStudentName(savedName);
-      reconnectSession(savedRoll, savedName, savedId);
+      if (savedPhoto) setCapturedPhoto(savedPhoto);
+      reconnectSession(savedRoll, savedName, savedId, savedPhoto || undefined);
     }
   }, []);
 
   // Timer counter
   useEffect(() => {
     let timer: any = null;
-    if (sessionActive && !studentProgress?.completedAt) {
+    if (sessionActive) {
       timer = setInterval(() => {
         setElapsedSeconds((prev) => prev + 1);
       }, 1000);
     }
     return () => clearInterval(timer);
-  }, [sessionActive, studentProgress]);
+  }, [sessionActive]);
 
-  const reconnectSession = async (roll: string, name: string, devId: string) => {
+  const reconnectSession = async (roll: string, name: string, devId: string, photo?: string) => {
     setIsLoading(true);
     try {
       const res = await fetch("/api/session", {
@@ -62,16 +66,16 @@ export default function StudentPortal() {
           rollNumber: roll,
           studentName: name,
           deviceId: devId,
+          photoBase64: photo,
         }),
       });
       const data = await res.json();
       if (data.success) {
         setSessionActive(true);
-        setPuzzleParams(data.puzzleParams);
         setStudentProgress(data.student);
       }
     } catch {
-      // Ignored on reconnect
+      // Ignore on auto-reconnect
     } finally {
       setIsLoading(false);
     }
@@ -80,6 +84,11 @@ export default function StudentPortal() {
   const handleStartExam = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!rollNumber.trim() || !studentName.trim() || !deviceId) return;
+
+    if (!capturedPhoto) {
+      setIsPhotoModalOpen(true);
+      return;
+    }
 
     setIsLoading(true);
     setErrorMsg(null);
@@ -92,6 +101,7 @@ export default function StudentPortal() {
           rollNumber: rollNumber.trim().toUpperCase(),
           studentName: studentName.trim(),
           deviceId,
+          photoBase64: capturedPhoto,
         }),
       });
       const data = await res.json();
@@ -99,14 +109,14 @@ export default function StudentPortal() {
       if (data.success) {
         localStorage.setItem("dtu_saved_roll", rollNumber.trim().toUpperCase());
         localStorage.setItem("dtu_saved_name", studentName.trim());
+        localStorage.setItem("dtu_saved_photo", capturedPhoto);
         setSessionActive(true);
-        setPuzzleParams(data.puzzleParams);
         setStudentProgress(data.student);
       } else {
         setErrorMsg(data.error || "Failed to initialize exam session.");
       }
     } catch {
-      setErrorMsg("Network connection error. Ensure the server is running.");
+      setErrorMsg("Network error connecting to exam server.");
     } finally {
       setIsLoading(false);
     }
@@ -118,18 +128,6 @@ export default function StudentPortal() {
       const data = await res.json();
       if (data.student) {
         setStudentProgress(data.student);
-        if (data.student.score === 100) {
-          import("canvas-confetti").then((m) => {
-            const confetti = m.default;
-            if (typeof confetti === "function") {
-              confetti({
-                particleCount: 100,
-                spread: 70,
-                origin: { y: 0.6 },
-              });
-            }
-          }).catch(() => {});
-        }
       }
     } catch (e) {
       console.error(e);
@@ -144,11 +142,10 @@ export default function StudentPortal() {
 
   return (
     <LaptopGuard>
-      <div className="min-h-screen bg-[#070b14] text-slate-100 flex flex-col font-sans select-none">
-        {/* Anti-AI Banner across the top with visual and DOM defenses */}
+      <div className="min-h-screen bg-[#060913] text-slate-100 flex flex-col font-sans select-none">
         <AntiAiBanner rollNumber={rollNumber} />
 
-        {/* Global Navigation Header */}
+        {/* Global Navigation Bar */}
         <header className="border-b border-slate-800/80 bg-slate-900/60 backdrop-blur-md px-6 py-3.5 flex flex-wrap items-center justify-between gap-4">
           <div className="flex items-center gap-3">
             <div className="w-10 h-10 rounded-xl bg-gradient-to-tr from-cyan-600 to-indigo-600 flex items-center justify-center shadow-lg shadow-cyan-950">
@@ -161,7 +158,7 @@ export default function StudentPortal() {
                   B.Tech IT429
                 </span>
               </div>
-              <p className="text-xs text-slate-400 font-mono">Generative AI • Practical Assignment Evaluation</p>
+              <p className="text-xs text-slate-400 font-mono">Generative AI • Practical Laboratory Assessment</p>
             </div>
           </div>
 
@@ -175,11 +172,12 @@ export default function StudentPortal() {
                 <span className="font-bold text-white">{formatTimer(elapsedSeconds)}</span>
               </div>
 
-              <div className="flex items-center gap-2 bg-slate-900 border border-slate-800 px-3 py-1.5 rounded-lg text-xs font-mono">
-                <Award className="w-4 h-4 text-amber-400" />
-                <span className="text-slate-400">Score:</span>
-                <span className="font-bold text-amber-300 text-sm">{studentProgress?.score || 0} / 100</span>
-              </div>
+              {/* Verified Photo Avatar */}
+              {studentProgress?.photoBase64 && (
+                <div className="w-8 h-8 rounded-full border border-cyan-500/50 overflow-hidden shrink-0 shadow-md">
+                  <img src={studentProgress.photoBase64} alt="Student" className="w-full h-full object-cover" />
+                </div>
+              )}
             </div>
           )}
         </header>
@@ -187,15 +185,15 @@ export default function StudentPortal() {
         {/* Main Content Area */}
         <main className="flex-1 max-w-6xl w-full mx-auto p-6 flex flex-col justify-center">
           {!sessionActive ? (
-            /* Student Registration & Laptop Session Binding Form */
+            /* Student Onboarding & Camera Verification Modal */
             <div className="max-w-md w-full mx-auto bg-slate-900/90 border border-slate-800 rounded-3xl p-8 backdrop-blur-xl shadow-2xl">
               <div className="text-center mb-6">
                 <div className="w-12 h-12 rounded-2xl bg-cyan-950 border border-cyan-500/40 text-cyan-400 flex items-center justify-center mx-auto mb-3 shadow-inner">
                   <Shield className="w-6 h-6" />
                 </div>
-                <h2 className="text-xl font-bold text-white mb-1">Student Exam Authentication</h2>
+                <h2 className="text-xl font-bold text-white mb-1">Student Examination Entry</h2>
                 <p className="text-xs text-slate-400">
-                  Enter your official DTU Roll Number to initialize your unique parameter seed.
+                  Authenticate your official DTU credentials and capture identity snapshot.
                 </p>
               </div>
 
@@ -230,131 +228,280 @@ export default function StudentPortal() {
                   />
                 </div>
 
+                {/* Webcam Snapshot Box */}
+                <div>
+                  <label className="block text-xs font-mono text-slate-300 mb-1.5">Identity Verification Photo:</label>
+                  {!capturedPhoto ? (
+                    <button
+                      type="button"
+                      onClick={() => setIsPhotoModalOpen(true)}
+                      className="w-full py-3 bg-slate-950 border border-dashed border-slate-700 hover:border-cyan-500 rounded-xl text-xs font-mono text-cyan-400 flex items-center justify-center gap-2 transition cursor-pointer"
+                    >
+                      <Camera className="w-4 h-4" /> Take Webcam Verification Photo
+                    </button>
+                  ) : (
+                    <div className="flex items-center gap-3 bg-slate-950 border border-slate-800 p-2.5 rounded-xl">
+                      <div className="w-12 h-12 rounded-lg overflow-hidden border border-emerald-500/60 shrink-0">
+                        <img src={capturedPhoto} alt="Snapshot" className="w-full h-full object-cover" />
+                      </div>
+                      <div className="flex-1 text-left">
+                        <div className="text-xs font-semibold text-emerald-400 flex items-center gap-1">
+                          <CheckCircle2 className="w-3.5 h-3.5" /> Photo Verified
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => setIsPhotoModalOpen(true)}
+                          className="text-[10px] text-slate-400 hover:text-white underline font-mono cursor-pointer"
+                        >
+                          Retake Photo
+                        </button>
+                      </div>
+                    </div>
+                  )}
+                </div>
+
                 <div className="bg-slate-950/60 border border-slate-800 p-3 rounded-xl text-[11px] font-mono text-slate-400 space-y-1">
                   <div className="flex justify-between">
                     <span>Laptop Session ID:</span>
                     <span className="text-cyan-400">{deviceId || "Generating..."}</span>
                   </div>
                   <div className="flex justify-between">
-                    <span>Concurrent Capacity:</span>
-                    <span className="text-emerald-400">DTU IT Lab (15 Seats Ready)</span>
+                    <span>Proctoring Policy:</span>
+                    <span className="text-emerald-400">1 Student Per Dedicated Laptop</span>
                   </div>
                 </div>
 
                 <button
                   type="submit"
                   disabled={isLoading || !deviceId}
-                  className="w-full py-3 rounded-xl bg-gradient-to-r from-cyan-600 to-indigo-600 hover:from-cyan-500 hover:to-indigo-500 text-white font-semibold text-xs uppercase tracking-wider transition shadow-lg shadow-cyan-950 flex items-center justify-center gap-2"
+                  className="w-full py-3 rounded-xl bg-gradient-to-r from-cyan-600 to-indigo-600 hover:from-cyan-500 hover:to-indigo-500 text-white font-semibold text-xs uppercase tracking-wider transition shadow-lg shadow-cyan-950 flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
                 >
-                  {isLoading ? "Binding Laptop Session..." : "Initialize Assignment"}
+                  {isLoading ? "Binding Examination Session..." : "Enter Practical Labs"}
                   <ChevronRight className="w-4 h-4" />
                 </button>
               </form>
             </div>
-          ) : (
-            /* Active Assignment Workspace */
+          ) : activeLab === "hub" ? (
+            /* Main Dashboard Overview Hub */
             <div className="space-y-6">
-              {/* Student Info Bar & Completion Banner */}
-              <div className="bg-slate-900/60 border border-slate-800/80 rounded-2xl p-4 flex flex-wrap items-center justify-between gap-4">
-                <div className="flex items-center gap-3">
-                  <div className="w-8 h-8 rounded-lg bg-slate-800 flex items-center justify-center text-slate-300">
-                    <User className="w-4 h-4" />
-                  </div>
-                  <div>
-                    <div className="text-sm font-semibold text-white">
-                      {studentProgress?.studentName} (<span className="text-cyan-400 font-mono">{studentProgress?.rollNumber}</span>)
+              {/* Overall Score & Student Banner */}
+              <div className="bg-slate-900/90 border border-slate-800 rounded-3xl p-6 flex flex-wrap items-center justify-between gap-6 shadow-xl">
+                <div className="flex items-center gap-4">
+                  {studentProgress?.photoBase64 && (
+                    <div className="w-16 h-16 rounded-2xl border-2 border-cyan-500/60 overflow-hidden shadow-lg shrink-0">
+                      <img src={studentProgress.photoBase64} alt="Student" className="w-full h-full object-cover" />
                     </div>
-                    <div className="text-[11px] font-mono text-slate-400">
-                      Session Locked: {studentProgress?.deviceId} • Free Tier Serverless Infrastructure
+                  )}
+                  <div>
+                    <h3 className="text-lg font-bold text-white">{studentProgress?.studentName}</h3>
+                    <div className="text-xs font-mono text-cyan-400 mt-0.5">Roll No: {studentProgress?.rollNumber}</div>
+                    <div className="text-[11px] font-mono text-slate-400 mt-0.5">
+                      Session Locked: {studentProgress?.deviceId} &bull; Untimed Assessment Mode
                     </div>
                   </div>
                 </div>
 
-                {studentProgress?.score === 100 && (
-                  <div className="bg-emerald-950 border border-emerald-500/50 text-emerald-300 px-4 py-2 rounded-xl text-xs font-mono font-semibold flex items-center gap-2 animate-bounce">
-                    <Award className="w-4 h-4 text-emerald-400" />
-                    <span>ASSIGNMENT COMPLETED (100/100 PTS) • Finished in {studentProgress.timeTakenSeconds}s</span>
+                {/* Overall Score Badge */}
+                <div className="bg-slate-950 border border-slate-800 px-6 py-4 rounded-2xl text-center min-w-[200px] shadow-inner">
+                  <div className="text-xs font-mono text-slate-400 uppercase tracking-wider mb-1 flex items-center justify-center gap-1.5">
+                    <Award className="w-4 h-4 text-amber-400" />
+                    Composite Best Score:
                   </div>
-                )}
+                  <div className="text-3xl font-bold font-mono text-white">
+                    <span className="text-amber-400">{studentProgress?.overallScore || 0}</span> / 100
+                  </div>
+                  <div className="text-[10px] text-slate-500 font-mono mt-1">Average across best attempts</div>
+                </div>
               </div>
 
-              {/* Puzzle Navigation Tabs */}
-              <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
-                {[
-                  { id: "p1", title: "1. Beam Search Maze", key: "p1Completed", unit: "Unit 2 & 4" },
-                  { id: "p2", title: "2. StyleGAN Disentangle", key: "p2Completed", unit: "Unit 3" },
-                  { id: "p3", title: "3. Mode Collapse Sandbox", key: "p3Completed", unit: "Unit 3" },
-                  { id: "p4", title: "4. Adversarial Arena", key: "p4Completed", unit: "Unit 4 & 5" },
-                ].map((tab) => {
-                  const isDone = studentProgress?.puzzleProgress?.[tab.key];
-                  const isActive = activeTab === tab.id;
-                  return (
+              {/* 3 Component Cards */}
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+                {/* Lab 1: GAN */}
+                <div className="bg-slate-900/80 border border-slate-800 rounded-3xl p-6 flex flex-col justify-between hover:border-cyan-500/50 transition-all shadow-xl group">
+                  <div>
+                    <div className="flex justify-between items-center mb-3">
+                      <span className="text-[10px] font-mono uppercase tracking-wider text-cyan-400 font-bold">
+                        Unit 3 &amp; 4: GANs
+                      </span>
+                      {studentProgress?.ganAttempted ? (
+                        <span className="flex items-center gap-1 text-[11px] font-mono bg-emerald-950 border border-emerald-800 text-emerald-300 px-2 py-0.5 rounded-lg font-bold">
+                          <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400" /> Attempted
+                        </span>
+                      ) : (
+                        <span className="text-[10px] font-mono text-slate-500 bg-slate-950 px-2 py-0.5 rounded-lg border border-slate-800">
+                          Not Attempted
+                        </span>
+                      )}
+                    </div>
+                    <h4 className="text-base font-bold text-white mb-2 group-hover:text-cyan-300 transition">
+                      1. Image Synthesis &amp; Discrimination
+                    </h4>
+                    <p className="text-xs text-slate-400 leading-relaxed mb-4">
+                      Craft an image with any text-to-image AI tool satisfying 5 strict spatial &amp; attribute constraints. Evaluated by Gemini 1.5 Flash Vision.
+                    </p>
+                  </div>
+
+                  <div className="space-y-3 pt-4 border-t border-slate-800/80">
+                    <div className="flex justify-between items-center text-xs font-mono">
+                      <span className="text-slate-400">Personal Best:</span>
+                      <span className="text-lg font-bold text-cyan-400">{studentProgress?.ganScore || 0} / 100</span>
+                    </div>
+                    <div className="flex justify-between items-center text-[11px] font-mono text-slate-500">
+                      <span>Total Attempts:</span>
+                      <span>{studentProgress?.ganAttempts || 0}</span>
+                    </div>
                     <button
-                      key={tab.id}
-                      onClick={() => setActiveTab(tab.id as any)}
-                      className={`p-3.5 rounded-xl border text-left transition-all relative overflow-hidden ${
-                        isActive
-                          ? "bg-slate-800 border-cyan-500/60 shadow-lg shadow-cyan-950/40"
-                          : "bg-slate-900/60 border-slate-800 hover:border-slate-700"
-                      }`}
+                      onClick={() => setActiveLab("gan")}
+                      className="w-full py-2.5 bg-gradient-to-r from-cyan-600 to-indigo-600 hover:from-cyan-500 hover:to-indigo-500 text-white font-semibold text-xs uppercase tracking-wider rounded-xl transition shadow-lg shadow-cyan-950 flex items-center justify-center gap-1.5 cursor-pointer"
                     >
-                      <div className="text-[10px] font-mono text-slate-400 uppercase">{tab.unit}</div>
-                      <div className="text-xs font-bold text-white flex items-center justify-between mt-1">
-                        <span>{tab.title}</span>
-                        {isDone ? (
-                          <CheckCircle className="w-4 h-4 text-emerald-400 shrink-0" />
-                        ) : (
-                          <span className="text-[10px] font-mono text-slate-500">25 pts</span>
-                        )}
-                      </div>
-                      {isActive && <div className="absolute bottom-0 left-0 right-0 h-0.5 bg-cyan-400" />}
+                      {studentProgress?.ganAttempted ? "Reattempt Lab 1" : "Start Lab 1"} <ChevronRight className="w-4 h-4" />
                     </button>
-                  );
-                })}
+                  </div>
+                </div>
+
+                {/* Lab 2: VAE */}
+                <div className="bg-slate-900/80 border border-slate-800 rounded-3xl p-6 flex flex-col justify-between hover:border-purple-500/50 transition-all shadow-xl group">
+                  <div>
+                    <div className="flex justify-between items-center mb-3">
+                      <span className="text-[10px] font-mono uppercase tracking-wider text-purple-400 font-bold">
+                        Unit 1 &amp; 2: VAEs
+                      </span>
+                      {studentProgress?.vaeAttempted ? (
+                        <span className="flex items-center gap-1 text-[11px] font-mono bg-emerald-950 border border-emerald-800 text-emerald-300 px-2 py-0.5 rounded-lg font-bold">
+                          <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400" /> Attempted
+                        </span>
+                      ) : (
+                        <span className="text-[10px] font-mono text-slate-500 bg-slate-950 px-2 py-0.5 rounded-lg border border-slate-800">
+                          Not Attempted
+                        </span>
+                      )}
+                    </div>
+                    <h4 className="text-base font-bold text-white mb-2 group-hover:text-purple-300 transition">
+                      2. 3D Latent Space GeoGuessr
+                    </h4>
+                    <p className="text-xs text-slate-400 leading-relaxed mb-4">
+                      Explore a 3D Three.js space of 25 biological/mecha creatures. Infer the continuous semantic manifold and place the mystery hummingbird drone.
+                    </p>
+                  </div>
+
+                  <div className="space-y-3 pt-4 border-t border-slate-800/80">
+                    <div className="flex justify-between items-center text-xs font-mono">
+                      <span className="text-slate-400">Personal Best:</span>
+                      <span className="text-lg font-bold text-purple-400">{studentProgress?.vaeScore || 0} / 100</span>
+                    </div>
+                    <div className="flex justify-between items-center text-[11px] font-mono text-slate-500">
+                      <span>Total Attempts:</span>
+                      <span>{studentProgress?.vaeAttempts || 0}</span>
+                    </div>
+                    <button
+                      onClick={() => setActiveLab("vae")}
+                      className="w-full py-2.5 bg-gradient-to-r from-purple-600 to-indigo-600 hover:from-purple-500 hover:to-indigo-500 text-white font-semibold text-xs uppercase tracking-wider rounded-xl transition shadow-lg shadow-purple-950 flex items-center justify-center gap-1.5 cursor-pointer"
+                    >
+                      {studentProgress?.vaeAttempted ? "Reattempt Lab 2" : "Start Lab 2"} <ChevronRight className="w-4 h-4" />
+                    </button>
+                  </div>
+                </div>
+
+                {/* Lab 3: LSTM */}
+                <div className="bg-slate-900/80 border border-slate-800 rounded-3xl p-6 flex flex-col justify-between hover:border-emerald-500/50 transition-all shadow-xl group">
+                  <div>
+                    <div className="flex justify-between items-center mb-3">
+                      <span className="text-[10px] font-mono uppercase tracking-wider text-emerald-400 font-bold">
+                        Unit 2: LSTMs &amp; RNNs
+                      </span>
+                      {studentProgress?.lstmAttempted ? (
+                        <span className="flex items-center gap-1 text-[11px] font-mono bg-emerald-950 border border-emerald-800 text-emerald-300 px-2 py-0.5 rounded-lg font-bold">
+                          <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400" /> Attempted
+                        </span>
+                      ) : (
+                        <span className="text-[10px] font-mono text-slate-500 bg-slate-950 px-2 py-0.5 rounded-lg border border-slate-800">
+                          Not Attempted
+                        </span>
+                      )}
+                    </div>
+                    <h4 className="text-base font-bold text-white mb-2 group-hover:text-emerald-300 transition">
+                      3. The Forget Gate Decay Arena
+                    </h4>
+                    <p className="text-xs text-slate-400 leading-relaxed mb-4">
+                      Encode 15 points into a 240-byte memory. Each prompt turn strips 1 word from prior items. Overflowing the buffer immediately terminates the session!
+                    </p>
+                  </div>
+
+                  <div className="space-y-3 pt-4 border-t border-slate-800/80">
+                    <div className="flex justify-between items-center text-xs font-mono">
+                      <span className="text-slate-400">Personal Best:</span>
+                      <span className="text-lg font-bold text-emerald-400">{studentProgress?.lstmScore || 0} / 100</span>
+                    </div>
+                    <div className="flex justify-between items-center text-[11px] font-mono text-slate-500">
+                      <span>Total Attempts:</span>
+                      <span>{studentProgress?.lstmAttempts || 0}</span>
+                    </div>
+                    <button
+                      onClick={() => setActiveLab("lstm")}
+                      className="w-full py-2.5 bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white font-semibold text-xs uppercase tracking-wider rounded-xl transition shadow-lg shadow-emerald-950 flex items-center justify-center gap-1.5 cursor-pointer"
+                    >
+                      {studentProgress?.lstmAttempted ? "Reattempt Lab 3" : "Start Lab 3"} <ChevronRight className="w-4 h-4" />
+                    </button>
+                  </div>
+                </div>
               </div>
+            </div>
+          ) : (
+            /* Active Lab View */
+            <div className="space-y-4">
+              <button
+                onClick={() => {
+                  refreshProgress();
+                  setActiveLab("hub");
+                }}
+                className="px-4 py-2 bg-slate-900 hover:bg-slate-800 border border-slate-800 text-xs font-mono text-slate-300 rounded-xl flex items-center gap-2 transition cursor-pointer"
+              >
+                <ArrowLeft className="w-3.5 h-3.5" /> Back to Laboratory Dashboard
+              </button>
 
-              {/* Active Puzzle Component */}
-              <div className="camera-shimmer">
-                {activeTab === "p1" && puzzleParams && (
-                  <Puzzle1Sampling
-                    rollNumber={rollNumber}
-                    params={puzzleParams.puzzle1}
-                    onSuccess={refreshProgress}
-                    isCompleted={!!studentProgress?.puzzleProgress?.p1Completed}
-                  />
-                )}
+              {activeLab === "gan" && (
+                <Lab1Gan
+                  rollNumber={rollNumber}
+                  bestScore={studentProgress?.ganScore || 0}
+                  attempts={studentProgress?.ganAttempts || 0}
+                  onAttemptCompleted={refreshProgress}
+                />
+              )}
 
-                {activeTab === "p2" && puzzleParams && (
-                  <Puzzle2GanStabilizer
-                    rollNumber={rollNumber}
-                    params={puzzleParams.puzzle2}
-                    onSuccess={refreshProgress}
-                    isCompleted={!!studentProgress?.puzzleProgress?.p2Completed}
-                  />
-                )}
+              {activeLab === "vae" && (
+                <Lab2Vae
+                  rollNumber={rollNumber}
+                  bestScore={studentProgress?.vaeScore || 0}
+                  attempts={studentProgress?.vaeAttempts || 0}
+                  onAttemptCompleted={refreshProgress}
+                />
+              )}
 
-                {activeTab === "p3" && puzzleParams && (
-                  <Puzzle3VaeLatent
-                    rollNumber={rollNumber}
-                    params={puzzleParams.puzzle3}
-                    onSuccess={refreshProgress}
-                    isCompleted={!!studentProgress?.puzzleProgress?.p3Completed}
-                  />
-                )}
-
-                {activeTab === "p4" && puzzleParams && (
-                  <Puzzle4PromptArena
-                    rollNumber={rollNumber}
-                    params={puzzleParams.puzzle4}
-                    onSuccess={refreshProgress}
-                    isCompleted={!!studentProgress?.puzzleProgress?.p4Completed}
-                  />
-                )}
-              </div>
+              {activeLab === "lstm" && (
+                <Lab3Lstm
+                  rollNumber={rollNumber}
+                  bestScore={studentProgress?.lstmScore || 0}
+                  attempts={studentProgress?.lstmAttempts || 0}
+                  onAttemptCompleted={refreshProgress}
+                />
+              )}
             </div>
           )}
         </main>
       </div>
+
+      {/* Camera Capture Modal */}
+      {isPhotoModalOpen && (
+        <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-md flex items-center justify-center p-4">
+          <WebcamCapture
+            onPhotoConfirmed={(photo) => {
+              setCapturedPhoto(photo);
+              setIsPhotoModalOpen(false);
+            }}
+            onCancel={() => setIsPhotoModalOpen(false)}
+          />
+        </div>
+      )}
     </LaptopGuard>
   );
 }

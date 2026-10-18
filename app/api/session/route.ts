@@ -5,7 +5,7 @@ import { getStudentPuzzleParams } from "@/lib/seeding";
 export async function POST(req: NextRequest) {
   try {
     const body = await req.json();
-    const { rollNumber, studentName, deviceId } = body;
+    const { rollNumber, studentName, deviceId, photoBase64 } = body;
 
     if (!rollNumber || !studentName || !deviceId) {
       return NextResponse.json(
@@ -38,6 +38,7 @@ export async function POST(req: NextRequest) {
       deviceId,
       ipAddress: ip.split(",")[0].trim(),
       userAgent,
+      photoBase64,
       startedAt: new Date().toISOString(),
     });
 
