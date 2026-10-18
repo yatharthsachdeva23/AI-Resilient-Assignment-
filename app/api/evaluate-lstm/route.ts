@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { Storage } from "@/lib/storage";
-import { VERBOSE_STORY_FACTS } from "@/lib/lstmFacts";
+import { getStudentLstmDataset } from "@/lib/lstmFacts";
 
 export async function POST(req: NextRequest) {
   try {
@@ -12,14 +12,19 @@ export async function POST(req: NextRequest) {
     }
 
     const cleanRoll = rollNumber.trim().toUpperCase();
-    // Normalize memory buffer to lower case for case-insensitive robust semantic evaluation
-    const lowerBuffer = (memoryBuffer || "").toLowerCase();
+    // Retrieve unique 15-item dataset assigned to this candidate
+    const dataset = getStudentLstmDataset(cleanRoll);
+
+    // Normalize memory buffer to lower case and strip distracting punctuation for robust semantic matching
+    const rawBuffer = (memoryBuffer || "").toLowerCase();
+    const normalizedBuffer = rawBuffer.replace(/[.,\/#!$%\^&\*;:{}=\_`~()]/g, " ");
 
     // Check which of the 15 verbose story facts survived in the finite memory cell
-    const evaluatedFacts = VERBOSE_STORY_FACTS.map((fact) => {
-      const survived = fact.keyPhrases.some((phrase) =>
-        lowerBuffer.includes(phrase.toLowerCase())
-      );
+    const evaluatedFacts = dataset.facts.map((fact) => {
+      const survived = fact.keyPhrases.some((phrase) => {
+        const pLower = phrase.toLowerCase();
+        return rawBuffer.includes(pLower) || normalizedBuffer.includes(pLower);
+      });
       return {
         id: fact.id,
         label: fact.label,
@@ -31,6 +36,7 @@ export async function POST(req: NextRequest) {
     const score = Math.round((survivedCount / 15) * 100);
 
     const updated = Storage.recordAttempt(cleanRoll, "lstm", score, {
+      themeTitle: dataset.themeTitle,
       survivedCount,
       totalFacts: 15,
       isTerminatedEarly: !!isTerminatedEarly,
@@ -43,9 +49,11 @@ export async function POST(req: NextRequest) {
       score,
       survivedCount,
       totalFacts: 15,
+      themeTitle: dataset.themeTitle,
       evaluatedFacts,
       isTerminatedEarly: !!isTerminatedEarly,
-      personalBest: updated?.lstmScore || score,
+      personalBest: updated.lstmScore,
+      totalAttempts: updated.lstmAttempts,
       student: updated,
     });
   } catch (err: any) {

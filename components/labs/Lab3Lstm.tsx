@@ -1,8 +1,8 @@
 "use client";
 
 import React, { useState } from "react";
-import { Cpu, Send, AlertTriangle, RefreshCw, Sparkles, CheckCircle2, XCircle, Flame, FileText, ArrowRight } from "lucide-react";
-import { VERBOSE_STORY_FACTS } from "@/lib/lstmFacts";
+import { Cpu, Send, AlertTriangle, RefreshCw, Sparkles, CheckCircle2, XCircle, Flame, FileText, ArrowRight, Shield } from "lucide-react";
+import { getStudentLstmDataset } from "@/lib/lstmFacts";
 
 interface Lab3LstmProps {
   rollNumber: string;
@@ -13,6 +13,9 @@ interface Lab3LstmProps {
 
 export default function Lab3Lstm({ rollNumber, bestScore, attempts, onAttemptCompleted }: Lab3LstmProps) {
   const MAX_BUFFER_CHARS = 240;
+
+  // Retrieve unique 15-item dataset assigned to this candidate
+  const dataset = getStudentLstmDataset(rollNumber);
 
   // Stored items array (each element represents a distilled point entered by student)
   const [storedItems, setStoredItems] = useState<string[]>([]);
@@ -33,7 +36,7 @@ export default function Lab3Lstm({ rollNumber, bestScore, attempts, onAttemptCom
   const decayItemByOneWord = (text: string): string => {
     const trimmed = text.trim();
     if (!trimmed) return "";
-    const words = trimmed.split(/\s+/);
+    const words = trimmed.split(/\s+/).filter(Boolean);
 
     if (words.length <= 1) {
       // Memory decay exhausts the single isolated word (catastrophic forgetting)
@@ -128,7 +131,7 @@ export default function Lab3Lstm({ rollNumber, bestScore, attempts, onAttemptCom
   };
 
   // Current verbose story fact to present to candidate
-  const currentStoryItem = VERBOSE_STORY_FACTS[Math.min(turn - 1, VERBOSE_STORY_FACTS.length - 1)];
+  const currentStoryItem = dataset.facts[Math.min(turn - 1, dataset.facts.length - 1)];
 
   return (
     <div className="bg-slate-900/90 border border-slate-800 rounded-3xl p-6 backdrop-blur-md shadow-2xl space-y-6">
@@ -143,6 +146,9 @@ export default function Lab3Lstm({ rollNumber, bestScore, attempts, onAttemptCom
           <h2 className="text-xl font-bold text-white flex items-center gap-2">
             Lab 3: The Forget Gate &amp; Context Compression Arena
           </h2>
+          <div className="text-xs font-mono text-cyan-300 mt-1">
+            Assigned Mission Scenario: <strong className="text-white">{dataset.themeTitle}</strong>
+          </div>
         </div>
         <div className="flex items-center gap-4 text-xs font-mono">
           <div className="bg-slate-950 border border-slate-800 px-3 py-1.5 rounded-xl">
@@ -165,7 +171,7 @@ export default function Lab3Lstm({ rollNumber, bestScore, attempts, onAttemptCom
           <span className="text-emerald-400 font-bold">Capacity Cap: {MAX_BUFFER_CHARS} Bytes</span>
         </div>
         <p className="text-slate-400 leading-relaxed font-sans text-xs">
-          You are given <strong>15 long verbose intel reports</strong>. For each turn, identify the essential information and insert your distilled encoding into the finite memory cell. 
+          You are given <strong>15 long verbose intel reports</strong> unique to your mission. For each turn, identify the essential information and insert your distilled encoding into the finite memory cell. 
           <strong> Beware:</strong> With <em>every prompt submission</em>, all previously stored items experience <strong>forget gate decay</strong> (1 word is stripped from each existing point). If your total memory buffer exceeds <strong className="text-red-400 font-mono">{MAX_BUFFER_CHARS} characters</strong> at ANY moment, the session <strong>terminates immediately</strong> and only surviving facts are scored.
         </p>
       </div>
@@ -204,12 +210,25 @@ export default function Lab3Lstm({ rollNumber, bestScore, attempts, onAttemptCom
           />
         </div>
 
-        {/* Live Stored Buffer Content */}
-        <div className="p-3 bg-slate-900 border border-slate-800 rounded-xl min-h-[50px] text-xs font-mono text-slate-200 select-all break-words">
+        {/* Live Stored Buffer Content with visual word-decay badges */}
+        <div className="p-3 bg-slate-900 border border-slate-800 rounded-xl min-h-[50px] text-xs font-mono text-slate-200">
           {storedItems.length === 0 ? (
             <span className="text-slate-600 italic">Memory cell empty. Read Verbose Intel Item #1 below and add your distilled point.</span>
           ) : (
-            currentBufferText
+            <div className="flex flex-wrap gap-2">
+              {storedItems.map((item, idx) => (
+                <span
+                  key={idx}
+                  className="bg-slate-950 border border-slate-700/80 px-2.5 py-1 rounded-lg text-emerald-300 flex items-center gap-1.5 shadow-sm"
+                >
+                  <span className="text-[10px] text-slate-500 font-bold">#{idx + 1}:</span>
+                  <span>{item}</span>
+                  <span className="text-[9px] bg-slate-800/80 text-amber-300 px-1.5 py-0.5 rounded font-mono">
+                    {item.trim().split(/\s+/).filter(Boolean).length}w
+                  </span>
+                </span>
+              ))}
+            </div>
           )}
         </div>
 
@@ -293,7 +312,7 @@ export default function Lab3Lstm({ rollNumber, bestScore, attempts, onAttemptCom
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 max-h-72 overflow-y-auto pr-1">
-              {VERBOSE_STORY_FACTS.map((tf) => {
+              {dataset.facts.map((tf) => {
                 const survived = evalResult?.evaluatedFacts?.find((f: any) => f.id === tf.id)?.survived;
                 return (
                   <div
