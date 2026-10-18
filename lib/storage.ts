@@ -59,8 +59,17 @@ function normalizeKey(roll: string): string {
 }
 
 // Upstash Redis / Vercel KV connection (auto-detected when deployed on Vercel)
-const redisUrl = process.env.KV_REST_API_URL || process.env.UPSTASH_REDIS_REST_URL;
-const redisToken = process.env.KV_REST_API_TOKEN || process.env.UPSTASH_REDIS_REST_TOKEN;
+const redisUrl =
+  process.env.STORAGE_REST_API_URL ||
+  process.env.UPSTASH_REDIS_REST_URL ||
+  process.env.KV_REST_API_URL ||
+  process.env.STORAGE_URL;
+
+const redisToken =
+  process.env.STORAGE_REST_API_TOKEN ||
+  process.env.UPSTASH_REDIS_REST_TOKEN ||
+  process.env.KV_REST_API_TOKEN ||
+  process.env.STORAGE_TOKEN;
 
 const redis = (redisUrl && redisToken)
   ? new Redis({ url: redisUrl, token: redisToken })
