@@ -1,3 +1,5 @@
+import { Redis } from "@upstash/redis";
+
 export interface AttemptRecord {
   component: "gan" | "vae" | "lstm";
   score: number;
@@ -36,7 +38,7 @@ export interface StudentRecord {
   history: AttemptRecord[];
 }
 
-// Global persistent storage across Next.js dev hot-reloads
+// Global in-memory storage fallback for local dev / non-Redis environments
 const globalStore = globalThis as unknown as {
   __dtu_globalRecords?: Map<string, StudentRecord>;
   __dtu_deviceMap?: Map<string, string>;
@@ -56,13 +58,37 @@ function normalizeKey(roll: string): string {
   return roll ? roll.trim().toUpperCase().replace(/[\/\-\s]/g, "") : "";
 }
 
+// Upstash Redis / Vercel KV connection (auto-detected when deployed on Vercel)
+const redisUrl = process.env.KV_REST_API_URL || process.env.UPSTASH_REDIS_REST_URL;
+const redisToken = process.env.KV_REST_API_TOKEN || process.env.UPSTASH_REDIS_REST_TOKEN;
+
+const redis = (redisUrl && redisToken)
+  ? new Redis({ url: redisUrl, token: redisToken })
+  : null;
+
 export const Storage = {
-  getStudent(rollNumber: string): StudentRecord | undefined {
+  async getStudent(rollNumber: string): Promise<StudentRecord | undefined> {
     if (!rollNumber) return undefined;
     const clean = rollNumber.trim().toUpperCase();
     const normalized = normalizeKey(clean);
-    
-    // Check direct key, or find matching normalized key
+
+    if (redis) {
+      try {
+        const student = await redis.get<StudentRecord>(`dtu:student:${clean}`);
+        if (student) return student;
+
+        // Try normalized lookup across rolls
+        const allRolls = (await redis.smembers("dtu:all_rolls")) || [];
+        for (const r of allRolls) {
+          if (normalizeKey(r as string) === normalized) {
+            return (await redis.get<StudentRecord>(`dtu:student:${r}`)) || undefined;
+          }
+        }
+      } catch (e) {
+        console.error("Redis getStudent error, falling back to memory:", e);
+      }
+    }
+
     if (globalRecords.has(clean)) return globalRecords.get(clean);
     for (const [key, val] of globalRecords.entries()) {
       if (normalizeKey(key) === normalized) return val;
@@ -70,22 +96,57 @@ export const Storage = {
     return undefined;
   },
 
-  getAllStudents(): StudentRecord[] {
-    return Array.from(globalRecords.values()).sort((a, b) => 
-      new Date(b.startedAt).getTime() - new Date(a.startedAt).getTime()
+  async getAllStudents(): Promise<StudentRecord[]> {
+    if (redis) {
+      try {
+        const allRolls = (await redis.smembers("dtu:all_rolls")) || [];
+        if (allRolls.length > 0) {
+          const keys = allRolls.map((r) => `dtu:student:${r}`);
+          const records: StudentRecord[] = [];
+          for (const key of keys) {
+            const st = await redis.get<StudentRecord>(key);
+            if (st) records.push(st);
+          }
+          return records.sort(
+            (a, b) => new Date(b.startedAt).getTime() - new Date(a.startedAt).getTime()
+          );
+        }
+      } catch (e) {
+        console.error("Redis getAllStudents error, falling back to memory:", e);
+      }
+    }
+
+    return Array.from(globalRecords.values()).sort(
+      (a, b) => new Date(b.startedAt).getTime() - new Date(a.startedAt).getTime()
     );
   },
 
-  isDeviceAssigned(deviceId: string, rollNumber: string): { locked: boolean; assignedTo?: string } {
-    const existingRoll = deviceToRollMap.get(deviceId);
+  async isDeviceAssigned(
+    deviceId: string,
+    rollNumber: string
+  ): Promise<{ locked: boolean; assignedTo?: string }> {
     const cleanRoll = rollNumber.trim().toUpperCase();
+
+    if (redis) {
+      try {
+        const assigned = await redis.get<string>(`dtu:device:${deviceId}`);
+        if (assigned && normalizeKey(assigned) !== normalizeKey(cleanRoll)) {
+          return { locked: true, assignedTo: assigned };
+        }
+        return { locked: false };
+      } catch (e) {
+        console.error("Redis isDeviceAssigned error, falling back to memory:", e);
+      }
+    }
+
+    const existingRoll = deviceToRollMap.get(deviceId);
     if (existingRoll && normalizeKey(existingRoll) !== normalizeKey(cleanRoll)) {
       return { locked: true, assignedTo: existingRoll };
     }
     return { locked: false };
   },
 
-  registerSession(record: {
+  async registerSession(record: {
     rollNumber: string;
     studentName: string;
     deviceId: string;
@@ -93,13 +154,20 @@ export const Storage = {
     userAgent: string;
     photoBase64?: string;
     startedAt?: string;
-  }): StudentRecord {
+  }): Promise<StudentRecord> {
     const cleanRoll = record.rollNumber.trim().toUpperCase();
-    
-    let existing = Storage.getStudent(cleanRoll);
+
+    let existing = await Storage.getStudent(cleanRoll);
     if (existing) {
       if (record.photoBase64 && !existing.photoBase64) {
         existing.photoBase64 = record.photoBase64;
+        if (redis) {
+          try {
+            await redis.set(`dtu:student:${cleanRoll}`, existing);
+          } catch (e) {
+            console.error("Redis photo update error:", e);
+          }
+        }
       }
       return existing;
     }
@@ -131,31 +199,49 @@ export const Storage = {
       history: [],
     };
 
+    if (redis) {
+      try {
+        await redis.set(`dtu:student:${cleanRoll}`, newRecord);
+        await redis.set(`dtu:device:${record.deviceId}`, cleanRoll);
+        await redis.sadd("dtu:all_rolls", cleanRoll);
+      } catch (e) {
+        console.error("Redis registerSession error:", e);
+      }
+    }
+
     globalRecords.set(cleanRoll, newRecord);
     deviceToRollMap.set(record.deviceId, cleanRoll);
     return newRecord;
   },
 
-  updatePhoto(rollNumber: string, photoBase64: string): StudentRecord | undefined {
-    const student = Storage.getStudent(rollNumber);
+  async updatePhoto(rollNumber: string, photoBase64: string): Promise<StudentRecord | undefined> {
+    const student = await Storage.getStudent(rollNumber);
     if (student) {
       student.photoBase64 = photoBase64;
+      const clean = student.rollNumber;
+      if (redis) {
+        try {
+          await redis.set(`dtu:student:${clean}`, student);
+        } catch (e) {
+          console.error("Redis updatePhoto error:", e);
+        }
+      }
+      globalRecords.set(clean, student);
     }
     return student;
   },
 
-  recordAttempt(
+  async recordAttempt(
     rollNumber: string,
     component: "gan" | "vae" | "lstm",
     score: number,
     details?: any
-  ): StudentRecord {
+  ): Promise<StudentRecord> {
     const cleanRoll = rollNumber.trim().toUpperCase();
-    let student = Storage.getStudent(cleanRoll);
-    
-    // Auto-initialize if session was not explicitly registered
+    let student = await Storage.getStudent(cleanRoll);
+
     if (!student) {
-      student = Storage.registerSession({
+      student = await Storage.registerSession({
         rollNumber: cleanRoll,
         studentName: cleanRoll,
         deviceId: "auto_" + cleanRoll,
@@ -190,27 +276,54 @@ export const Storage = {
     const components = [student.ganScore, student.vaeScore, student.lstmScore];
     student.overallScore = Math.round((components[0] + components[1] + components[2]) / 3);
 
-    return student;
-  },
-
-  recordStrike(rollNumber: string, reason: string): StudentRecord | undefined {
-    const student = Storage.getStudent(rollNumber);
-    if (student) {
-      student.strikes += 1;
-      if (student.strikes >= 3) {
-        student.isFlagged = true;
-        student.flagReason = `Multiple tab switch / focus loss violations: ${reason}`;
+    if (redis) {
+      try {
+        await redis.set(`dtu:student:${cleanRoll}`, student);
+      } catch (e) {
+        console.error("Redis recordAttempt error:", e);
       }
     }
+
+    globalRecords.set(cleanRoll, student);
     return student;
   },
 
-  flagStudent(rollNumber: string, reason: string): StudentRecord | undefined {
-    const student = Storage.getStudent(rollNumber);
+  async flagStudent(rollNumber: string, reason: string): Promise<StudentRecord | undefined> {
+    const student = await Storage.getStudent(rollNumber);
     if (student) {
       student.isFlagged = true;
       student.flagReason = reason;
+      const clean = student.rollNumber;
+      if (redis) {
+        try {
+          await redis.set(`dtu:student:${clean}`, student);
+        } catch (e) {
+          console.error("Redis flagStudent error:", e);
+        }
+      }
+      globalRecords.set(clean, student);
     }
     return student;
+  },
+
+  async clearAll(): Promise<void> {
+    globalRecords.clear();
+    deviceToRollMap.clear();
+
+    if (redis) {
+      try {
+        const allRolls = (await redis.smembers("dtu:all_rolls")) || [];
+        for (const r of allRolls) {
+          const st = await redis.get<StudentRecord>(`dtu:student:${r}`);
+          if (st?.deviceId) {
+            await redis.del(`dtu:device:${st.deviceId}`);
+          }
+          await redis.del(`dtu:student:${r}`);
+        }
+        await redis.del("dtu:all_rolls");
+      } catch (e) {
+        console.error("Redis clearAll error:", e);
+      }
+    }
   },
 };
