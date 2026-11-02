@@ -1,11 +1,33 @@
 "use client";
 
 import React, { useState, useEffect } from "react";
-import { ShieldCheck, AlertTriangle, RefreshCw, Users, Award, Clock, Camera, CheckCircle2, XCircle, Trash2, Unlock, Activity, LogIn, LogOut } from "lucide-react";
+import {
+  ShieldCheck,
+  AlertTriangle,
+  RefreshCw,
+  Users,
+  Award,
+  Clock,
+  Camera,
+  CheckCircle2,
+  XCircle,
+  Trash2,
+  Unlock,
+  Activity,
+  LogIn,
+  LogOut,
+  Trophy,
+  Search,
+  Filter,
+  Eye,
+  ChevronDown,
+  ChevronUp,
+} from "lucide-react";
 
 export default function AdminDashboard() {
   const [passkey, setPasskey] = useState("dtu-instructor-2026");
   const [isAuthenticated, setIsAuthenticated] = useState(false);
+  const [activeTab, setActiveTab] = useState<"results" | "logs">("results");
   const [students, setStudents] = useState<any[]>([]);
   const [accessLogs, setAccessLogs] = useState<any[]>([]);
   const [lastUpdated, setLastUpdated] = useState<string>("");
@@ -15,10 +37,21 @@ export default function AdminDashboard() {
   const [authError, setAuthError] = useState<string | null>(null);
   const [zoomedPhoto, setZoomedPhoto] = useState<string | null>(null);
 
+  // Logs filters
+  const [logFilter, setLogFilter] = useState<"ALL" | "ENTRY" | "EXIT">("ALL");
+  const [logSearch, setLogSearch] = useState("");
+  const [selectedStudentHistory, setSelectedStudentHistory] = useState<any | null>(null);
+
   const fetchStudents = async () => {
     setIsRefreshing(true);
     try {
-      const res = await fetch(`/api/admin?key=${encodeURIComponent(passkey)}`);
+      const res = await fetch(`/api/admin?key=${encodeURIComponent(passkey)}&_t=${Date.now()}`, {
+        cache: "no-store",
+        headers: {
+          "Cache-Control": "no-cache",
+          Pragma: "no-cache",
+        },
+      });
       const data = await res.json();
       if (res.ok) {
         setIsAuthenticated(true);
@@ -37,7 +70,11 @@ export default function AdminDashboard() {
   };
 
   const handleClearLocks = async () => {
-    if (!window.confirm("Release all hardware device and IP locks? This allows any candidate to log in without erasing their test scores.")) {
+    if (
+      !window.confirm(
+        "Release all hardware device and IP locks? This allows any candidate to log in without erasing their test scores."
+      )
+    ) {
       return;
     }
     setIsClearingLocks(true);
@@ -62,7 +99,11 @@ export default function AdminDashboard() {
   };
 
   const handleResetAll = async () => {
-    if (!window.confirm("CONFIRMATION: This will permanently wipe all student submissions, test attempt history, and photos from the database. Proceed?")) {
+    if (
+      !window.confirm(
+        "CONFIRMATION: This will permanently wipe all student submissions, test attempt history, and photos from the database. Proceed?"
+      )
+    ) {
       return;
     }
     setIsResetting(true);
@@ -74,6 +115,7 @@ export default function AdminDashboard() {
       if (res.ok) {
         alert("Success: All student attempt histories have been wiped clean.");
         setStudents([]);
+        setAccessLogs([]);
         fetchStudents();
       } else {
         alert(data.error || "Failed to purge database records");
@@ -94,6 +136,30 @@ export default function AdminDashboard() {
     return () => clearInterval(interval);
   }, [isAuthenticated]);
 
+  // Sort students by overall composite score descending
+  const sortedStudents = [...students].sort(
+    (a, b) => (b.overallScore || 0) - (a.overallScore || 0)
+  );
+
+  // Filter access logs
+  const filteredLogs = accessLogs.filter((log) => {
+    if (logFilter !== "ALL" && log.eventType !== logFilter) return false;
+    if (logSearch.trim()) {
+      const query = logSearch.toLowerCase();
+      const roll = (log.rollNumber || "").toLowerCase();
+      const name = (log.studentName || "").toLowerCase();
+      const dev = (log.deviceId || "").toLowerCase();
+      const ip = (log.ipAddress || "").toLowerCase();
+      return (
+        roll.includes(query) ||
+        name.includes(query) ||
+        dev.includes(query) ||
+        ip.includes(query)
+      );
+    }
+    return true;
+  });
+
   return (
     <div className="min-h-screen bg-[#060913] text-slate-100 p-6 font-sans">
       <div className="max-w-7xl mx-auto space-y-6">
@@ -105,7 +171,7 @@ export default function AdminDashboard() {
             </div>
             <div>
               <h1 className="text-xl font-bold text-white flex items-center gap-2">
-                DTU IT429 &bull; Faculty Telemetry Console
+                DTU IT429 &bull; Faculty Telemetry &amp; Leaderboard Console
               </h1>
               <p className="text-xs text-slate-400 font-mono">
                 Real-Time Telemetry &bull; Identity Photos &bull; Multi-Lab Scoring &bull; 15 Seats
@@ -115,9 +181,12 @@ export default function AdminDashboard() {
 
           {isAuthenticated && (
             <div className="flex items-center gap-3">
-              <div className="text-xs font-mono text-slate-400">
-                Synced: <span className="text-slate-200">{lastUpdated || "Connecting..."}</span>
+              <div className="flex items-center gap-2 text-xs font-mono text-slate-400 bg-slate-900 border border-slate-800 px-3 py-1.5 rounded-lg">
+                <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
+                <span>Synced:</span>
+                <span className="text-slate-200">{lastUpdated || "Connecting..."}</span>
               </div>
+
               <button
                 onClick={fetchStudents}
                 disabled={isRefreshing || isResetting}
@@ -189,7 +258,7 @@ export default function AdminDashboard() {
               <div className="bg-slate-900/80 border border-slate-800 p-4 rounded-2xl flex items-center gap-3">
                 <Users className="w-8 h-8 text-cyan-400 shrink-0" />
                 <div>
-                  <div className="text-xs font-mono text-slate-400">Active Students:</div>
+                  <div className="text-xs font-mono text-slate-400">Registered Students:</div>
                   <div className="text-xl font-bold text-white">{students.length} / 15</div>
                 </div>
               </div>
@@ -200,7 +269,10 @@ export default function AdminDashboard() {
                   <div className="text-xs font-mono text-slate-400">Class Average:</div>
                   <div className="text-xl font-bold text-amber-300">
                     {students.length
-                      ? Math.round(students.reduce((a, s) => a + (s.overallScore || 0), 0) / students.length)
+                      ? Math.round(
+                          students.reduce((a, s) => a + (s.overallScore || 0), 0) /
+                            students.length
+                        )
                       : 0}{" "}
                     / 100
                   </div>
@@ -210,9 +282,13 @@ export default function AdminDashboard() {
               <div className="bg-slate-900/80 border border-slate-800 p-4 rounded-2xl flex items-center gap-3">
                 <CheckCircle2 className="w-8 h-8 text-emerald-400 shrink-0" />
                 <div>
-                  <div className="text-xs font-mono text-slate-400">All 3 Labs Attempted:</div>
+                  <div className="text-xs font-mono text-slate-400">Completed All 3 Labs:</div>
                   <div className="text-xl font-bold text-emerald-300">
-                    {students.filter((s) => s.ganAttempted && s.vaeAttempted && s.lstmAttempted).length}
+                    {
+                      students.filter(
+                        (s) => s.ganAttempted && s.vaeAttempted && s.lstmAttempted
+                      ).length
+                    }
                   </div>
                 </div>
               </div>
@@ -228,197 +304,428 @@ export default function AdminDashboard() {
               </div>
             </div>
 
-            {/* Students Table */}
-            <div className="bg-slate-900/70 border border-slate-800 rounded-3xl overflow-hidden shadow-2xl">
-              <div className="overflow-x-auto">
-                <table className="w-full text-left border-collapse text-xs">
-                  <thead>
-                    <tr className="border-b border-slate-800 bg-slate-950/80 font-mono text-slate-400">
-                      <th className="p-3.5 text-center">Photo</th>
-                      <th className="p-3.5">Roll Number</th>
-                      <th className="p-3.5">Student Name</th>
-                      <th className="p-3.5 text-center">Lab 1 (GAN)</th>
-                      <th className="p-3.5 text-center">Lab 2 (VAE)</th>
-                      <th className="p-3.5 text-center">Lab 3 (LSTM)</th>
-                      <th className="p-3.5 text-right">Composite Best</th>
-                      <th className="p-3.5 text-center">Integrity Status</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-slate-800 font-mono">
-                    {students.length === 0 ? (
-                      <tr>
-                        <td colSpan={8} className="p-8 text-center text-slate-500">
-                          No active student sessions registered yet.
-                        </td>
-                      </tr>
-                    ) : (
-                      students.map((st) => (
-                        <tr
-                          key={st.rollNumber}
-                          className={`hover:bg-slate-800/40 transition ${st.isFlagged ? "bg-red-950/20" : ""}`}
-                        >
-                          {/* Photo Avatar */}
-                          <td className="p-3.5 text-center">
-                            {st.photoBase64 ? (
-                              <button
-                                onClick={() => setZoomedPhoto(st.photoBase64)}
-                                className="w-9 h-9 rounded-full border border-cyan-500/60 overflow-hidden inline-block cursor-pointer hover:scale-110 transition shadow"
-                              >
-                                <img src={st.photoBase64} alt="Snapshot" className="w-full h-full object-cover" />
-                              </button>
-                            ) : (
-                              <div className="w-9 h-9 rounded-full bg-slate-800 text-slate-500 flex items-center justify-center mx-auto text-[10px]">
-                                <Camera className="w-3.5 h-3.5" />
-                              </div>
-                            )}
-                          </td>
+            {/* Section Tabs: Results & Leaderboard vs Access Telemetry Logs */}
+            <div className="flex border-b border-slate-800 gap-4">
+              <button
+                onClick={() => setActiveTab("results")}
+                className={`pb-3 px-2 font-mono text-sm font-semibold flex items-center gap-2 border-b-2 transition cursor-pointer ${
+                  activeTab === "results"
+                    ? "border-amber-400 text-amber-300"
+                    : "border-transparent text-slate-400 hover:text-slate-200"
+                }`}
+              >
+                <Trophy className="w-4 h-4" />
+                <span>Results &amp; Leaderboard</span>
+                <span className="text-[10px] bg-amber-950/80 border border-amber-800/80 text-amber-300 px-2 py-0.5 rounded-full">
+                  {students.length} Candidates
+                </span>
+              </button>
 
-                          <td className="p-3.5 font-bold text-cyan-300">{st.rollNumber}</td>
-                          <td className="p-3.5 text-slate-200 font-sans font-medium">{st.studentName}</td>
-
-                          {/* GAN Lab */}
-                          <td className="p-3.5 text-center">
-                            <span
-                              className={`px-2 py-0.5 rounded text-[10px] ${
-                                st.ganAttempted
-                                  ? "bg-cyan-950 text-cyan-300 border border-cyan-800"
-                                  : "bg-slate-800 text-slate-500"
-                              }`}
-                            >
-                              {st.ganAttempted ? `${st.ganScore} pts (${st.ganAttempts}x)` : "—"}
-                            </span>
-                          </td>
-
-                          {/* VAE Lab */}
-                          <td className="p-3.5 text-center">
-                            <span
-                              className={`px-2 py-0.5 rounded text-[10px] ${
-                                st.vaeAttempted
-                                  ? "bg-purple-950 text-purple-300 border border-purple-800"
-                                  : "bg-slate-800 text-slate-500"
-                              }`}
-                            >
-                              {st.vaeAttempted ? `${st.vaeScore} pts (${st.vaeAttempts}x)` : "—"}
-                            </span>
-                          </td>
-
-                          {/* LSTM Lab */}
-                          <td className="p-3.5 text-center">
-                            <span
-                              className={`px-2 py-0.5 rounded text-[10px] ${
-                                st.lstmAttempted
-                                  ? "bg-emerald-950 text-emerald-300 border border-emerald-800"
-                                  : "bg-slate-800 text-slate-500"
-                              }`}
-                            >
-                              {st.lstmAttempted ? `${st.lstmScore} pts (${st.lstmAttempts}x)` : "—"}
-                            </span>
-                          </td>
-
-                          {/* Overall Best */}
-                          <td className="p-3.5 text-right font-bold text-amber-300 text-sm">
-                            {st.overallScore || 0} / 100
-                          </td>
-
-                          {/* Integrity */}
-                          <td className="p-3.5 text-center">
-                            {st.isFlagged ? (
-                              <span
-                                title={st.flagReason}
-                                className="px-2 py-0.5 rounded bg-red-900/80 text-red-200 border border-red-700 text-[10px] font-bold cursor-help"
-                              >
-                                &bull; FLAGGED
-                              </span>
-                            ) : (
-                              <span className="px-2 py-0.5 rounded bg-emerald-950/60 text-emerald-400 text-[10px]">
-                                Verified
-                              </span>
-                            )}
-                          </td>
-                        </tr>
-                      ))
-                    )}
-                  </tbody>
-                </table>
-              </div>
+              <button
+                onClick={() => setActiveTab("logs")}
+                className={`pb-3 px-2 font-mono text-sm font-semibold flex items-center gap-2 border-b-2 transition cursor-pointer ${
+                  activeTab === "logs"
+                    ? "border-cyan-400 text-cyan-300"
+                    : "border-transparent text-slate-400 hover:text-slate-200"
+                }`}
+              >
+                <Activity className="w-4 h-4" />
+                <span>Access &amp; Telemetry Logs</span>
+                <span className="text-[10px] bg-cyan-950/80 border border-cyan-800/80 text-cyan-300 px-2 py-0.5 rounded-full">
+                  {accessLogs.length} Events
+                </span>
+              </button>
             </div>
 
-            {/* Live Access & Telemetry Logs */}
-            <div className="bg-slate-900/70 border border-slate-800 rounded-3xl overflow-hidden shadow-2xl">
-              <div className="p-4 border-b border-slate-800 flex items-center justify-between">
-                <div className="flex items-center gap-2">
-                  <Activity className="w-4 h-4 text-cyan-400" />
-                  <h3 className="text-sm font-bold text-white font-mono">
-                    Entry & Exit Access Telemetry Logs
-                  </h3>
-                  <span className="text-[10px] bg-slate-800 border border-slate-700 text-slate-400 px-2 py-0.5 rounded-full font-mono">
-                    {accessLogs.length} Events Logged
+            {/* TAB 1: RESULTS & LEADERBOARD */}
+            {activeTab === "results" && (
+              <div className="bg-slate-900/70 border border-slate-800 rounded-3xl overflow-hidden shadow-2xl">
+                <div className="p-4 border-b border-slate-800 flex flex-wrap items-center justify-between gap-3 bg-slate-950/60">
+                  <div className="flex items-center gap-2">
+                    <Trophy className="w-4 h-4 text-amber-400" />
+                    <h3 className="text-sm font-bold text-white font-mono">
+                      Examination Leaderboard (Ranked by Overall Score)
+                    </h3>
+                  </div>
+                  <span className="text-xs text-slate-400 font-mono">
+                    Live Score Updates Across Lab 1, Lab 2, &amp; Lab 3
                   </span>
                 </div>
-                <span className="text-xs text-slate-400 font-mono">
-                  Real-Time Audit Stream
-                </span>
-              </div>
 
-              <div className="overflow-x-auto max-h-96">
-                <table className="w-full text-left border-collapse text-xs">
-                  <thead className="sticky top-0 bg-slate-950 border-b border-slate-800 font-mono text-slate-400">
-                    <tr>
-                      <th className="p-3">Timestamp</th>
-                      <th className="p-3 text-center">Event</th>
-                      <th className="p-3">Roll Number</th>
-                      <th className="p-3">Candidate Name</th>
-                      <th className="p-3 font-mono">Device ID</th>
-                      <th className="p-3 font-mono">IP Address</th>
-                      <th className="p-3">Session Activity</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-slate-800/80 font-mono">
-                    {accessLogs.length === 0 ? (
-                      <tr>
-                        <td colSpan={7} className="p-8 text-center text-slate-500">
-                          No entry or exit access events recorded yet.
-                        </td>
+                <div className="overflow-x-auto">
+                  <table className="w-full text-left border-collapse text-xs">
+                    <thead>
+                      <tr className="border-b border-slate-800 bg-slate-950/80 font-mono text-slate-400">
+                        <th className="p-3.5 text-center">Rank</th>
+                        <th className="p-3.5 text-center">Photo</th>
+                        <th className="p-3.5">Roll Number</th>
+                        <th className="p-3.5">Student Name</th>
+                        <th className="p-3.5 text-center">Lab 1 (GAN)</th>
+                        <th className="p-3.5 text-center">Lab 2 (VAE)</th>
+                        <th className="p-3.5 text-center">Lab 3 (LSTM)</th>
+                        <th className="p-3.5 text-center font-bold text-amber-300">Composite Score</th>
+                        <th className="p-3.5 text-center">Integrity</th>
+                        <th className="p-3.5 text-center">Details</th>
                       </tr>
-                    ) : (
-                      accessLogs.map((log: any) => (
-                        <tr key={log.id} className="hover:bg-slate-800/30 transition">
-                          <td className="p-3 text-slate-400 whitespace-nowrap text-[11px]">
-                            {new Date(log.timestamp).toLocaleString()}
-                          </td>
-                          <td className="p-3 text-center">
-                            {log.eventType === "ENTRY" ? (
-                              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-emerald-950/80 text-emerald-300 border border-emerald-800/80 text-[10px] font-bold">
-                                <LogIn className="w-3 h-3" /> ENTRY
-                              </span>
-                            ) : log.eventType === "EXIT" ? (
-                              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-amber-950/80 text-amber-300 border border-amber-800/80 text-[10px] font-bold">
-                                <LogOut className="w-3 h-3" /> EXIT
-                              </span>
-                            ) : (
-                              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-cyan-950/80 text-cyan-300 border border-cyan-800/80 text-[10px] font-bold">
-                                {log.eventType}
-                              </span>
-                            )}
-                          </td>
-                          <td className="p-3 font-bold text-cyan-300">{log.rollNumber}</td>
-                          <td className="p-3 text-slate-200 font-sans">{log.studentName}</td>
-                          <td className="p-3 text-[11px] text-slate-400 max-w-[150px] truncate" title={log.deviceId}>
-                            {log.deviceId}
-                          </td>
-                          <td className="p-3 text-[11px] text-slate-300">
-                            {log.ipAddress}
-                          </td>
-                          <td className="p-3 text-[11px] text-slate-400 max-w-[220px] truncate" title={log.details || log.userAgent}>
-                            {log.details || log.userAgent}
+                    </thead>
+                    <tbody className="divide-y divide-slate-800 font-mono">
+                      {sortedStudents.length === 0 ? (
+                        <tr>
+                          <td colSpan={10} className="p-8 text-center text-slate-500">
+                            No student sessions or exam submissions registered yet.
                           </td>
                         </tr>
-                      ))
-                    )}
-                  </tbody>
-                </table>
+                      ) : (
+                        sortedStudents.map((st, idx) => (
+                          <React.Fragment key={st.rollNumber}>
+                            <tr
+                              className={`hover:bg-slate-800/40 transition ${
+                                st.isFlagged ? "bg-red-950/20" : ""
+                              }`}
+                            >
+                              {/* Leaderboard Rank */}
+                              <td className="p-3.5 text-center font-bold">
+                                {idx === 0 ? (
+                                  <span className="inline-flex items-center justify-center w-7 h-7 rounded-full bg-amber-500/20 text-amber-300 border border-amber-500/50 shadow-sm">
+                                    🥇
+                                  </span>
+                                ) : idx === 1 ? (
+                                  <span className="inline-flex items-center justify-center w-7 h-7 rounded-full bg-slate-400/20 text-slate-300 border border-slate-400/50 shadow-sm">
+                                    🥈
+                                  </span>
+                                ) : idx === 2 ? (
+                                  <span className="inline-flex items-center justify-center w-7 h-7 rounded-full bg-amber-700/20 text-amber-500 border border-amber-700/50 shadow-sm">
+                                    🥉
+                                  </span>
+                                ) : (
+                                  <span className="text-slate-400 text-xs">#{idx + 1}</span>
+                                )}
+                              </td>
+
+                              {/* Photo Avatar */}
+                              <td className="p-3.5 text-center">
+                                {st.photoBase64 ? (
+                                  <button
+                                    onClick={() => setZoomedPhoto(st.photoBase64)}
+                                    className="w-9 h-9 rounded-full border border-cyan-500/60 overflow-hidden inline-block cursor-pointer hover:scale-110 transition shadow"
+                                    title="View verified snapshot"
+                                  >
+                                    <img
+                                      src={st.photoBase64}
+                                      alt="Snapshot"
+                                      className="w-full h-full object-cover"
+                                    />
+                                  </button>
+                                ) : (
+                                  <div className="w-9 h-9 rounded-full bg-slate-800 text-slate-500 flex items-center justify-center mx-auto text-[10px]">
+                                    <Camera className="w-3.5 h-3.5" />
+                                  </div>
+                                )}
+                              </td>
+
+                              <td className="p-3.5 font-bold text-cyan-300">
+                                <span>{st.rollNumber}</span>
+                                {st.rollNumber.includes("TEST") || st.rollNumber.includes("99") ? (
+                                  <span className="ml-1.5 px-1.5 py-0.2 bg-purple-950 text-purple-300 border border-purple-800 text-[9px] rounded">
+                                    TEST
+                                  </span>
+                                ) : null}
+                              </td>
+
+                              <td className="p-3.5 text-slate-200 font-sans font-medium">
+                                {st.studentName}
+                              </td>
+
+                              {/* Lab 1 (GAN) */}
+                              <td className="p-3.5 text-center">
+                                <span
+                                  className={`px-2 py-0.5 rounded text-[11px] font-bold ${
+                                    st.ganAttempted
+                                      ? "bg-cyan-950 text-cyan-300 border border-cyan-800"
+                                      : "bg-slate-800 text-slate-500"
+                                  }`}
+                                >
+                                  {st.ganAttempted ? `${st.ganScore} pts` : "—"}
+                                </span>
+                                {st.ganAttempts > 0 && (
+                                  <div className="text-[9px] text-slate-500 mt-0.5">
+                                    {st.ganAttempts} attempt{st.ganAttempts > 1 ? "s" : ""}
+                                  </div>
+                                )}
+                              </td>
+
+                              {/* Lab 2 (VAE) */}
+                              <td className="p-3.5 text-center">
+                                <span
+                                  className={`px-2 py-0.5 rounded text-[11px] font-bold ${
+                                    st.vaeAttempted
+                                      ? "bg-purple-950 text-purple-300 border border-purple-800"
+                                      : "bg-slate-800 text-slate-500"
+                                  }`}
+                                >
+                                  {st.vaeAttempted ? `${st.vaeScore} pts` : "—"}
+                                </span>
+                                {st.vaeAttempts > 0 && (
+                                  <div className="text-[9px] text-slate-500 mt-0.5">
+                                    {st.vaeAttempts} attempt{st.vaeAttempts > 1 ? "s" : ""}
+                                  </div>
+                                )}
+                              </td>
+
+                              {/* Lab 3 (LSTM) */}
+                              <td className="p-3.5 text-center">
+                                <span
+                                  className={`px-2 py-0.5 rounded text-[11px] font-bold ${
+                                    st.lstmAttempted
+                                      ? "bg-emerald-950 text-emerald-300 border border-emerald-800"
+                                      : "bg-slate-800 text-slate-500"
+                                  }`}
+                                >
+                                  {st.lstmAttempted ? `${st.lstmScore} pts` : "—"}
+                                </span>
+                                {st.lstmAttempts > 0 && (
+                                  <div className="text-[9px] text-slate-500 mt-0.5">
+                                    {st.lstmAttempts} attempt{st.lstmAttempts > 1 ? "s" : ""}
+                                  </div>
+                                )}
+                              </td>
+
+                              {/* Composite Best Score */}
+                              <td className="p-3.5 text-center">
+                                <span
+                                  className={`inline-block px-3 py-1 rounded-xl text-sm font-bold ${
+                                    (st.overallScore || 0) >= 70
+                                      ? "bg-emerald-950/80 text-emerald-300 border border-emerald-700"
+                                      : (st.overallScore || 0) >= 40
+                                      ? "bg-cyan-950/80 text-cyan-300 border border-cyan-700"
+                                      : "bg-slate-800 text-slate-400"
+                                  }`}
+                                >
+                                  {st.overallScore || 0} / 100
+                                </span>
+                              </td>
+
+                              {/* Integrity */}
+                              <td className="p-3.5 text-center">
+                                {st.isFlagged ? (
+                                  <span
+                                    title={st.flagReason}
+                                    className="px-2 py-0.5 rounded bg-red-900/80 text-red-200 border border-red-700 text-[10px] font-bold cursor-help"
+                                  >
+                                    &bull; FLAGGED
+                                  </span>
+                                ) : (
+                                  <span className="px-2 py-0.5 rounded bg-emerald-950/60 text-emerald-400 text-[10px]">
+                                    Verified
+                                  </span>
+                                )}
+                              </td>
+
+                              {/* History / Details Toggle */}
+                              <td className="p-3.5 text-center">
+                                <button
+                                  onClick={() =>
+                                    setSelectedStudentHistory(
+                                      selectedStudentHistory === st.rollNumber
+                                        ? null
+                                        : st.rollNumber
+                                    )
+                                  }
+                                  className="px-2 py-1 bg-slate-800 hover:bg-slate-700 text-slate-300 rounded text-[10px] transition cursor-pointer flex items-center gap-1 mx-auto"
+                                >
+                                  <Eye className="w-3 h-3" />
+                                  <span>Quiz Log</span>
+                                  {selectedStudentHistory === st.rollNumber ? (
+                                    <ChevronUp className="w-3 h-3" />
+                                  ) : (
+                                    <ChevronDown className="w-3 h-3" />
+                                  )}
+                                </button>
+                              </td>
+                            </tr>
+
+                            {/* Expanded Attempt Breakdown */}
+                            {selectedStudentHistory === st.rollNumber && (
+                              <tr className="bg-slate-950/90">
+                                <td colSpan={10} className="p-4 border-b border-slate-800">
+                                  <div className="space-y-2 text-xs">
+                                    <div className="font-bold text-slate-300 flex items-center justify-between">
+                                      <span>
+                                        Full Attempt Breakdown for {st.studentName} ({st.rollNumber}):
+                                      </span>
+                                      <span className="text-[11px] text-slate-400">
+                                        Started: {new Date(st.startedAt).toLocaleString()} &bull; IP: {st.ipAddress} &bull; Device: {st.deviceId}
+                                      </span>
+                                    </div>
+
+                                    {st.history && st.history.length > 0 ? (
+                                      <div className="grid grid-cols-1 md:grid-cols-3 gap-2 pt-1">
+                                        {st.history.map((att: any, aIdx: number) => (
+                                          <div
+                                            key={aIdx}
+                                            className="bg-slate-900 border border-slate-800 p-2.5 rounded-xl font-mono text-[11px] space-y-1"
+                                          >
+                                            <div className="flex justify-between items-center">
+                                              <span className="uppercase font-bold text-cyan-300">
+                                                Lab {att.component.toUpperCase()}
+                                              </span>
+                                              <span className="font-bold text-amber-300">
+                                                Score: {att.score} Pts
+                                              </span>
+                                            </div>
+                                            <div className="text-[10px] text-slate-400">
+                                              {new Date(att.timestamp).toLocaleTimeString()}
+                                            </div>
+                                          </div>
+                                        ))}
+                                      </div>
+                                    ) : (
+                                      <div className="text-slate-500 italic py-1">
+                                        No individual quiz submissions logged yet for this candidate.
+                                      </div>
+                                    )}
+                                  </div>
+                                </td>
+                              </tr>
+                            )}
+                          </React.Fragment>
+                        ))
+                      )}
+                    </tbody>
+                  </table>
+                </div>
               </div>
-            </div>
+            )}
+
+            {/* TAB 2: ACCESS & TELEMETRY LOGS */}
+            {activeTab === "logs" && (
+              <div className="bg-slate-900/70 border border-slate-800 rounded-3xl overflow-hidden shadow-2xl space-y-4">
+                {/* Search & Event Filters Toolbar */}
+                <div className="p-4 border-b border-slate-800 flex flex-wrap items-center justify-between gap-3 bg-slate-950/60">
+                  <div className="flex items-center gap-2">
+                    <Activity className="w-4 h-4 text-cyan-400" />
+                    <h3 className="text-sm font-bold text-white font-mono">
+                      Entry &amp; Exit Access Telemetry Logs
+                    </h3>
+                  </div>
+
+                  <div className="flex flex-wrap items-center gap-3">
+                    {/* Event Filter Pills */}
+                    <div className="flex bg-slate-900 border border-slate-800 p-1 rounded-xl text-xs font-mono">
+                      <button
+                        onClick={() => setLogFilter("ALL")}
+                        className={`px-2.5 py-1 rounded-lg transition cursor-pointer ${
+                          logFilter === "ALL"
+                            ? "bg-purple-600 text-white font-bold"
+                            : "text-slate-400 hover:text-white"
+                        }`}
+                      >
+                        All ({accessLogs.length})
+                      </button>
+                      <button
+                        onClick={() => setLogFilter("ENTRY")}
+                        className={`px-2.5 py-1 rounded-lg transition cursor-pointer flex items-center gap-1 ${
+                          logFilter === "ENTRY"
+                            ? "bg-emerald-600 text-white font-bold"
+                            : "text-slate-400 hover:text-white"
+                        }`}
+                      >
+                        <LogIn className="w-3 h-3" /> Entry
+                      </button>
+                      <button
+                        onClick={() => setLogFilter("EXIT")}
+                        className={`px-2.5 py-1 rounded-lg transition cursor-pointer flex items-center gap-1 ${
+                          logFilter === "EXIT"
+                            ? "bg-amber-600 text-white font-bold"
+                            : "text-slate-400 hover:text-white"
+                        }`}
+                      >
+                        <LogOut className="w-3 h-3" /> Exit
+                      </button>
+                    </div>
+
+                    {/* Search Input */}
+                    <div className="relative">
+                      <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                      <input
+                        type="text"
+                        placeholder="Search roll, name, IP, or device..."
+                        value={logSearch}
+                        onChange={(e) => setLogSearch(e.target.value)}
+                        className="bg-slate-900 border border-slate-800 rounded-xl pl-9 pr-3 py-1.5 text-xs font-mono text-white placeholder-slate-500 focus:outline-none focus:border-cyan-500 w-64"
+                      />
+                    </div>
+                  </div>
+                </div>
+
+                <div className="overflow-x-auto max-h-[600px]">
+                  <table className="w-full text-left border-collapse text-xs">
+                    <thead className="sticky top-0 bg-slate-950 border-b border-slate-800 font-mono text-slate-400 z-10">
+                      <tr>
+                        <th className="p-3">Timestamp</th>
+                        <th className="p-3 text-center">Event Type</th>
+                        <th className="p-3">Roll Number</th>
+                        <th className="p-3">Candidate Name</th>
+                        <th className="p-3 font-mono">Hardware Device ID</th>
+                        <th className="p-3 font-mono">IP Address / Wi-Fi</th>
+                        <th className="p-3">Activity Details</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-slate-800/80 font-mono">
+                      {filteredLogs.length === 0 ? (
+                        <tr>
+                          <td colSpan={7} className="p-8 text-center text-slate-500">
+                            {logSearch
+                              ? "No access events matching your search filter."
+                              : "No entry or exit access events recorded yet."}
+                          </td>
+                        </tr>
+                      ) : (
+                        filteredLogs.map((log: any) => (
+                          <tr key={log.id} className="hover:bg-slate-800/30 transition">
+                            <td className="p-3 text-slate-400 whitespace-nowrap text-[11px]">
+                              {new Date(log.timestamp).toLocaleString()}
+                            </td>
+                            <td className="p-3 text-center">
+                              {log.eventType === "ENTRY" ? (
+                                <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded bg-emerald-950/80 text-emerald-300 border border-emerald-800/80 text-[10px] font-bold">
+                                  <LogIn className="w-3 h-3" /> ENTRY
+                                </span>
+                              ) : log.eventType === "EXIT" ? (
+                                <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded bg-amber-950/80 text-amber-300 border border-amber-800/80 text-[10px] font-bold">
+                                  <LogOut className="w-3 h-3" /> EXIT
+                                </span>
+                              ) : (
+                                <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded bg-cyan-950/80 text-cyan-300 border border-cyan-800/80 text-[10px] font-bold">
+                                  {log.eventType}
+                                </span>
+                              )}
+                            </td>
+                            <td className="p-3 font-bold text-cyan-300">{log.rollNumber}</td>
+                            <td className="p-3 text-slate-200 font-sans">{log.studentName}</td>
+                            <td
+                              className="p-3 text-[11px] text-slate-400 max-w-[150px] truncate"
+                              title={log.deviceId}
+                            >
+                              {log.deviceId}
+                            </td>
+                            <td className="p-3 text-[11px] text-slate-300">
+                              {log.ipAddress}
+                            </td>
+                            <td
+                              className="p-3 text-[11px] text-slate-400 max-w-[240px] truncate"
+                              title={log.details || log.userAgent}
+                            >
+                              {log.details || log.userAgent}
+                            </td>
+                          </tr>
+                        ))
+                      )}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            )}
           </div>
         )}
 
@@ -430,7 +737,11 @@ export default function AdminDashboard() {
           >
             <div className="bg-slate-900 border border-slate-800 p-4 rounded-3xl max-w-sm w-full text-center shadow-2xl">
               <h4 className="text-xs font-mono text-slate-400 mb-2">Verified Identity Snapshot</h4>
-              <img src={zoomedPhoto} alt="Snapshot Enlarged" className="w-full aspect-[4/3] object-cover rounded-2xl border border-slate-700 mb-3" />
+              <img
+                src={zoomedPhoto}
+                alt="Snapshot Enlarged"
+                className="w-full aspect-[4/3] object-cover rounded-2xl border border-slate-700 mb-3"
+              />
               <button
                 onClick={() => setZoomedPhoto(null)}
                 className="w-full py-2 bg-slate-800 hover:bg-slate-700 text-xs font-mono text-slate-300 rounded-xl"
