@@ -7,6 +7,18 @@ export interface AttemptRecord {
   details?: any;
 }
 
+export interface AccessLogEntry {
+  id: string;
+  timestamp: string;
+  eventType: "ENTRY" | "EXIT" | "RECONNECT";
+  rollNumber: string;
+  studentName: string;
+  deviceId: string;
+  ipAddress: string;
+  userAgent: string;
+  details?: string;
+}
+
 export interface StudentRecord {
   rollNumber: string;
   studentName: string;
@@ -43,6 +55,7 @@ const globalStore = globalThis as unknown as {
   __dtu_globalRecords?: Map<string, StudentRecord>;
   __dtu_deviceMap?: Map<string, string>;
   __dtu_ipMap?: Map<string, { rollNumber: string; deviceId: string }>;
+  __dtu_accessLogs?: AccessLogEntry[];
 };
 
 if (!globalStore.__dtu_globalRecords) {
@@ -54,10 +67,14 @@ if (!globalStore.__dtu_deviceMap) {
 if (!globalStore.__dtu_ipMap) {
   globalStore.__dtu_ipMap = new Map<string, { rollNumber: string; deviceId: string }>();
 }
+if (!globalStore.__dtu_accessLogs) {
+  globalStore.__dtu_accessLogs = [];
+}
 
 const globalRecords = globalStore.__dtu_globalRecords;
 const deviceToRollMap = globalStore.__dtu_deviceMap;
 const ipToRollMap = globalStore.__dtu_ipMap;
+const accessLogs = globalStore.__dtu_accessLogs;
 
 function normalizeKey(roll: string): string {
   return roll ? roll.trim().toUpperCase().replace(/[\/\-\s]/g, "") : "";
@@ -179,11 +196,22 @@ export const Storage = {
     }
 
     if (assignedDeviceRoll && normalizeKey(assignedDeviceRoll) !== normalizeKey(cleanRoll)) {
-      return {
-        locked: true,
-        reasonType: "SAME_DEVICE",
-        assignedTo: assignedDeviceRoll,
-      };
+      // Check if the prior student bound to this device has actually attempted or submitted the exam
+      const priorStudent = await Storage.getStudent(assignedDeviceRoll);
+      const hasActuallyAttempted = priorStudent && (
+        priorStudent.ganAttempted ||
+        priorStudent.vaeAttempted ||
+        priorStudent.lstmAttempted ||
+        (priorStudent.history && priorStudent.history.length > 0)
+      );
+
+      if (hasActuallyAttempted) {
+        return {
+          locked: true,
+          reasonType: "SAME_DEVICE",
+          assignedTo: assignedDeviceRoll,
+        };
+      }
     }
 
     // 2. IP / Wi-Fi Network Check (Reject attempting for another student on same Wi-Fi)
@@ -201,20 +229,31 @@ export const Storage = {
       }
 
       if (assignedIpData && normalizeKey(assignedIpData.rollNumber) !== normalizeKey(cleanRoll)) {
-        if (assignedIpData.deviceId && assignedIpData.deviceId !== deviceId) {
-          // Different laptop on the exact same Wi-Fi / IP address
-          return {
-            locked: true,
-            reasonType: "SAME_IP_ANOTHER_DEVICE",
-            assignedTo: assignedIpData.rollNumber,
-          };
-        } else {
-          // Same device on this IP
-          return {
-            locked: true,
-            reasonType: "SAME_DEVICE",
-            assignedTo: assignedIpData.rollNumber,
-          };
+        // Check if the prior student on this IP has actually attempted/submitted the exam
+        const priorStudent = await Storage.getStudent(assignedIpData.rollNumber);
+        const hasActuallyAttempted = priorStudent && (
+          priorStudent.ganAttempted ||
+          priorStudent.vaeAttempted ||
+          priorStudent.lstmAttempted ||
+          (priorStudent.history && priorStudent.history.length > 0)
+        );
+
+        if (hasActuallyAttempted) {
+          if (assignedIpData.deviceId && assignedIpData.deviceId !== deviceId) {
+            // Different laptop on the exact same Wi-Fi / IP address
+            return {
+              locked: true,
+              reasonType: "SAME_IP_ANOTHER_DEVICE",
+              assignedTo: assignedIpData.rollNumber,
+            };
+          } else {
+            // Same device on this IP
+            return {
+              locked: true,
+              reasonType: "SAME_DEVICE",
+              assignedTo: assignedIpData.rollNumber,
+            };
+          }
         }
       }
     }
@@ -416,8 +455,47 @@ export const Storage = {
     return student;
   },
 
-  async clearAll(): Promise<void> {
-    globalRecords.clear();
+  // Telemetry & Access Logging (Entry / Exit / Open / Close)
+  async recordAccessLog(entry: Omit<AccessLogEntry, "id" | "timestamp">): Promise<AccessLogEntry> {
+    const log: AccessLogEntry = {
+      id: "log_" + Date.now() + "_" + Math.random().toString(36).substring(2, 7),
+      timestamp: new Date().toISOString(),
+      ...entry,
+    };
+
+    accessLogs.unshift(log);
+    if (accessLogs.length > 500) {
+      accessLogs.pop();
+    }
+
+    if (redis) {
+      try {
+        await redis.lpush("dtu:access_logs", JSON.stringify(log));
+        await redis.ltrim("dtu:access_logs", 0, 499);
+      } catch (e) {
+        console.error("Redis recordAccessLog error:", e);
+      }
+    }
+
+    return log;
+  },
+
+  async getAccessLogs(): Promise<AccessLogEntry[]> {
+    if (redis) {
+      try {
+        const rawLogs = await redis.lrange("dtu:access_logs", 0, 249);
+        if (rawLogs && rawLogs.length > 0) {
+          return rawLogs.map((l: any) => (typeof l === "string" ? JSON.parse(l) : l));
+        }
+      } catch (e) {
+        console.error("Redis getAccessLogs error:", e);
+      }
+    }
+
+    return accessLogs;
+  },
+
+  async clearLocksOnly(): Promise<void> {
     deviceToRollMap.clear();
     ipToRollMap.clear();
 
@@ -432,9 +510,26 @@ export const Storage = {
           if (st?.ipAddress) {
             await redis.del(`dtu:ip:${st.ipAddress}`);
           }
+        }
+      } catch (e) {
+        console.error("Redis clearLocksOnly error:", e);
+      }
+    }
+  },
+
+  async clearAll(): Promise<void> {
+    globalRecords.clear();
+    await this.clearLocksOnly();
+    accessLogs.length = 0;
+
+    if (redis) {
+      try {
+        const allRolls = (await redis.smembers("dtu:all_rolls")) || [];
+        for (const r of allRolls) {
           await redis.del(`dtu:student:${r}`);
         }
         await redis.del("dtu:all_rolls");
+        await redis.del("dtu:access_logs");
       } catch (e) {
         console.error("Redis clearAll error:", e);
       }
