@@ -80,24 +80,65 @@ function normalizeKey(roll: string): string {
   return roll ? roll.trim().toUpperCase().replace(/[\/\-\s]/g, "") : "";
 }
 
-// Upstash Redis / Vercel KV connection (auto-detected when deployed on Vercel)
-const redisUrl =
-  process.env.STORAGE_REST_API_URL ||
-  process.env.UPSTASH_REDIS_REST_URL ||
-  process.env.KV_REST_API_URL ||
-  process.env.STORAGE_URL;
+// Upstash Redis / Vercel KV connection (auto-detected across all prefixes on Vercel)
+function resolveRedisCredentials(): { url: string; token: string } | null {
+  const potentialUrls = [
+    process.env.STORAGE_KV_REST_API_URL,
+    process.env.STORAGE_UPSTASH_REDIS_REST_URL,
+    process.env.STORAGE_REDIS_REST_URL,
+    process.env.STORAGE_REST_API_URL,
+    process.env.KV_REST_API_URL,
+    process.env.UPSTASH_REDIS_REST_URL,
+    process.env.UPSTASH_REDIS_REST_API_URL,
+    process.env.STORAGE_URL,
+    process.env.REDIS_URL,
+  ];
 
-const redisToken =
-  process.env.STORAGE_REST_API_TOKEN ||
-  process.env.UPSTASH_REDIS_REST_TOKEN ||
-  process.env.KV_REST_API_TOKEN ||
-  process.env.STORAGE_TOKEN;
+  const potentialTokens = [
+    process.env.STORAGE_KV_REST_API_TOKEN,
+    process.env.STORAGE_UPSTASH_REDIS_REST_TOKEN,
+    process.env.STORAGE_REDIS_REST_TOKEN,
+    process.env.STORAGE_REST_API_TOKEN,
+    process.env.KV_REST_API_TOKEN,
+    process.env.UPSTASH_REDIS_REST_TOKEN,
+    process.env.UPSTASH_REDIS_REST_API_TOKEN,
+    process.env.STORAGE_TOKEN,
+    process.env.REDIS_TOKEN,
+  ];
 
-const redis = (redisUrl && redisToken)
-  ? new Redis({ url: redisUrl, token: redisToken })
+  let url = potentialUrls.find((u) => u && typeof u === "string" && u.startsWith("http"));
+  let token = potentialTokens.find((t) => t && typeof t === "string" && t.length > 10);
+
+  // Dynamic discovery across all process.env keys (covers custom Vercel integration prefixes)
+  if (!url || !token) {
+    for (const [key, val] of Object.entries(process.env)) {
+      if (!url && typeof val === "string" && val.startsWith("https://") && (key.includes("REDIS") || key.includes("KV") || key.includes("STORAGE") || key.includes("UPSTASH"))) {
+        url = val;
+      }
+      if (!token && typeof val === "string" && val.length > 20 && (key.includes("TOKEN") || key.includes("KEY")) && (key.includes("REDIS") || key.includes("KV") || key.includes("STORAGE") || key.includes("UPSTASH"))) {
+        token = val;
+      }
+    }
+  }
+
+  if (url && token) {
+    return { url, token };
+  }
+  return null;
+}
+
+const redisConfig = resolveRedisCredentials();
+const redis = redisConfig
+  ? new Redis({ url: redisConfig.url, token: redisConfig.token })
   : null;
 
 export const Storage = {
+  getRedisInfo(): { connected: boolean; urlHost?: string | null } {
+    return {
+      connected: !!redis,
+      urlHost: redisConfig?.url ? new URL(redisConfig.url).hostname : null,
+    };
+  },
   async getStudent(rollNumber: string): Promise<StudentRecord | undefined> {
     if (!rollNumber) return undefined;
     const clean = rollNumber.trim().toUpperCase();
