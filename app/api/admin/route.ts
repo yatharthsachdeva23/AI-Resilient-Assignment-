@@ -34,13 +34,22 @@ export async function GET(req: NextRequest) {
   );
 }
 
-// Reset / Purge all attempt history and student records
+// Reset / Purge attempt history and student records
 export async function DELETE(req: NextRequest) {
   const { searchParams } = new URL(req.url);
   const key = searchParams.get("key");
+  const rollNumber = searchParams.get("rollNumber");
 
   if (key !== "dtu-instructor-2026") {
     return NextResponse.json({ error: "Unauthorized access to Admin Dashboard" }, { status: 401 });
+  }
+
+  if (rollNumber) {
+    await Storage.deleteStudent(rollNumber);
+    return NextResponse.json({
+      success: true,
+      message: `Candidate record for '${rollNumber}' has been successfully wiped clean.`,
+    });
   }
 
   await Storage.clearAll();
@@ -52,10 +61,18 @@ export async function DELETE(req: NextRequest) {
 
 export async function POST(req: NextRequest) {
   const body = await req.json().catch(() => ({}));
-  const { key, action } = body;
+  const { key, action, rollNumber } = body;
 
   if (key !== "dtu-instructor-2026") {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  }
+
+  if (action === "delete_student" && rollNumber) {
+    await Storage.deleteStudent(rollNumber);
+    return NextResponse.json({
+      success: true,
+      message: `Candidate record for '${rollNumber}' has been cleared.`,
+    });
   }
 
   if (action === "clear_locks") {

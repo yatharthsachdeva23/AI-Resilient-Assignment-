@@ -151,6 +151,31 @@ export default function AdminDashboard() {
     }
   };
 
+  const handleDeleteStudent = async (rollNumber: string) => {
+    if (
+      !window.confirm(
+        `Wipe record and attempt history for ${rollNumber}? This will allow the student to start fresh with a new photo and session.`
+      )
+    ) {
+      return;
+    }
+    try {
+      const res = await fetch(
+        `/api/admin?key=${encodeURIComponent(passkey)}&rollNumber=${encodeURIComponent(rollNumber)}`,
+        { method: "DELETE" }
+      );
+      const data = await res.json();
+      if (res.ok) {
+        alert(data.message || `Record for ${rollNumber} has been reset.`);
+        fetchStudents();
+      } else {
+        alert(data.error || "Failed to reset student record.");
+      }
+    } catch {
+      alert("Network error while trying to reset student record.");
+    }
+  };
+
   useEffect(() => {
     let interval: any = null;
     if (isAuthenticated) {
@@ -587,26 +612,35 @@ export default function AdminDashboard() {
                                 )}
                               </td>
 
-                              {/* History / Details Toggle */}
+                              {/* History / Details Toggle & Reset Control */}
                               <td className="p-3.5 text-center">
-                                <button
-                                  onClick={() =>
-                                    setSelectedStudentHistory(
-                                      selectedStudentHistory === st.rollNumber
-                                        ? null
-                                        : st.rollNumber
-                                    )
-                                  }
-                                  className="px-2 py-1 bg-slate-800 hover:bg-slate-700 text-slate-300 rounded text-[10px] transition cursor-pointer flex items-center gap-1 mx-auto"
-                                >
-                                  <Eye className="w-3 h-3" />
-                                  <span>Quiz Log</span>
-                                  {selectedStudentHistory === st.rollNumber ? (
-                                    <ChevronUp className="w-3 h-3" />
-                                  ) : (
-                                    <ChevronDown className="w-3 h-3" />
-                                  )}
-                                </button>
+                                <div className="flex items-center justify-center gap-1.5">
+                                  <button
+                                    onClick={() =>
+                                      setSelectedStudentHistory(
+                                        selectedStudentHistory === st.rollNumber
+                                          ? null
+                                          : st.rollNumber
+                                      )
+                                    }
+                                    className="px-2 py-1 bg-slate-800 hover:bg-slate-700 text-slate-300 rounded text-[10px] transition cursor-pointer flex items-center gap-1"
+                                  >
+                                    <Eye className="w-3 h-3" />
+                                    <span>Quiz Log</span>
+                                    {selectedStudentHistory === st.rollNumber ? (
+                                      <ChevronUp className="w-3 h-3" />
+                                    ) : (
+                                      <ChevronDown className="w-3 h-3" />
+                                    )}
+                                  </button>
+                                  <button
+                                    onClick={() => handleDeleteStudent(st.rollNumber)}
+                                    className="p-1 bg-slate-900 hover:bg-red-950/80 text-slate-500 hover:text-red-400 border border-slate-800 hover:border-red-800 rounded transition cursor-pointer"
+                                    title={`Reset record and wipe test attempts for ${st.rollNumber}`}
+                                  >
+                                    <Trash2 className="w-3 h-3" />
+                                  </button>
+                                </div>
                               </td>
                             </tr>
 
