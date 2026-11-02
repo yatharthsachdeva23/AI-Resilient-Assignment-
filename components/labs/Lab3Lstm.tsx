@@ -10,9 +10,10 @@ interface Lab3LstmProps {
   bestScore: number;
   attempts: number;
   onAttemptCompleted: () => void;
+  sessionToken?: string;
 }
 
-export default function Lab3Lstm({ rollNumber, bestScore, attempts, onAttemptCompleted }: Lab3LstmProps) {
+export default function Lab3Lstm({ rollNumber, bestScore, attempts, onAttemptCompleted, sessionToken }: Lab3LstmProps) {
   const MAX_BUFFER_CHARS = 240;
 
   // Retrieve unique 15-item dataset assigned to this candidate
@@ -20,6 +21,7 @@ export default function Lab3Lstm({ rollNumber, bestScore, attempts, onAttemptCom
 
   // Stored items array (each element represents a distilled point entered by student)
   const [storedItems, setStoredItems] = useState<string[]>([]);
+  const [turnHistory, setTurnHistory] = useState<Array<{ turn: number; input: string }>>([]);
   const [turn, setTurn] = useState<number>(1);
   const [currentInput, setCurrentInput] = useState<string>("");
   const [isTerminated, setIsTerminated] = useState<boolean>(false);
@@ -74,7 +76,9 @@ export default function Lab3Lstm({ rollNumber, bestScore, attempts, onAttemptCom
     const nextItems = [...decayedOldItems, newAddition];
     const newCombinedText = nextItems.join(" | ");
 
+    const updatedHistory = [...turnHistory, { turn, input: newAddition }];
     setStoredItems(nextItems);
+    setTurnHistory(updatedHistory);
 
     // 3. Immediate Automatic Overflow Tripwire: Exceeding 240 chars terminates session instantly
     if (newCombinedText.length > MAX_BUFFER_CHARS) {
@@ -82,7 +86,7 @@ export default function Lab3Lstm({ rollNumber, bestScore, attempts, onAttemptCom
       setTerminationReason(
         `💥 MEMORY OVERFLOW: Active buffer reached ${newCombinedText.length} bytes (Strict Limit: ${MAX_BUFFER_CHARS} bytes). Recurrent cell collapsed! Auto-evaluating surviving information.`
       );
-      await evaluateFinalBuffer(newCombinedText, true);
+      await evaluateFinalBuffer(newCombinedText, true, updatedHistory);
       return;
     }
 
@@ -90,23 +94,34 @@ export default function Lab3Lstm({ rollNumber, bestScore, attempts, onAttemptCom
     if (turn >= 15) {
       setIsTerminated(true);
       setTerminationReason("✅ ALL 15 INTEL ITEMS ENCODED: Memory capacity preserved under limit. Auto-evaluating.");
-      await evaluateFinalBuffer(newCombinedText, false);
+      await evaluateFinalBuffer(newCombinedText, false, updatedHistory);
       return;
     }
 
     setTurn((t) => t + 1);
   };
 
-  const evaluateFinalBuffer = async (text: string, terminatedEarly: boolean) => {
+  const evaluateFinalBuffer = async (text: string, terminatedEarly: boolean, historyToSubmit?: Array<{ turn: number; input: string }>) => {
     setIsEvaluating(true);
     try {
+      const activeToken =
+        sessionToken ||
+        (typeof window !== "undefined"
+          ? sessionStorage.getItem("dtu_session_token") || localStorage.getItem("dtu_session_token") || ""
+          : "");
+
       const res = await fetch("/api/evaluate-lstm", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${activeToken}`,
+        },
         body: JSON.stringify({
           rollNumber,
           memoryBuffer: text,
           isTerminatedEarly: terminatedEarly,
+          turnHistory: historyToSubmit || turnHistory,
+          sessionToken: activeToken,
         }),
       });
 
@@ -124,6 +139,7 @@ export default function Lab3Lstm({ rollNumber, bestScore, attempts, onAttemptCom
 
   const handleResetForReattempt = () => {
     setStoredItems([]);
+    setTurnHistory([]);
     setTurn(1);
     setCurrentInput("");
     setIsTerminated(false);
