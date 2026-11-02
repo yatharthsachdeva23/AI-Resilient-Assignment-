@@ -9,6 +9,7 @@ import Lab1Gan from "@/components/labs/Lab1Gan";
 import Lab2Vae from "@/components/labs/Lab2Vae";
 import Lab3Lstm from "@/components/labs/Lab3Lstm";
 import FingerprintJS from "@fingerprintjs/fingerprintjs";
+import { getDeterministicHardwareId } from "@/lib/deviceFingerprint";
 import { GraduationCap, Award, Timer, Shield, CheckCircle2, ChevronRight, User, ArrowLeft, Camera, RefreshCw } from "lucide-react";
 
 export default function StudentPortal() {
@@ -34,20 +35,8 @@ export default function StudentPortal() {
       return;
     }
 
-    async function initDevice() {
-      let finalId = "";
-      try {
-        const fp = await FingerprintJS.load();
-        const result = await fp.get();
-        finalId = "hw_" + result.visitorId;
-      } catch {
-        let savedId = localStorage.getItem("dtu_laptop_device_id");
-        if (!savedId) {
-          savedId = "laptop_" + Math.random().toString(36).substring(2, 10);
-          localStorage.setItem("dtu_laptop_device_id", savedId);
-        }
-        finalId = savedId;
-      }
+    function initDevice() {
+      const finalId = getDeterministicHardwareId();
       setDeviceId(finalId);
 
       // Restore existing session if present
