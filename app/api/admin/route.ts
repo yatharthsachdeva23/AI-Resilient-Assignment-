@@ -15,10 +15,12 @@ export async function GET(req: NextRequest) {
 
   const students = await Storage.getAllStudents();
   const accessLogs = await Storage.getAccessLogs();
+  const redisInfo = Storage.getRedisInfo();
   return NextResponse.json(
     {
       timestamp: new Date().toISOString(),
       totalActive: students.length,
+      redisInfo,
       students,
       accessLogs,
     },
