@@ -1,67 +1,92 @@
 "use client";
 
-import { detectIncognito } from "detect-incognito";
+import { detectIncognito } from "detectincognitojs";
 
+/**
+ * Multi-Vector Incognito / Private Browsing Detector
+ * Evaluates Chromium storage quotas, FileSystem API behavior,
+ * detect-incognito library, and browser-specific sandboxing.
+ */
 export async function isIncognitoMode(): Promise<boolean> {
   if (typeof window === "undefined") return false;
 
-  // 1. Primary check via Chromium Storage Quota (Most reliable for Chrome / Edge)
-  // In Chromium desktop incognito, Google strictly caps quota to <= 4.29 GB (4,294,967,296 bytes)
-  // In normal mode on any laptop, free disk space quota is > 15 GB (15,000,000,000+ bytes)
-  if ("storage" in navigator && "estimate" in navigator.storage) {
-    try {
-      const estimate = await navigator.storage.estimate();
-      if (estimate.quota && estimate.quota > 0 && estimate.quota <= 5_000_000_000) {
-        return true;
-      }
-    } catch (e) {
-      // Continue to next check
-    }
-  }
-
-  // 2. webkitTemporaryStorage Quota Check for Chromium
+  // Vector 1: Chromium Storage Quota Estimation (Chrome / Edge / Opera / Brave)
+  // In Chromium private/incognito windows, Google strictly caps quota to <= 4.29 GB (4,294,967,296 bytes).
+  // In normal mode on any laptop, quota is based on free SSD space (always > 12 GB).
   try {
-    const webkitQuota = await new Promise<number>((resolve) => {
-      const tempStorage = (navigator as any).webkitTemporaryStorage;
-      if (tempStorage && typeof tempStorage.queryUsageAndQuota === "function") {
-        tempStorage.queryUsageAndQuota(
-          (_: number, quota: number) => resolve(quota),
-          () => resolve(0)
-        );
-      } else {
-        resolve(0);
+    if ("storage" in navigator && "estimate" in navigator.storage) {
+      const estimate = await navigator.storage.estimate();
+      if (estimate && typeof estimate.quota === "number") {
+        if (estimate.quota > 0 && estimate.quota <= 8_000_000_000) {
+          return true;
+        }
       }
-    });
-    if (webkitQuota > 0 && webkitQuota <= 5_000_000_000) {
-      return true;
     }
   } catch (e) {
-    // Continue
+    // Proceed to next vector
   }
 
-  // 3. detect-incognito library multi-browser check
+  // Vector 2: Chromium webkitTemporaryStorage Query
+  try {
+    const tempStorage = (navigator as any).webkitTemporaryStorage;
+    if (tempStorage && typeof tempStorage.queryUsageAndQuota === "function") {
+      const quota = await new Promise<number>((resolve) => {
+        tempStorage.queryUsageAndQuota(
+          (_: number, q: number) => resolve(q),
+          () => resolve(0)
+        );
+      });
+      if (quota > 0 && quota <= 8_000_000_000) {
+        return true;
+      }
+    }
+  } catch (e) {
+    // Proceed
+  }
+
+  // Vector 3: Chromium FileSystem API Restriction Check
+  try {
+    const fs = (window as any).webkitRequestFileSystem || (window as any).RequestFileSystem;
+    if (fs) {
+      const isFsPrivate = await new Promise<boolean>((resolve) => {
+        fs(
+          0,
+          100,
+          () => resolve(false),
+          () => resolve(true)
+        );
+      });
+      if (isFsPrivate) {
+        return true;
+      }
+    }
+  } catch (e) {
+    // Proceed
+  }
+
+  // Vector 4: detect-incognito core multi-browser library
   try {
     const result = await detectIncognito();
     if (result && result.isPrivate) {
       return true;
     }
   } catch (err) {
-    // Continue
+    // Proceed
   }
 
-  // 4. Firefox Private Browsing check (IndexedDB error or serviceWorker restriction)
+  // Vector 5: Firefox Private Browsing check (IndexedDB error or serviceWorker restriction)
   if (/Firefox/i.test(navigator.userAgent)) {
     if (navigator.serviceWorker === undefined) {
       return true;
     }
     try {
       const isPrivateFirefox = await new Promise<boolean>((resolve) => {
-        const db = window.indexedDB.open("dtu_private_test");
+        const db = window.indexedDB.open("dtu_private_check");
         db.onerror = () => resolve(true);
         db.onsuccess = () => {
           try {
             db.result.close();
-            window.indexedDB.deleteDatabase("dtu_private_test");
+            window.indexedDB.deleteDatabase("dtu_private_check");
           } catch {}
           resolve(false);
         };
@@ -72,7 +97,7 @@ export async function isIncognitoMode(): Promise<boolean> {
     }
   }
 
-  // 5. Safari Private Browsing check
+  // Vector 6: Safari Private Browsing check
   if (navigator.vendor && navigator.vendor.includes("Apple")) {
     try {
       (window as any).openDatabase(null, null, null, null);

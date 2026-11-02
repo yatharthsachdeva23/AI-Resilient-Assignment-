@@ -23,7 +23,7 @@ export default function LaptopGuard({ children }: LaptopGuardProps) {
 
       if (isMobileUA || !isWidthValid) {
         if (isMounted) {
-          setBlockMessage("kindly use your laptop only for this test");
+          setBlockMessage("Kindly use your laptop only for this test.");
           setIsVerifying(false);
         }
         return;
@@ -34,7 +34,7 @@ export default function LaptopGuard({ children }: LaptopGuardProps) {
         const isPrivate = await isIncognitoMode();
         if (isPrivate) {
           if (isMounted) {
-            setBlockMessage("kya re shaane, yeh sab kya hai normally dene ko bola to incognito pe kya karne ko aaya re tu");
+            setBlockMessage("Kya re shaane, yeh sab kya hai? Normally dene ko bola, toh Incognito pe kya karne ko aaya re tu?");
             setIsVerifying(false);
           }
           return;
@@ -70,7 +70,7 @@ export default function LaptopGuard({ children }: LaptopGuardProps) {
     function handleResize() {
       const isWidthValid = window.innerWidth >= 1024 && window.screen.width >= 1024;
       if (!isWidthValid) {
-        setBlockMessage("kindly use your laptop only for this test");
+        setBlockMessage("Kindly use your laptop only for this test.");
       }
     }
 
