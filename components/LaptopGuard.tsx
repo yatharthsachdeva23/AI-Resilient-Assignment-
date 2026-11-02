@@ -1,67 +1,98 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
-import { Laptop, AlertTriangle } from "lucide-react";
+import SecurityBlockScreen from "./SecurityBlockScreen";
+import { isIncognitoMode } from "@/lib/incognitoGuard";
 
 interface LaptopGuardProps {
   children: React.ReactNode;
 }
 
 export default function LaptopGuard({ children }: LaptopGuardProps) {
-  const [isCompliant, setIsCompliant] = useState<boolean | null>(null);
-  const [reason, setReason] = useState<string>("");
+  const [blockMessage, setBlockMessage] = useState<string | null>(null);
+  const [isVerifying, setIsVerifying] = useState<boolean>(true);
 
   useEffect(() => {
-    function evaluateDevice() {
-      // 1. Screen size check
+    let isMounted = true;
+
+    async function runSecurityChecks() {
+      // 1. Device Hardware Check (Must be Laptop or Desktop)
       const isWidthValid = window.innerWidth >= 1024 && window.screen.width >= 1024;
-      
-      // 2. Mobile User-Agent check
       const ua = navigator.userAgent || "";
       const isMobileUA = /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(ua);
 
-      // 3. Touch only check (ensure fine pointer exists)
-      const hasFinePointer = window.matchMedia("(pointer: fine)").matches;
-
-      if (isMobileUA) {
-        setIsCompliant(false);
-        setReason("Mobile or Tablet device detected. You must open this assignment on a Laptop or Desktop.");
+      if (isMobileUA || !isWidthValid) {
+        if (isMounted) {
+          setBlockMessage("kindly use your laptop only for this test");
+          setIsVerifying(false);
+        }
         return;
       }
 
-      if (!isWidthValid) {
-        setIsCompliant(false);
-        setReason(`Insufficient screen width (${window.innerWidth}px). Full laptop screen (minimum 1024px) is required.`);
-        return;
+      // 2. Incognito / Private Window Check
+      try {
+        const isPrivate = await isIncognitoMode();
+        if (isPrivate) {
+          if (isMounted) {
+            setBlockMessage("kya re shaane, yeh sab kya hai normally dene ko bola to incognito pe kya karne ko aaya re tu");
+            setIsVerifying(false);
+          }
+          return;
+        }
+      } catch (err) {
+        console.warn("Incognito check error:", err);
       }
 
-      setIsCompliant(true);
+      // 3. Indian IP & VPN Check
+      try {
+        const res = await fetch("/api/verify-security");
+        if (res.ok) {
+          const data = await res.json();
+          if (data && data.allowed === false && data.error) {
+            if (isMounted) {
+              setBlockMessage(data.error);
+              setIsVerifying(false);
+            }
+            return;
+          }
+        }
+      } catch (err) {
+        console.warn("Security IP check failed:", err);
+      }
+
+      if (isMounted) {
+        setIsVerifying(false);
+      }
     }
 
-    evaluateDevice();
-    window.addEventListener("resize", evaluateDevice);
-    return () => window.removeEventListener("resize", evaluateDevice);
+    runSecurityChecks();
+
+    function handleResize() {
+      const isWidthValid = window.innerWidth >= 1024 && window.screen.width >= 1024;
+      if (!isWidthValid) {
+        setBlockMessage("kindly use your laptop only for this test");
+      }
+    }
+
+    window.addEventListener("resize", handleResize);
+
+    return () => {
+      isMounted = false;
+      window.removeEventListener("resize", handleResize);
+    };
   }, []);
 
-  if (isCompliant === null) {
-    return <div className="min-h-screen bg-slate-950 flex items-center justify-center text-slate-400">Verifying hardware environment...</div>;
+  if (blockMessage) {
+    return <SecurityBlockScreen message={blockMessage} />;
   }
 
-  if (!isCompliant) {
+  if (isVerifying) {
     return (
-      <div className="fixed inset-0 z-50 bg-slate-950 flex flex-col items-center justify-center p-6 text-center">
-        <div className="w-16 h-16 rounded-full bg-red-950/60 border border-red-500/50 flex items-center justify-center text-red-400 mb-6 animate-pulse">
-          <Laptop className="w-8 h-8" />
-        </div>
-        <h2 className="text-2xl font-bold text-white mb-2">Dedicated Laptop Required</h2>
-        <p className="text-red-400 max-w-md mb-6 text-sm">{reason}</p>
-        <div className="p-4 rounded-lg bg-slate-900 border border-slate-800 text-xs text-slate-400 max-w-sm text-left">
-          <div className="flex items-center gap-2 text-slate-200 font-semibold mb-2">
-            <AlertTriangle className="w-4 h-4 text-amber-400" />
-            Exam Policy Notice:
-          </div>
-          DTU IT429 examinations require full desktop viewports for simulation sandboxes and hardware device locking. Mobile access, split-screen mobile emulation, and tablets are strictly blocked.
-        </div>
+      <div
+        className="fixed inset-0 z-50 flex items-center justify-center font-mono text-xs text-slate-500"
+        style={{ backgroundColor: "#000000" }}
+      >
+        Verifying secure examination environment...
       </div>
     );
   }
