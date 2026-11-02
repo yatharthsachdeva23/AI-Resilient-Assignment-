@@ -42,6 +42,7 @@ export interface StudentRecord {
 const globalStore = globalThis as unknown as {
   __dtu_globalRecords?: Map<string, StudentRecord>;
   __dtu_deviceMap?: Map<string, string>;
+  __dtu_ipMap?: Map<string, { rollNumber: string; deviceId: string }>;
 };
 
 if (!globalStore.__dtu_globalRecords) {
@@ -50,9 +51,13 @@ if (!globalStore.__dtu_globalRecords) {
 if (!globalStore.__dtu_deviceMap) {
   globalStore.__dtu_deviceMap = new Map<string, string>();
 }
+if (!globalStore.__dtu_ipMap) {
+  globalStore.__dtu_ipMap = new Map<string, { rollNumber: string; deviceId: string }>();
+}
 
 const globalRecords = globalStore.__dtu_globalRecords;
 const deviceToRollMap = globalStore.__dtu_deviceMap;
+const ipToRollMap = globalStore.__dtu_ipMap;
 
 function normalizeKey(roll: string): string {
   return roll ? roll.trim().toUpperCase().replace(/[\/\-\s]/g, "") : "";
@@ -134,24 +139,76 @@ export const Storage = {
     deviceId: string,
     rollNumber: string
   ): Promise<{ locked: boolean; assignedTo?: string }> {
-    const cleanRoll = rollNumber.trim().toUpperCase();
+    const res = await Storage.isDeviceOrIpAssigned(deviceId, "", rollNumber);
+    return { locked: res.locked, assignedTo: res.assignedTo };
+  },
 
+  async isDeviceOrIpAssigned(
+    deviceId: string,
+    ipAddress: string,
+    rollNumber: string
+  ): Promise<{
+    locked: boolean;
+    reasonType?: "SAME_DEVICE" | "SAME_IP_ANOTHER_DEVICE";
+    assignedTo?: string;
+  }> {
+    const cleanRoll = rollNumber.trim().toUpperCase();
+    const cleanIp = ipAddress ? ipAddress.trim() : "";
+
+    // 1. Device Hardware Check (Same Laptop / Browser session)
+    let assignedDeviceRoll: string | undefined;
     if (redis) {
       try {
-        const assigned = await redis.get<string>(`dtu:device:${deviceId}`);
-        if (assigned && normalizeKey(assigned) !== normalizeKey(cleanRoll)) {
-          return { locked: true, assignedTo: assigned };
-        }
-        return { locked: false };
+        assignedDeviceRoll = (await redis.get<string>(`dtu:device:${deviceId}`)) || undefined;
       } catch (e) {
-        console.error("Redis isDeviceAssigned error, falling back to memory:", e);
+        console.error("Redis isDeviceAssigned error:", e);
+      }
+    }
+    if (!assignedDeviceRoll) {
+      assignedDeviceRoll = deviceToRollMap.get(deviceId);
+    }
+
+    if (assignedDeviceRoll && normalizeKey(assignedDeviceRoll) !== normalizeKey(cleanRoll)) {
+      return {
+        locked: true,
+        reasonType: "SAME_DEVICE",
+        assignedTo: assignedDeviceRoll,
+      };
+    }
+
+    // 2. IP / Wi-Fi Network Check (Reject attempting for another student on same Wi-Fi)
+    if (cleanIp && cleanIp !== "unknown" && cleanIp !== "127.0.0.1" && cleanIp !== "::1") {
+      let assignedIpData: { rollNumber: string; deviceId: string } | undefined;
+      if (redis) {
+        try {
+          assignedIpData = (await redis.get<{ rollNumber: string; deviceId: string }>(`dtu:ip:${cleanIp}`)) || undefined;
+        } catch (e) {
+          console.error("Redis isIpAssigned error:", e);
+        }
+      }
+      if (!assignedIpData) {
+        assignedIpData = ipToRollMap.get(cleanIp);
+      }
+
+      if (assignedIpData && normalizeKey(assignedIpData.rollNumber) !== normalizeKey(cleanRoll)) {
+        if (assignedIpData.deviceId && assignedIpData.deviceId !== deviceId) {
+          // Different laptop on the exact same Wi-Fi / IP address
+          return {
+            locked: true,
+            reasonType: "SAME_IP_ANOTHER_DEVICE",
+            assignedTo: assignedIpData.rollNumber,
+          };
+        } else {
+          // Same device on this IP
+          return {
+            locked: true,
+            reasonType: "SAME_DEVICE",
+            assignedTo: assignedIpData.rollNumber,
+          };
+        }
       }
     }
 
-    const existingRoll = deviceToRollMap.get(deviceId);
-    if (existingRoll && normalizeKey(existingRoll) !== normalizeKey(cleanRoll)) {
-      return { locked: true, assignedTo: existingRoll };
-    }
     return { locked: false };
   },
 
@@ -212,6 +269,12 @@ export const Storage = {
       try {
         await redis.set(`dtu:student:${cleanRoll}`, newRecord);
         await redis.set(`dtu:device:${record.deviceId}`, cleanRoll);
+        if (record.ipAddress && record.ipAddress !== "unknown") {
+          await redis.set(`dtu:ip:${record.ipAddress}`, {
+            rollNumber: cleanRoll,
+            deviceId: record.deviceId,
+          });
+        }
         await redis.sadd("dtu:all_rolls", cleanRoll);
       } catch (e) {
         console.error("Redis registerSession error:", e);
@@ -220,6 +283,12 @@ export const Storage = {
 
     globalRecords.set(cleanRoll, newRecord);
     deviceToRollMap.set(record.deviceId, cleanRoll);
+    if (record.ipAddress && record.ipAddress !== "unknown") {
+      ipToRollMap.set(record.ipAddress, {
+        rollNumber: cleanRoll,
+        deviceId: record.deviceId,
+      });
+    }
     return newRecord;
   },
 
@@ -318,6 +387,7 @@ export const Storage = {
   async clearAll(): Promise<void> {
     globalRecords.clear();
     deviceToRollMap.clear();
+    ipToRollMap.clear();
 
     if (redis) {
       try {
@@ -326,6 +396,9 @@ export const Storage = {
           const st = await redis.get<StudentRecord>(`dtu:student:${r}`);
           if (st?.deviceId) {
             await redis.del(`dtu:device:${st.deviceId}`);
+          }
+          if (st?.ipAddress) {
+            await redis.del(`dtu:ip:${st.ipAddress}`);
           }
           await redis.del(`dtu:student:${r}`);
         }
