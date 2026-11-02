@@ -3,6 +3,7 @@ import { Storage } from "@/lib/storage";
 import { getStudentPuzzleParams } from "@/lib/seeding";
 import { checkIsIndianIp } from "@/lib/ipCheck";
 import { isRollAllowed } from "@/lib/studentRoster";
+import { createSessionToken } from "@/lib/sessionAuth.server";
 
 export async function POST(req: NextRequest) {
   try {
@@ -12,6 +13,13 @@ export async function POST(req: NextRequest) {
     if (!rollNumber || !studentName || !deviceId) {
       return NextResponse.json(
         { error: "Roll number, Student name, and Device ID are required." },
+        { status: 400 }
+      );
+    }
+
+    if (!photoBase64 || typeof photoBase64 !== "string" || !photoBase64.startsWith("data:image/")) {
+      return NextResponse.json(
+        { error: "Live identity photo is required before initializing your examination session." },
         { status: 400 }
       );
     }
@@ -48,29 +56,19 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    // 3. Device & Wi-Fi / IP Multi-Seat Guard
+    // 3. Device Multi-Seat Hardware Guard
     const lockCheck = await Storage.isDeviceOrIpAssigned(deviceId, ip, cleanRoll);
     if (lockCheck.locked) {
-      if (lockCheck.reasonType === "SAME_IP_ANOTHER_DEVICE") {
-        return NextResponse.json(
-          {
-            error: "Kya re bhai, abhi to tune apna kiya uss laptop pe! Ab tujhe dusre ka bhi karna hai ispe? Tujhe kya laga, bahut tez hai bhai? Rehne de, usse bol khud karne ko aur tu araam kar!",
-            code: "SAME_WIFI_ANOTHER_LAPTOP_BLOCKED",
-          },
-          { status: 403 }
-        );
-      } else {
-        return NextResponse.json(
-          {
-            error: "Bhai, tune abhi to apna diya! Kitno ka tu hi karega? Dene de usse bhi.",
-            code: "SAME_DEVICE_ANOTHER_STUDENT_BLOCKED",
-          },
-          { status: 403 }
-        );
-      }
+      return NextResponse.json(
+        {
+          error: "Bhai, tune abhi to apna diya! Kitno ka tu hi karega? Dene de usse bhi.",
+          code: "SAME_DEVICE_ANOTHER_STUDENT_BLOCKED",
+        },
+        { status: 403 }
+      );
     }
 
-    // 4. Register or get existing session
+    // 4. Register or update student examination session
     const record = await Storage.registerSession({
       rollNumber: cleanRoll,
       studentName: studentName.trim(),
@@ -81,7 +79,10 @@ export async function POST(req: NextRequest) {
       startedAt: new Date().toISOString(),
     });
 
-    // 5. Record Entry Access Telemetry Log
+    // 5. Generate Cryptographic Exam Session Token
+    const sessionToken = createSessionToken(cleanRoll, deviceId);
+
+    // 6. Record Entry Access Telemetry Log
     await Storage.recordAccessLog({
       eventType: "ENTRY",
       rollNumber: cleanRoll,
@@ -89,7 +90,7 @@ export async function POST(req: NextRequest) {
       deviceId,
       ipAddress: ip,
       userAgent,
-      details: "Student entered examination session",
+      details: "Student entered examination session with verified identity photo",
     });
 
     const puzzleParams = getStudentPuzzleParams(cleanRoll);
@@ -98,6 +99,7 @@ export async function POST(req: NextRequest) {
       success: true,
       student: record,
       puzzleParams,
+      sessionToken,
     });
   } catch (err: any) {
     return NextResponse.json({ error: err.message || "Internal server error" }, { status: 500 });

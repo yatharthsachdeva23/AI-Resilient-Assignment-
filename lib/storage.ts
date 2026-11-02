@@ -1,4 +1,5 @@
 import { Redis } from "@upstash/redis";
+import { isTestRoll } from "@/lib/studentRoster";
 
 export interface AttemptRecord {
   component: "gan" | "vae" | "lstm";
@@ -225,7 +226,11 @@ export const Storage = {
     assignedTo?: string;
   }> {
     const cleanRoll = rollNumber.trim().toUpperCase();
-    const cleanIp = ipAddress ? ipAddress.trim() : "";
+
+    // 0. Dedicated Testing Accounts Bypass Device Locking for rapid testing/evaluation
+    if (isTestRoll(cleanRoll)) {
+      return { locked: false };
+    }
 
     // 1. Device Hardware Check (Same Laptop / Browser session)
     let assignedDeviceRoll: string | undefined;
@@ -251,41 +256,10 @@ export const Storage = {
     }
 
     if (assignedDeviceRoll && normalizeKey(assignedDeviceRoll) !== normalizeKey(cleanRoll)) {
-      // Check if the prior student bound to this device has actually attempted or submitted the exam
-      const priorStudent = await Storage.getStudent(assignedDeviceRoll);
-      const hasActuallyAttempted = priorStudent && (
-        priorStudent.ganAttempted ||
-        priorStudent.vaeAttempted ||
-        priorStudent.lstmAttempted ||
-        (priorStudent.history && priorStudent.history.length > 0)
-      );
-
-      if (hasActuallyAttempted) {
-        return {
-          locked: true,
-          reasonType: "SAME_DEVICE",
-          assignedTo: assignedDeviceRoll,
-        };
-      }
-    }
-
-    // 2. IP / Wi-Fi Network Check (Reject attempting for another student on same Wi-Fi)
-    if (cleanIp && cleanIp !== "unknown" && cleanIp !== "127.0.0.1" && cleanIp !== "::1") {
-      let assignedIpData: { rollNumber: string; deviceId: string } | undefined;
-      if (redis) {
-        try {
-          assignedIpData = (await redis.get<{ rollNumber: string; deviceId: string }>(`dtu:ip:${cleanIp}`)) || undefined;
-        } catch (e) {
-          console.error("Redis isIpAssigned error:", e);
-        }
-      }
-      if (!assignedIpData) {
-        assignedIpData = ipToRollMap.get(cleanIp);
-      }
-
-      if (assignedIpData && normalizeKey(assignedIpData.rollNumber) !== normalizeKey(cleanRoll)) {
-        // Check if the prior student on this IP has actually attempted/submitted the exam
-        const priorStudent = await Storage.getStudent(assignedIpData.rollNumber);
+      // If the previously bound roll was a test account, don't lock
+      if (!isTestRoll(assignedDeviceRoll)) {
+        // Check if the prior student bound to this device has actually attempted or submitted the exam
+        const priorStudent = await Storage.getStudent(assignedDeviceRoll);
         const hasActuallyAttempted = priorStudent && (
           priorStudent.ganAttempted ||
           priorStudent.vaeAttempted ||
@@ -294,25 +268,18 @@ export const Storage = {
         );
 
         if (hasActuallyAttempted) {
-          if (assignedIpData.deviceId && assignedIpData.deviceId !== deviceId) {
-            // Different laptop on the exact same Wi-Fi / IP address
-            return {
-              locked: true,
-              reasonType: "SAME_IP_ANOTHER_DEVICE",
-              assignedTo: assignedIpData.rollNumber,
-            };
-          } else {
-            // Same device on this IP
-            return {
-              locked: true,
-              reasonType: "SAME_DEVICE",
-              assignedTo: assignedIpData.rollNumber,
-            };
-          }
+          return {
+            locked: true,
+            reasonType: "SAME_DEVICE",
+            assignedTo: assignedDeviceRoll,
+          };
         }
       }
     }
 
+    // 2. Wi-Fi / IP Network: Always logged in real-time telemetry, but strictly non-blocking.
+    // In university environments (DTU labs, classrooms, hostels) or multi-device households,
+    // all laptops share a single NAT IP. Blocking by IP causes false-positive lockouts and breaks incognito.
     return { locked: false };
   },
 
@@ -445,14 +412,10 @@ export const Storage = {
     const cleanRoll = rollNumber.trim().toUpperCase();
     let student = await Storage.getStudent(cleanRoll);
 
-    if (!student) {
-      student = await Storage.registerSession({
-        rollNumber: cleanRoll,
-        studentName: cleanRoll,
-        deviceId: "auto_" + cleanRoll,
-        ipAddress: "127.0.0.1",
-        userAgent: "Browser",
-      });
+    if (!student || !student.photoBase64) {
+      throw new Error(
+        `UNAUTHORIZED_ATTEMPT: Candidate '${cleanRoll}' has not completed official live identity photo verification. Direct programmatic API calls without an active session are strictly prohibited.`
+      );
     }
 
     const attempt: AttemptRecord = {
@@ -550,6 +513,29 @@ export const Storage = {
     }
 
     return accessLogs;
+  },
+
+  async deleteStudent(rollNumber: string): Promise<boolean> {
+    const cleanRoll = rollNumber.trim().toUpperCase();
+    const key = normalizeKey(cleanRoll);
+    globalRecords.delete(cleanRoll);
+    globalRecords.delete(key);
+    for (const [dev, r] of deviceToRollMap.entries()) {
+      if (normalizeKey(r) === key) deviceToRollMap.delete(dev);
+    }
+    for (const [ip, data] of ipToRollMap.entries()) {
+      if (normalizeKey(data.rollNumber) === key) ipToRollMap.delete(ip);
+    }
+    if (redis) {
+      try {
+        await redis.del(`dtu:student:${cleanRoll}`);
+        await redis.srem("dtu:all_rolls", cleanRoll);
+        await redis.del(`dtu:session:${cleanRoll}`);
+      } catch (e) {
+        console.error("Redis deleteStudent error:", e);
+      }
+    }
+    return true;
   },
 
   async clearLocksOnly(): Promise<void> {

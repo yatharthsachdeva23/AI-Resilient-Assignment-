@@ -44,3 +44,9 @@ export function isRollAllowed(roll: string): { allowed: boolean; student?: Allow
   }
   return { allowed: false };
 }
+
+export function isTestRoll(roll: string): boolean {
+  if (!roll) return false;
+  const check = isRollAllowed(roll);
+  return !!check.student?.isTestAccount;
+}

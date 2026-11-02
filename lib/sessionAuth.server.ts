@@ -1,0 +1,101 @@
+import crypto from "crypto";
+
+const SESSION_SECRET = process.env.SESSION_SECRET || "dtu-it429-secure-auth-secret-key-2026-genai";
+
+export interface SessionTokenPayload {
+  rollNumber: string;
+  deviceId: string;
+  photoVerified: boolean;
+  issuedAt: number;
+  expiresAt: number;
+}
+
+/**
+ * Signs a cryptographic session token when a student successfully verifies
+ * identity via webcam photo and passes the official DTU examination roster check.
+ */
+export function createSessionToken(rollNumber: string, deviceId: string): string {
+  const cleanRoll = rollNumber.trim().toUpperCase();
+  const issuedAt = Date.now();
+  const expiresAt = issuedAt + 12 * 60 * 60 * 1000; // Valid for 12 hours
+
+  const payload: SessionTokenPayload = {
+    rollNumber: cleanRoll,
+    deviceId,
+    photoVerified: true,
+    issuedAt,
+    expiresAt,
+  };
+
+  const payloadStr = Buffer.from(JSON.stringify(payload)).toString("base64url");
+  const signature = crypto
+    .createHmac("sha256", SESSION_SECRET)
+    .update(payloadStr)
+    .digest("base64url");
+
+  return `${payloadStr}.${signature}`;
+}
+
+/**
+ * Validates that an incoming evaluation request carries a cryptographically valid,
+ * non-expired session token issued to this specific candidate.
+ */
+export function verifySessionToken(
+  token: string | null | undefined,
+  expectedRoll: string
+): { valid: boolean; error?: string; payload?: SessionTokenPayload } {
+  if (!token) {
+    return {
+      valid: false,
+      error: "ACCESS DENIED: Missing examination session token. Submissions are only permitted from active, photo-verified candidate sessions.",
+    };
+  }
+
+  const parts = token.split(".");
+  if (parts.length !== 2) {
+    return { valid: false, error: "ACCESS DENIED: Malformed examination session token signature." };
+  }
+
+  const [payloadStr, signature] = parts;
+  const expectedSig = crypto
+    .createHmac("sha256", SESSION_SECRET)
+    .update(payloadStr)
+    .digest("base64url");
+
+  // Constant-time comparison to prevent timing attacks
+  if (
+    signature.length !== expectedSig.length ||
+    !crypto.timingSafeEqual(Buffer.from(signature), Buffer.from(expectedSig))
+  ) {
+    return { valid: false, error: "ACCESS DENIED: Invalid session token signature or forged credentials." };
+  }
+
+  try {
+    const payload: SessionTokenPayload = JSON.parse(
+      Buffer.from(payloadStr, "base64url").toString("utf8")
+    );
+
+    if (Date.now() > payload.expiresAt) {
+      return { valid: false, error: "SESSION EXPIRED: Your examination session has expired. Please re-login." };
+    }
+
+    const cleanExpected = expectedRoll.trim().toUpperCase();
+    if (payload.rollNumber !== cleanExpected) {
+      return {
+        valid: false,
+        error: `ACCESS DENIED: Token issued to ${payload.rollNumber} cannot submit evaluations for ${cleanExpected}.`,
+      };
+    }
+
+    if (!payload.photoVerified) {
+      return {
+        valid: false,
+        error: "ACCESS DENIED: Live webcam identity verification photo required before attempting laboratory tasks.",
+      };
+    }
+
+    return { valid: true, payload };
+  } catch {
+    return { valid: false, error: "ACCESS DENIED: Corrupt session token payload." };
+  }
+}
