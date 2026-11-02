@@ -10,14 +10,23 @@ import { detectIncognito } from "detectincognitojs";
 export async function isIncognitoMode(): Promise<boolean> {
   if (typeof window === "undefined") return false;
 
-  // Vector 1: Chromium Storage Quota Estimation (Chrome / Edge / Opera / Brave)
+  // Vector 1: detect-incognito library (Multi-browser detection engine)
+  try {
+    const result = await detectIncognito();
+    if (result && result.isPrivate) {
+      return true;
+    }
+  } catch (err) {
+    // Proceed to browser heuristics
+  }
+
+  // Vector 2: Chromium Storage Quota Estimation (Chrome / Edge / Opera / Brave)
   // In Chromium private/incognito windows, Google strictly caps quota to <= 4.29 GB (4,294,967,296 bytes).
-  // In normal mode on any laptop, quota is based on free SSD space (always > 12 GB).
   try {
     if ("storage" in navigator && "estimate" in navigator.storage) {
       const estimate = await navigator.storage.estimate();
       if (estimate && typeof estimate.quota === "number") {
-        if (estimate.quota > 0 && estimate.quota <= 8_000_000_000) {
+        if (estimate.quota > 0 && estimate.quota <= 4_294_967_296) {
           return true;
         }
       }

@@ -226,6 +226,7 @@ export const Storage = {
     assignedTo?: string;
   }> {
     const cleanRoll = rollNumber.trim().toUpperCase();
+    const cleanIp = ipAddress ? ipAddress.trim() : "";
 
     // 0. Dedicated Testing Accounts Bypass Device Locking for rapid testing/evaluation
     if (isTestRoll(cleanRoll)) {
@@ -277,9 +278,48 @@ export const Storage = {
       }
     }
 
-    // 2. Wi-Fi / IP Network: Always logged in real-time telemetry, but strictly non-blocking.
-    // In university environments (DTU labs, classrooms, hostels) or multi-device households,
-    // all laptops share a single NAT IP. Blocking by IP causes false-positive lockouts and breaks incognito.
+    // 2. Home Wi-Fi Network Multi-Laptop Guard
+    // Since all students are taking the exam remotely from their respective homes,
+    // no two distinct real DTU students share the exact same home Wi-Fi IP address.
+    // If Student A completes their exam at home, and then another student attempts from that same Wi-Fi on a different laptop:
+    // Block Student B (while dedicated test accounts remain exempt so instructor testing is smooth).
+    if (cleanIp && cleanIp !== "unknown" && cleanIp !== "127.0.0.1" && cleanIp !== "::1") {
+      let assignedIpData: { rollNumber: string; deviceId: string } | undefined;
+      if (redis) {
+        try {
+          assignedIpData = (await redis.get<{ rollNumber: string; deviceId: string }>(`dtu:ip:${cleanIp}`)) || undefined;
+        } catch (e) {
+          console.error("Redis isIpAssigned error:", e);
+        }
+      }
+      if (!assignedIpData) {
+        assignedIpData = ipToRollMap.get(cleanIp);
+      }
+
+      if (assignedIpData && normalizeKey(assignedIpData.rollNumber) !== normalizeKey(cleanRoll)) {
+        // Enforce lock ONLY between real candidates (test accounts never block and are never blocked)
+        if (!isTestRoll(assignedIpData.rollNumber) && !isTestRoll(cleanRoll)) {
+          const priorStudent = await Storage.getStudent(assignedIpData.rollNumber);
+          const hasActuallyAttempted = priorStudent && (
+            priorStudent.ganAttempted ||
+            priorStudent.vaeAttempted ||
+            priorStudent.lstmAttempted ||
+            (priorStudent.history && priorStudent.history.length > 0)
+          );
+
+          if (hasActuallyAttempted) {
+            if (assignedIpData.deviceId && assignedIpData.deviceId !== deviceId) {
+              return {
+                locked: true,
+                reasonType: "SAME_IP_ANOTHER_DEVICE",
+                assignedTo: assignedIpData.rollNumber,
+              };
+            }
+          }
+        }
+      }
+    }
+
     return { locked: false };
   },
 

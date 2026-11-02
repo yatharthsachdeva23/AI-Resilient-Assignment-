@@ -56,16 +56,26 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    // 3. Device Multi-Seat Hardware Guard
+    // 3. Device & Home Wi-Fi Multi-Seat Guard
     const lockCheck = await Storage.isDeviceOrIpAssigned(deviceId, ip, cleanRoll);
     if (lockCheck.locked) {
-      return NextResponse.json(
-        {
-          error: "Bhai, tune abhi to apna diya! Kitno ka tu hi karega? Dene de usse bhi.",
-          code: "SAME_DEVICE_ANOTHER_STUDENT_BLOCKED",
-        },
-        { status: 403 }
-      );
+      if (lockCheck.reasonType === "SAME_IP_ANOTHER_DEVICE") {
+        return NextResponse.json(
+          {
+            error: "Kya re bhai, abhi to tune apna kiya uss laptop pe! Ab tujhe dusre ka bhi karna hai ispe? Tujhe kya laga, bahut tez hai bhai? Rehne de, usse bol khud karne ko aur tu araam kar!",
+            code: "SAME_WIFI_ANOTHER_LAPTOP_BLOCKED",
+          },
+          { status: 403 }
+        );
+      } else {
+        return NextResponse.json(
+          {
+            error: "Bhai, tune abhi to apna diya! Kitno ka tu hi karega? Dene de usse bhi.",
+            code: "SAME_DEVICE_ANOTHER_STUDENT_BLOCKED",
+          },
+          { status: 403 }
+        );
+      }
     }
 
     // 4. Register or update student examination session
