@@ -168,6 +168,16 @@ export const Storage = {
       assignedDeviceRoll = deviceToRollMap.get(deviceId);
     }
 
+    // Additional scan of globalRecords for any registered student with this deviceId
+    if (!assignedDeviceRoll) {
+      for (const [stRoll, st] of globalRecords.entries()) {
+        if (st.deviceId === deviceId && normalizeKey(stRoll) !== normalizeKey(cleanRoll)) {
+          assignedDeviceRoll = stRoll;
+          break;
+        }
+      }
+    }
+
     if (assignedDeviceRoll && normalizeKey(assignedDeviceRoll) !== normalizeKey(cleanRoll)) {
       return {
         locked: true,
@@ -227,14 +237,36 @@ export const Storage = {
     if (existing) {
       if (record.photoBase64 && !existing.photoBase64) {
         existing.photoBase64 = record.photoBase64;
-        if (redis) {
-          try {
-            await redis.set(`dtu:student:${cleanRoll}`, existing);
-          } catch (e) {
-            console.error("Redis photo update error:", e);
+      }
+      existing.deviceId = record.deviceId;
+      existing.ipAddress = record.ipAddress;
+      existing.userAgent = record.userAgent;
+
+      // Always bind device and IP mapping for existing students
+      deviceToRollMap.set(record.deviceId, cleanRoll);
+      if (record.ipAddress && record.ipAddress !== "unknown") {
+        ipToRollMap.set(record.ipAddress, {
+          rollNumber: cleanRoll,
+          deviceId: record.deviceId,
+        });
+      }
+
+      if (redis) {
+        try {
+          await redis.set(`dtu:student:${cleanRoll}`, existing);
+          await redis.set(`dtu:device:${record.deviceId}`, cleanRoll);
+          if (record.ipAddress && record.ipAddress !== "unknown") {
+            await redis.set(`dtu:ip:${record.ipAddress}`, {
+              rollNumber: cleanRoll,
+              deviceId: record.deviceId,
+            });
           }
+        } catch (e) {
+          console.error("Redis session update error:", e);
         }
       }
+
+      globalRecords.set(cleanRoll, existing);
       return existing;
     }
 
