@@ -2,11 +2,13 @@
 
 import React, { useState, useEffect } from "react";
 import LaptopGuard from "@/components/LaptopGuard";
+import SecurityBlockScreen from "@/components/SecurityBlockScreen";
 import AntiAiBanner from "@/components/AntiAiBanner";
 import WebcamCapture from "@/components/WebcamCapture";
 import Lab1Gan from "@/components/labs/Lab1Gan";
 import Lab2Vae from "@/components/labs/Lab2Vae";
 import Lab3Lstm from "@/components/labs/Lab3Lstm";
+import FingerprintJS from "@fingerprintjs/fingerprintjs";
 import { GraduationCap, Award, Timer, Shield, CheckCircle2, ChevronRight, User, ArrowLeft, Camera, RefreshCw } from "lucide-react";
 
 export default function StudentPortal() {
@@ -20,28 +22,47 @@ export default function StudentPortal() {
   const [studentProgress, setStudentProgress] = useState<any>(null);
   const [activeLab, setActiveLab] = useState<"hub" | "gan" | "vae" | "lstm">("hub");
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [securityBlockMessage, setSecurityBlockMessage] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(false);
   const [elapsedSeconds, setElapsedSeconds] = useState<number>(0);
 
-  // Initialize software device ID
+  // Initialize hardware device ID and check existing lock
   useEffect(() => {
-    let savedId = localStorage.getItem("dtu_laptop_device_id");
-    if (!savedId) {
-      savedId = "laptop_" + Math.random().toString(36).substring(2, 10);
-      localStorage.setItem("dtu_laptop_device_id", savedId);
+    const existingLock = sessionStorage.getItem("dtu_security_lock");
+    if (existingLock) {
+      setSecurityBlockMessage(existingLock);
+      return;
     }
-    setDeviceId(savedId);
 
-    // Restore existing session if present
-    const savedRoll = localStorage.getItem("dtu_saved_roll");
-    const savedName = localStorage.getItem("dtu_saved_name");
-    const savedPhoto = localStorage.getItem("dtu_saved_photo");
-    if (savedRoll && savedName) {
-      setRollNumber(savedRoll);
-      setStudentName(savedName);
-      if (savedPhoto) setCapturedPhoto(savedPhoto);
-      reconnectSession(savedRoll, savedName, savedId, savedPhoto || undefined);
+    async function initDevice() {
+      let finalId = "";
+      try {
+        const fp = await FingerprintJS.load();
+        const result = await fp.get();
+        finalId = "hw_" + result.visitorId;
+      } catch {
+        let savedId = localStorage.getItem("dtu_laptop_device_id");
+        if (!savedId) {
+          savedId = "laptop_" + Math.random().toString(36).substring(2, 10);
+          localStorage.setItem("dtu_laptop_device_id", savedId);
+        }
+        finalId = savedId;
+      }
+      setDeviceId(finalId);
+
+      // Restore existing session if present
+      const savedRoll = localStorage.getItem("dtu_saved_roll");
+      const savedName = localStorage.getItem("dtu_saved_name");
+      const savedPhoto = localStorage.getItem("dtu_saved_photo");
+      if (savedRoll && savedName) {
+        setRollNumber(savedRoll);
+        setStudentName(savedName);
+        if (savedPhoto) setCapturedPhoto(savedPhoto);
+        reconnectSession(savedRoll, savedName, finalId, savedPhoto || undefined);
+      }
     }
+
+    initDevice();
   }, []);
 
   // Timer counter
@@ -72,6 +93,9 @@ export default function StudentPortal() {
       if (data.success) {
         setSessionActive(true);
         setStudentProgress(data.student);
+      } else if (res.status === 403 && data.error) {
+        sessionStorage.setItem("dtu_security_lock", data.error);
+        setSecurityBlockMessage(data.error);
       }
     } catch {
       // Ignore on auto-reconnect
@@ -111,6 +135,9 @@ export default function StudentPortal() {
         localStorage.setItem("dtu_saved_photo", capturedPhoto);
         setSessionActive(true);
         setStudentProgress(data.student);
+      } else if (res.status === 403 && data.error) {
+        sessionStorage.setItem("dtu_security_lock", data.error);
+        setSecurityBlockMessage(data.error);
       } else {
         setErrorMsg(data.error || "Failed to initialize exam session.");
       }
@@ -138,6 +165,10 @@ export default function StudentPortal() {
     const secs = totalSecs % 60;
     return `${mins.toString().padStart(2, "0")}:${secs.toString().padStart(2, "0")}`;
   };
+
+  if (securityBlockMessage) {
+    return <SecurityBlockScreen message={securityBlockMessage} />;
+  }
 
   return (
     <LaptopGuard>
@@ -182,6 +213,8 @@ export default function StudentPortal() {
                   localStorage.removeItem("dtu_saved_roll");
                   localStorage.removeItem("dtu_saved_name");
                   localStorage.removeItem("dtu_saved_photo");
+                  sessionStorage.removeItem("dtu_security_lock");
+                  setSecurityBlockMessage(null);
                   setSessionActive(false);
                   setStudentProgress(null);
                   setActiveLab("hub");
@@ -300,6 +333,8 @@ export default function StudentPortal() {
                       localStorage.removeItem("dtu_saved_roll");
                       localStorage.removeItem("dtu_saved_name");
                       localStorage.removeItem("dtu_saved_photo");
+                      sessionStorage.removeItem("dtu_security_lock");
+                      setSecurityBlockMessage(null);
                       setRollNumber("");
                       setStudentName("");
                       setCapturedPhoto(null);
