@@ -28,7 +28,7 @@ export async function POST(req: NextRequest) {
     if (!isIndian) {
       return NextResponse.json(
         {
-          error: "bidu jyada shaan patti mat kar jyada yeda nahi ban ne ka samjha terse jyada janta apun yeh sab kuch, chal ab uss bidu ko apne aap dene ko bol",
+          error: "Bidu, jyada shaan patti mat kar! Jyada yeda nahi ban'ne ka, samjha? Terse jyada janta apun yeh sab kuch. Chal, ab uss bidu ko apne aap dene ko bol!",
           code: "FOREIGN_IP_BLOCKED",
         },
         { status: 403 }
@@ -41,7 +41,7 @@ export async function POST(req: NextRequest) {
       if (lockCheck.reasonType === "SAME_IP_ANOTHER_DEVICE") {
         return NextResponse.json(
           {
-            error: "kya re bhai abhi to tune apna kiya uss laptop pe ab tujhe dusre ka bhi karna hai ispe tujhe kya laga bahut tez hai bhai, rehne de usse bol khud karne ko aur tu araam kar",
+            error: "Kya re bhai, abhi to tune apna kiya uss laptop pe! Ab tujhe dusre ka bhi karna hai ispe? Tujhe kya laga, bahut tez hai bhai? Rehne de, usse bol khud karne ko aur tu araam kar!",
             code: "SAME_WIFI_ANOTHER_LAPTOP_BLOCKED",
           },
           { status: 403 }
@@ -49,7 +49,7 @@ export async function POST(req: NextRequest) {
       } else {
         return NextResponse.json(
           {
-            error: "bhai tune abhi to apna diya kitno ka tu hi karega dene de usse bhi",
+            error: "Bhai, tune abhi to apna diya! Kitno ka tu hi karega? Dene de usse bhi.",
             code: "SAME_DEVICE_ANOTHER_STUDENT_BLOCKED",
           },
           { status: 403 }
@@ -66,6 +66,17 @@ export async function POST(req: NextRequest) {
       userAgent,
       photoBase64,
       startedAt: new Date().toISOString(),
+    });
+
+    // 5. Record Entry Access Telemetry Log
+    await Storage.recordAccessLog({
+      eventType: "ENTRY",
+      rollNumber: cleanRoll,
+      studentName: studentName.trim(),
+      deviceId,
+      ipAddress: ip,
+      userAgent,
+      details: "Student entered examination session",
     });
 
     const puzzleParams = getStudentPuzzleParams(cleanRoll);

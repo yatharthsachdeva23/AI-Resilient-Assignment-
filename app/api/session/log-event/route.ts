@@ -1,0 +1,46 @@
+import { NextRequest, NextResponse } from "next/server";
+import { Storage } from "@/lib/storage";
+
+export async function POST(req: NextRequest) {
+  try {
+    let body: any = {};
+    const text = await req.text();
+    if (text) {
+      try {
+        body = JSON.parse(text);
+      } catch {
+        body = {};
+      }
+    }
+
+    const { eventType, rollNumber, studentName, deviceId, details } = body;
+
+    const forwarded = req.headers.get("x-forwarded-for");
+    const realIp = req.headers.get("x-real-ip");
+    const ip = (forwarded ? forwarded.split(",")[0].trim() : realIp) || "127.0.0.1";
+    const userAgent = req.headers.get("user-agent") || "unknown";
+
+    if (rollNumber) {
+      const cleanRoll = rollNumber.trim().toUpperCase();
+      let resolvedName = studentName;
+      if (!resolvedName) {
+        const student = await Storage.getStudent(cleanRoll);
+        resolvedName = student?.studentName || cleanRoll;
+      }
+
+      await Storage.recordAccessLog({
+        eventType: eventType === "EXIT" ? "EXIT" : "ENTRY",
+        rollNumber: cleanRoll,
+        studentName: resolvedName || "Candidate",
+        deviceId: deviceId || "unknown_device",
+        ipAddress: ip,
+        userAgent,
+        details: details || (eventType === "EXIT" ? "Browser window closed or tab exited" : "Portal session opened"),
+      });
+    }
+
+    return NextResponse.json({ success: true });
+  } catch (err: any) {
+    return NextResponse.json({ success: false, error: err.message }, { status: 500 });
+  }
+}

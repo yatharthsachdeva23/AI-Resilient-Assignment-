@@ -13,7 +13,7 @@ export async function GET(req: NextRequest) {
       return NextResponse.json({
         allowed: false,
         code: "FOREIGN_IP",
-        error: "bidu jyada shaan patti mat kar jyada yeda nahi ban ne ka samjha terse jyada janta apun yeh sab kuch, chal ab uss bidu ko apne aap dene ko bol",
+        error: "Bidu, jyada shaan patti mat kar! Jyada yeda nahi ban'ne ka, samjha? Terse jyada janta apun yeh sab kuch. Chal, ab uss bidu ko apne aap dene ko bol!",
       });
     }
 
