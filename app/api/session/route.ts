@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { Storage } from "@/lib/storage";
 import { getStudentPuzzleParams } from "@/lib/seeding";
 import { checkIsIndianIp } from "@/lib/ipCheck";
+import { isRollAllowed } from "@/lib/studentRoster";
 
 export async function POST(req: NextRequest) {
   try {
@@ -16,6 +17,18 @@ export async function POST(req: NextRequest) {
     }
 
     const cleanRoll = rollNumber.trim().toUpperCase();
+
+    // 0. DTU Official Examination Roster Validation
+    const rollCheck = isRollAllowed(cleanRoll);
+    if (!rollCheck.allowed) {
+      return NextResponse.json(
+        {
+          error: `Roll number '${cleanRoll}' is not registered in the official DTU IT429 examination roster.`,
+          code: "UNAUTHORIZED_ROLL_NUMBER",
+        },
+        { status: 403 }
+      );
+    }
 
     // 1. Capture IP address and User-Agent
     const forwarded = req.headers.get("x-forwarded-for");

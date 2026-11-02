@@ -10,6 +10,7 @@ import Lab2Vae from "@/components/labs/Lab2Vae";
 import Lab3Lstm from "@/components/labs/Lab3Lstm";
 import FingerprintJS from "@fingerprintjs/fingerprintjs";
 import { getDeterministicHardwareId } from "@/lib/deviceFingerprint";
+import { isRollAllowed } from "@/lib/studentRoster";
 import { GraduationCap, Award, Timer, Shield, CheckCircle2, ChevronRight, User, ArrowLeft, Camera, RefreshCw } from "lucide-react";
 
 export default function StudentPortal() {
@@ -77,7 +78,6 @@ export default function StudentPortal() {
         setSessionActive(true);
         setStudentProgress(data.student);
       } else if (res.status === 403 && data.error) {
-        sessionStorage.setItem("dtu_security_lock", data.error);
         setSecurityBlockMessage(data.error);
       }
     } catch {
@@ -90,6 +90,13 @@ export default function StudentPortal() {
   const handleStartExam = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!rollNumber.trim() || !studentName.trim() || !deviceId) return;
+
+    // Check DTU Official Examination Roster
+    const rollCheck = isRollAllowed(rollNumber);
+    if (!rollCheck.allowed) {
+      setErrorMsg(`Roll number "${rollNumber}" is not registered in the official DTU IT429 examination roster. Please use your valid 23 format roll (e.g. 23/IT/178).`);
+      return;
+    }
 
     if (!capturedPhoto) {
       setIsPhotoModalOpen(true);
@@ -119,7 +126,6 @@ export default function StudentPortal() {
         setSessionActive(true);
         setStudentProgress(data.student);
       } else if (res.status === 403 && data.error) {
-        sessionStorage.setItem("dtu_security_lock", data.error);
         setSecurityBlockMessage(data.error);
       } else {
         setErrorMsg(data.error || "Failed to initialize exam session.");
@@ -289,9 +295,17 @@ export default function StudentPortal() {
                   <input
                     type="text"
                     required
-                    placeholder="e.g. 2K21/IT/042"
+                    placeholder="e.g. 23/IT/178"
                     value={rollNumber}
-                    onChange={(e) => setRollNumber(e.target.value)}
+                    onChange={(e) => {
+                      const val = e.target.value;
+                      setRollNumber(val);
+                      setErrorMsg(null);
+                      const match = isRollAllowed(val);
+                      if (match.allowed && match.student && !studentName.trim()) {
+                        setStudentName(match.student.studentName);
+                      }
+                    }}
                     className="w-full bg-slate-950 border border-slate-700 rounded-xl px-4 py-2.5 text-sm text-white font-mono focus:outline-none focus:border-cyan-500 transition"
                   />
                 </div>
