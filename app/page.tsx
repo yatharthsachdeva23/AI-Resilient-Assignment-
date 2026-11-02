@@ -19,6 +19,7 @@ export default function StudentPortal() {
   const [deviceId, setDeviceId] = useState("");
   const [capturedPhoto, setCapturedPhoto] = useState<string | null>(null);
   const [isPhotoModalOpen, setIsPhotoModalOpen] = useState(false);
+  const [sessionToken, setSessionToken] = useState<string>("");
 
   const [sessionActive, setSessionActive] = useState(false);
   const [studentProgress, setStudentProgress] = useState<any>(null);
@@ -38,6 +39,8 @@ export default function StudentPortal() {
       const savedRoll = localStorage.getItem("dtu_saved_roll");
       const savedName = localStorage.getItem("dtu_saved_name");
       const savedPhoto = localStorage.getItem("dtu_saved_photo");
+      const savedToken = sessionStorage.getItem("dtu_session_token") || localStorage.getItem("dtu_session_token");
+      if (savedToken) setSessionToken(savedToken);
       if (savedRoll && savedName) {
         setRollNumber(savedRoll);
         setStudentName(savedName);
@@ -75,6 +78,11 @@ export default function StudentPortal() {
       });
       const data = await res.json();
       if (data.success) {
+        if (data.sessionToken) {
+          setSessionToken(data.sessionToken);
+          sessionStorage.setItem("dtu_session_token", data.sessionToken);
+          localStorage.setItem("dtu_session_token", data.sessionToken);
+        }
         setSessionActive(true);
         setStudentProgress(data.student);
       } else if (res.status === 403 && data.error) {
@@ -120,6 +128,11 @@ export default function StudentPortal() {
       const data = await res.json();
 
       if (data.success) {
+        if (data.sessionToken) {
+          setSessionToken(data.sessionToken);
+          sessionStorage.setItem("dtu_session_token", data.sessionToken);
+          localStorage.setItem("dtu_session_token", data.sessionToken);
+        }
         localStorage.setItem("dtu_saved_roll", rollNumber.trim().toUpperCase());
         localStorage.setItem("dtu_saved_name", studentName.trim());
         localStorage.setItem("dtu_saved_photo", capturedPhoto);
@@ -580,6 +593,7 @@ export default function StudentPortal() {
                   bestScore={studentProgress?.ganScore || 0}
                   attempts={studentProgress?.ganAttempts || 0}
                   onAttemptCompleted={refreshProgress}
+                  sessionToken={sessionToken}
                 />
               )}
 
@@ -589,6 +603,7 @@ export default function StudentPortal() {
                   bestScore={studentProgress?.vaeScore || 0}
                   attempts={studentProgress?.vaeAttempts || 0}
                   onAttemptCompleted={refreshProgress}
+                  sessionToken={sessionToken}
                 />
               )}
 
@@ -598,6 +613,7 @@ export default function StudentPortal() {
                   bestScore={studentProgress?.lstmScore || 0}
                   attempts={studentProgress?.lstmAttempts || 0}
                   onAttemptCompleted={refreshProgress}
+                  sessionToken={sessionToken}
                 />
               )}
             </div>

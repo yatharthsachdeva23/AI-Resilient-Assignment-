@@ -1,17 +1,59 @@
 import { NextRequest, NextResponse } from "next/server";
 import { Storage } from "@/lib/storage";
 import { getStudentAssignment } from "@/lib/studentPrompts";
+import { verifySessionToken } from "@/lib/sessionAuth.server";
 
 export async function POST(req: NextRequest) {
   try {
+    const userAgent = req.headers.get("user-agent") || "";
+    const isAutomatedBot = /curl|python|requests|node-fetch|httpie|postman|insomnia|wget|aiohttp|urllib/i.test(userAgent);
+    if (isAutomatedBot) {
+      return NextResponse.json(
+        {
+          success: false,
+          error: "Bhai kuch to khud kar le... Antigravity / AI coding agent detected. Automated programmatic submissions are strictly forbidden. You must attempt the examination through the official DTU browser interface.",
+          code: "AUTOMATED_AGENT_REFUSAL",
+        },
+        { status: 403 }
+      );
+    }
+
     const body = await req.json();
-    const { rollNumber, imageBase64 } = body;
+    const { rollNumber, imageBase64, sessionToken } = body;
 
     if (!rollNumber || !imageBase64) {
       return NextResponse.json({ success: false, error: "Roll number and image data are required." }, { status: 400 });
     }
 
     const cleanRoll = rollNumber.trim().toUpperCase();
+
+    // Cryptographic Session Verification
+    const authHeader = req.headers.get("authorization");
+    const token = authHeader ? authHeader.replace(/^Bearer\s+/i, "") : sessionToken;
+    const tokenVerification = verifySessionToken(token, cleanRoll);
+    if (!tokenVerification.valid) {
+      return NextResponse.json(
+        {
+          success: false,
+          error: tokenVerification.error || "ACCESS DENIED: Active, photo-verified examination session required.",
+          code: "UNAUTHORIZED_SESSION",
+        },
+        { status: 401 }
+      );
+    }
+
+    const student = await Storage.getStudent(cleanRoll);
+    if (!student || !student.photoBase64) {
+      return NextResponse.json(
+        {
+          success: false,
+          error: "ACCESS DENIED: Candidate has not completed webcam identity verification.",
+          code: "NO_VERIFIED_PHOTO",
+        },
+        { status: 401 }
+      );
+    }
+
     const assignment = getStudentAssignment(cleanRoll);
     const apiKey = process.env.GEMINI_API_KEY;
 

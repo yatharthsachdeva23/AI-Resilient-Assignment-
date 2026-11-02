@@ -10,9 +10,10 @@ interface Lab1GanProps {
   bestScore: number;
   attempts: number;
   onAttemptCompleted: () => void;
+  sessionToken?: string;
 }
 
-export default function Lab1Gan({ rollNumber, bestScore, attempts, onAttemptCompleted }: Lab1GanProps) {
+export default function Lab1Gan({ rollNumber, bestScore, attempts, onAttemptCompleted, sessionToken }: Lab1GanProps) {
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
   const [isEvaluating, setIsEvaluating] = useState<boolean>(false);
@@ -40,12 +41,22 @@ export default function Lab1Gan({ rollNumber, bestScore, attempts, onAttemptComp
     setErrorMsg(null);
 
     try {
+      const activeToken =
+        sessionToken ||
+        (typeof window !== "undefined"
+          ? sessionStorage.getItem("dtu_session_token") || localStorage.getItem("dtu_session_token") || ""
+          : "");
+
       const res = await fetch("/api/evaluate-gan", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${activeToken}`,
+        },
         body: JSON.stringify({
           rollNumber,
           imageBase64: previewUrl,
+          sessionToken: activeToken,
         }),
       });
 
