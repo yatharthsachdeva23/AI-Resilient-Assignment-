@@ -130,17 +130,31 @@ export const Storage = {
   async getAllStudents(): Promise<StudentRecord[]> {
     if (redis) {
       try {
-        const allRolls = (await redis.smembers("dtu:all_rolls")) || [];
+        let allRolls = (await redis.smembers("dtu:all_rolls")) || [];
+        if (allRolls.length === 0) {
+          try {
+            const keys = await redis.keys("dtu:student:*");
+            for (const k of keys) {
+              const r = k.replace("dtu:student:", "");
+              allRolls.push(r);
+              await redis.sadd("dtu:all_rolls", r);
+            }
+          } catch (e) {
+            // Ignore scan failure
+          }
+        }
+
         if (allRolls.length > 0) {
-          const keys = allRolls.map((r) => `dtu:student:${r}`);
           const records: StudentRecord[] = [];
-          for (const key of keys) {
-            const st = await redis.get<StudentRecord>(key);
+          for (const roll of allRolls) {
+            const st = await redis.get<StudentRecord>(`dtu:student:${roll}`);
             if (st) records.push(st);
           }
-          return records.sort(
-            (a, b) => new Date(b.startedAt).getTime() - new Date(a.startedAt).getTime()
-          );
+          if (records.length > 0) {
+            return records.sort(
+              (a, b) => (b.overallScore || 0) - (a.overallScore || 0)
+            );
+          }
         }
       } catch (e) {
         console.error("Redis getAllStudents error, falling back to memory:", e);
@@ -148,7 +162,7 @@ export const Storage = {
     }
 
     return Array.from(globalRecords.values()).sort(
-      (a, b) => new Date(b.startedAt).getTime() - new Date(a.startedAt).getTime()
+      (a, b) => (b.overallScore || 0) - (a.overallScore || 0)
     );
   },
 
@@ -300,6 +314,7 @@ export const Storage = {
               deviceId: record.deviceId,
             });
           }
+          await redis.sadd("dtu:all_rolls", cleanRoll);
         } catch (e) {
           console.error("Redis session update error:", e);
         }
@@ -428,6 +443,7 @@ export const Storage = {
     if (redis) {
       try {
         await redis.set(`dtu:student:${cleanRoll}`, student);
+        await redis.sadd("dtu:all_rolls", cleanRoll);
       } catch (e) {
         console.error("Redis recordAttempt error:", e);
       }

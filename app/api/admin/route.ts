@@ -1,6 +1,9 @@
 import { NextRequest, NextResponse } from "next/server";
 import { Storage } from "@/lib/storage";
 
+export const dynamic = "force-dynamic";
+export const revalidate = 0;
+
 export async function GET(req: NextRequest) {
   // Simple instructor password check via query param or header (e.g., ?key=dtu-instructor-2026)
   const { searchParams } = new URL(req.url);
@@ -12,12 +15,21 @@ export async function GET(req: NextRequest) {
 
   const students = await Storage.getAllStudents();
   const accessLogs = await Storage.getAccessLogs();
-  return NextResponse.json({
-    timestamp: new Date().toISOString(),
-    totalActive: students.length,
-    students,
-    accessLogs,
-  });
+  return NextResponse.json(
+    {
+      timestamp: new Date().toISOString(),
+      totalActive: students.length,
+      students,
+      accessLogs,
+    },
+    {
+      headers: {
+        "Cache-Control": "no-store, no-cache, must-revalidate, proxy-revalidate",
+        "Pragma": "no-cache",
+        "Expires": "0",
+      },
+    }
+  );
 }
 
 // Reset / Purge all attempt history and student records
