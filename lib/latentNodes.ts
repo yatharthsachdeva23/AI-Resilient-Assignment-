@@ -14,9 +14,6 @@ export interface StudentVaeTarget {
   normalizedRoll: string;
   name: string;
   description: string;
-  x: number;
-  y: number;
-  z: number;
   fileName: string;
 }
 
@@ -273,16 +270,13 @@ export const LATENT_SAMPLE_NODES: LatentNode[] = [
   },
 ];
 
-// 15 Unique Target Entities for Each Student in the Roster
+// 15 Unique Target Entities for Each Student in the Roster (Metadata Only - Coordinates strictly Server-Side)
 export const STUDENT_VAE_TARGETS: StudentVaeTarget[] = [
   {
     rollNumber: "23/CS/385",
     normalizedRoll: "23CS385",
     name: "Abyssal Biomechanical Leviathan Angler",
     description: "Deep-trench creature combining organic serpentine muscle with heavy titanium hydrostatic hull plating, abyssal depth pressure fins, and a blinding cyan bioluminescent lure.",
-    x: 7.8,
-    y: 1.2,
-    z: 8.5,
     fileName: "test_target_23cs385.jpg",
   },
   {
@@ -290,9 +284,6 @@ export const STUDENT_VAE_TARGETS: StudentVaeTarget[] = [
     normalizedRoll: "23CS429",
     name: "High-Altitude Solar Condor Glider",
     description: "Ultra-lightweight biomechanical raptor equipped with carbon-fiber feather airfoils, solar wing collector film, and high-altitude aerodynamic thermal sensors in clear skies.",
-    x: 6.5,
-    y: 9.4,
-    z: 4.2,
     fileName: "test_target_23cs429.jpg",
   },
   {
@@ -300,9 +291,6 @@ export const STUDENT_VAE_TARGETS: StudentVaeTarget[] = [
     normalizedRoll: "23IT41",
     name: "Sand-Dune Cyber-Scorpion Rover",
     description: "Desert scavenger arachnid with heavy titanium exoskeleton, articulated hydraulic stinger syringe, and dust-resistant tread joints navigating orange dune sand.",
-    x: 8.8,
-    y: 4.5,
-    z: 3.0,
     fileName: "test_target_23it41.jpg",
   },
   {
@@ -310,9 +298,6 @@ export const STUDENT_VAE_TARGETS: StudentVaeTarget[] = [
     normalizedRoll: "23IT44",
     name: "Zero-G Luminescent Bio-Orbiter",
     description: "Orbital biomechanical jellyfish with crystalline hydrostatic bell, fiber-optic trailing tentacles, and pulsing purple ionization glow for microgravity propulsion above Earth.",
-    x: 4.2,
-    y: 8.6,
-    z: 9.2,
     fileName: "test_target_23it44.jpg",
   },
   {
@@ -320,9 +305,6 @@ export const STUDENT_VAE_TARGETS: StudentVaeTarget[] = [
     normalizedRoll: "23IT143",
     name: "Rainy Neo-Tokyo Cyber-Crow",
     description: "Urban cybernetic scavenger bird with carbon-black composite wings, glowing amber camera iris, and wet chrome beak perched on high rain-swept powerlines.",
-    x: 7.2,
-    y: 7.8,
-    z: 6.5,
     fileName: "test_target_23it143.jpg",
   },
   {
@@ -330,9 +312,6 @@ export const STUDENT_VAE_TARGETS: StudentVaeTarget[] = [
     normalizedRoll: "23IT149",
     name: "Clockwork Alpine Mountain Ram",
     description: "High-altitude quadruped construct with spiraling brass horns, reinforced piston hooves, and exposed clockwork gears designed for sheer icy rock cliffs.",
-    x: 8.2,
-    y: 8.2,
-    z: 2.8,
     fileName: "test_target_23it149.jpg",
   },
   {
@@ -340,9 +319,6 @@ export const STUDENT_VAE_TARGETS: StudentVaeTarget[] = [
     normalizedRoll: "23IT163",
     name: "Subterranean Crystal-Shelled Mole",
     description: "Burrowing biomechanical creature with diamond-carbide digging claws and an iridescent carapace radiating vibrant green bioluminescent mineral glow deep underground.",
-    x: 3.5,
-    y: 2.0,
-    z: 8.8,
     fileName: "test_target_23it163.jpg",
   },
   {
@@ -350,9 +326,6 @@ export const STUDENT_VAE_TARGETS: StudentVaeTarget[] = [
     normalizedRoll: "23IT167",
     name: "Jungle Stealth Chameleon Drone",
     description: "Reptilian scouting bot with adaptive active camouflage scales, dual swiveling infrared optical turrets, and prehensile mechanical tail clinging to wet tree vines.",
-    x: 6.0,
-    y: 5.2,
-    z: 5.5,
     fileName: "test_target_23it167.jpg",
   },
   {
@@ -360,9 +333,6 @@ export const STUDENT_VAE_TARGETS: StudentVaeTarget[] = [
     normalizedRoll: "23IT178",
     name: "Arcane Sky-Whale Aerostat",
     description: "Colossal floating cetacean creature with dorsal gas bladders, ethereal translucent pectoral flippers, and shimmering turquoise mana runes across its belly in high clouds.",
-    x: 2.8,
-    y: 8.8,
-    z: 7.8,
     fileName: "test_target_23it178.jpg",
   },
   {
@@ -370,9 +340,6 @@ export const STUDENT_VAE_TARGETS: StudentVaeTarget[] = [
     normalizedRoll: "23IT180",
     name: "Glacial Cyber-Seal Explorer",
     description: "Sub-zero aquatic bio-robot with streamlined synthetic blubber casing, blue LED sonar whiskers, and heated titanium flipper joints diving under Antarctic ice shelves.",
-    x: 5.5,
-    y: 1.8,
-    z: 6.2,
     fileName: "test_target_23it180.jpg",
   },
   {
@@ -380,9 +347,6 @@ export const STUDENT_VAE_TARGETS: StudentVaeTarget[] = [
     normalizedRoll: "23IT206",
     name: "Shadow Katana Cyber-Mantis",
     description: "Lethal insectoid duel droid with twin plasma blade forelegs, high-speed reflexive servo joints, and electric-blue circuit engravings leaping between neon roofs.",
-    x: 9.1,
-    y: 6.2,
-    z: 8.0,
     fileName: "test_target_23it206.jpg",
   },
   {
@@ -390,9 +354,6 @@ export const STUDENT_VAE_TARGETS: StudentVaeTarget[] = [
     normalizedRoll: "23IT209",
     name: "Volcanic Magma-Salamander",
     description: "Obsidian-plated heavy crawler capable of swimming through liquid lava, equipped with thermal dissipation cooling gills and glowing orange incandescent veins.",
-    x: 4.0,
-    y: 2.5,
-    z: 9.5,
     fileName: "test_target_23it209.jpg",
   },
   {
@@ -400,9 +361,6 @@ export const STUDENT_VAE_TARGETS: StudentVaeTarget[] = [
     normalizedRoll: "23ME53",
     name: "Dieselpunk Lunar Beetle Lander",
     description: "Heavy rounded riveted brass chassis with six spring-loaded suspension legs, dome glass observation cockpit, and dual pneumatic gripping mandibles on lunar dust.",
-    x: 9.5,
-    y: 7.0,
-    z: 1.5,
     fileName: "test_target_23me53.jpg",
   },
   {
@@ -410,9 +368,6 @@ export const STUDENT_VAE_TARGETS: StudentVaeTarget[] = [
     normalizedRoll: "23ME281",
     name: "Bio-Synthetic Pollinator Dragonfly",
     description: "Micro-scavenger aerostat with solar membrane wings, floral nectar sensor proboscis, and natural green pigments designed for rooftop greenhouses.",
-    x: 3.2,
-    y: 7.5,
-    z: 3.5,
     fileName: "test_target_23me281.jpg",
   },
   {
@@ -420,9 +375,6 @@ export const STUDENT_VAE_TARGETS: StudentVaeTarget[] = [
     normalizedRoll: "23SE85",
     name: "Quantum Superconducting Falcon",
     description: "Cryogenic reconnaissance bird with gilded dilution-coil plumage, twin laser interferometer sensors, and sub-kelvin blue-violet quantum field shroud in deep space.",
-    x: 8.5,
-    y: 9.2,
-    z: 8.8,
     fileName: "test_target_23se85.jpg",
   },
 ];
@@ -432,9 +384,6 @@ export const DEFAULT_VAE_TARGET: StudentVaeTarget = {
   normalizedRoll: "DEFAULT",
   name: "Cyber-Hummingbird Drone Scout",
   description: "Aerial drone scout styled like a hummingbird, constructed from 80% polished chrome and white mecha plating with synthetic feathers and glowing neon-cyan plasma core.",
-  x: 8.0,
-  y: 9.0,
-  z: 7.5,
   fileName: "test_target.jpg",
 };
 

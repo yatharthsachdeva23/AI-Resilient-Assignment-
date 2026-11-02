@@ -11,9 +11,10 @@ interface Lab2VaeProps {
   bestScore: number;
   attempts: number;
   onAttemptCompleted: () => void;
+  sessionToken?: string;
 }
 
-export default function Lab2Vae({ rollNumber, bestScore, attempts, onAttemptCompleted }: Lab2VaeProps) {
+export default function Lab2Vae({ rollNumber, bestScore, attempts, onAttemptCompleted, sessionToken }: Lab2VaeProps) {
   const mountRef = useRef<HTMLDivElement | null>(null);
 
   // Retrieve unique VAE target assigned to this student
@@ -232,13 +233,23 @@ export default function Lab2Vae({ rollNumber, bestScore, attempts, onAttemptComp
     setIsSubmitting(true);
     setErrorMsg(null);
     try {
+      const activeToken =
+        sessionToken ||
+        (typeof window !== "undefined"
+          ? sessionStorage.getItem("dtu_session_token") || localStorage.getItem("dtu_session_token") || ""
+          : "");
+
       const res = await fetch("/api/evaluate-vae", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${activeToken}`,
+        },
         body: JSON.stringify({
           rollNumber,
           placedCoord: { x: guessX, y: guessY, z: guessZ },
           clientAttempt: localAttempt,
+          sessionToken: activeToken,
         }),
       });
 
@@ -496,8 +507,9 @@ export default function Lab2Vae({ rollNumber, bestScore, attempts, onAttemptComp
                     <span className="text-emerald-400 font-bold">Retained Personal Best:</span>
                     <span className="text-emerald-400 font-bold">{evalResult.personalBest} / 100</span>
                   </div>
-                  <div className="text-[10px] text-slate-500 pt-1">
-                    Ground Truth: ({evalResult.targetCoord?.x}, {evalResult.targetCoord?.y}, {evalResult.targetCoord?.z})
+                  <div className="text-[10px] text-slate-400 pt-1 flex items-center justify-between border-t border-slate-800/60 mt-1">
+                    <span>Proximity Feedback:</span>
+                    <span className="font-semibold text-purple-300">{evalResult.proximityFeedback || "Spatial distance computed"}</span>
                   </div>
                 </div>
 
