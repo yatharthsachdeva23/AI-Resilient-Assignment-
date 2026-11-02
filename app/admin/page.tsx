@@ -1,15 +1,17 @@
 "use client";
 
 import React, { useState, useEffect } from "react";
-import { ShieldCheck, AlertTriangle, RefreshCw, Users, Award, Clock, Camera, CheckCircle2, XCircle, Trash2 } from "lucide-react";
+import { ShieldCheck, AlertTriangle, RefreshCw, Users, Award, Clock, Camera, CheckCircle2, XCircle, Trash2, Unlock, Activity, LogIn, LogOut } from "lucide-react";
 
 export default function AdminDashboard() {
   const [passkey, setPasskey] = useState("dtu-instructor-2026");
   const [isAuthenticated, setIsAuthenticated] = useState(false);
   const [students, setStudents] = useState<any[]>([]);
+  const [accessLogs, setAccessLogs] = useState<any[]>([]);
   const [lastUpdated, setLastUpdated] = useState<string>("");
   const [isRefreshing, setIsRefreshing] = useState(false);
   const [isResetting, setIsResetting] = useState(false);
+  const [isClearingLocks, setIsClearingLocks] = useState(false);
   const [authError, setAuthError] = useState<string | null>(null);
   const [zoomedPhoto, setZoomedPhoto] = useState<string | null>(null);
 
@@ -21,6 +23,7 @@ export default function AdminDashboard() {
       if (res.ok) {
         setIsAuthenticated(true);
         setStudents(data.students || []);
+        setAccessLogs(data.accessLogs || []);
         setLastUpdated(new Date().toLocaleTimeString());
         setAuthError(null);
       } else {
@@ -30,6 +33,31 @@ export default function AdminDashboard() {
       setAuthError("Failed to reach server");
     } finally {
       setIsRefreshing(false);
+    }
+  };
+
+  const handleClearLocks = async () => {
+    if (!window.confirm("Release all hardware device and IP locks? This allows any candidate to log in without erasing their test scores.")) {
+      return;
+    }
+    setIsClearingLocks(true);
+    try {
+      const res = await fetch("/api/admin", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ key: passkey, action: "clear_locks" }),
+      });
+      const data = await res.json();
+      if (res.ok) {
+        alert("Success: All device and IP locks have been released.");
+        fetchStudents();
+      } else {
+        alert(data.error || "Failed to clear locks");
+      }
+    } catch {
+      alert("Network error while trying to clear locks");
+    } finally {
+      setIsClearingLocks(false);
     }
   };
 
@@ -97,6 +125,16 @@ export default function AdminDashboard() {
               >
                 <RefreshCw className={`w-3.5 h-3.5 ${isRefreshing ? "animate-spin text-purple-400" : ""}`} />
                 Refresh
+              </button>
+
+              <button
+                onClick={handleClearLocks}
+                disabled={isClearingLocks || isRefreshing || isResetting}
+                className="px-3 py-1.5 bg-amber-950/60 hover:bg-amber-900 border border-amber-800/80 text-xs font-mono text-amber-300 rounded-lg flex items-center gap-1.5 transition cursor-pointer shadow-sm"
+                title="Release all hardware device and IP bindings without erasing student scores"
+              >
+                <Unlock className={`w-3.5 h-3.5 ${isClearingLocks ? "animate-spin text-amber-400" : "text-amber-400"}`} />
+                {isClearingLocks ? "Releasing Locks..." : "Clear Locks Only"}
               </button>
 
               <button
@@ -296,6 +334,83 @@ export default function AdminDashboard() {
                                 Verified
                               </span>
                             )}
+                          </td>
+                        </tr>
+                      ))
+                    )}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+
+            {/* Live Access & Telemetry Logs */}
+            <div className="bg-slate-900/70 border border-slate-800 rounded-3xl overflow-hidden shadow-2xl">
+              <div className="p-4 border-b border-slate-800 flex items-center justify-between">
+                <div className="flex items-center gap-2">
+                  <Activity className="w-4 h-4 text-cyan-400" />
+                  <h3 className="text-sm font-bold text-white font-mono">
+                    Entry & Exit Access Telemetry Logs
+                  </h3>
+                  <span className="text-[10px] bg-slate-800 border border-slate-700 text-slate-400 px-2 py-0.5 rounded-full font-mono">
+                    {accessLogs.length} Events Logged
+                  </span>
+                </div>
+                <span className="text-xs text-slate-400 font-mono">
+                  Real-Time Audit Stream
+                </span>
+              </div>
+
+              <div className="overflow-x-auto max-h-96">
+                <table className="w-full text-left border-collapse text-xs">
+                  <thead className="sticky top-0 bg-slate-950 border-b border-slate-800 font-mono text-slate-400">
+                    <tr>
+                      <th className="p-3">Timestamp</th>
+                      <th className="p-3 text-center">Event</th>
+                      <th className="p-3">Roll Number</th>
+                      <th className="p-3">Candidate Name</th>
+                      <th className="p-3 font-mono">Device ID</th>
+                      <th className="p-3 font-mono">IP Address</th>
+                      <th className="p-3">Session Activity</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-800/80 font-mono">
+                    {accessLogs.length === 0 ? (
+                      <tr>
+                        <td colSpan={7} className="p-8 text-center text-slate-500">
+                          No entry or exit access events recorded yet.
+                        </td>
+                      </tr>
+                    ) : (
+                      accessLogs.map((log: any) => (
+                        <tr key={log.id} className="hover:bg-slate-800/30 transition">
+                          <td className="p-3 text-slate-400 whitespace-nowrap text-[11px]">
+                            {new Date(log.timestamp).toLocaleString()}
+                          </td>
+                          <td className="p-3 text-center">
+                            {log.eventType === "ENTRY" ? (
+                              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-emerald-950/80 text-emerald-300 border border-emerald-800/80 text-[10px] font-bold">
+                                <LogIn className="w-3 h-3" /> ENTRY
+                              </span>
+                            ) : log.eventType === "EXIT" ? (
+                              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-amber-950/80 text-amber-300 border border-amber-800/80 text-[10px] font-bold">
+                                <LogOut className="w-3 h-3" /> EXIT
+                              </span>
+                            ) : (
+                              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-cyan-950/80 text-cyan-300 border border-cyan-800/80 text-[10px] font-bold">
+                                {log.eventType}
+                              </span>
+                            )}
+                          </td>
+                          <td className="p-3 font-bold text-cyan-300">{log.rollNumber}</td>
+                          <td className="p-3 text-slate-200 font-sans">{log.studentName}</td>
+                          <td className="p-3 text-[11px] text-slate-400 max-w-[150px] truncate" title={log.deviceId}>
+                            {log.deviceId}
+                          </td>
+                          <td className="p-3 text-[11px] text-slate-300">
+                            {log.ipAddress}
+                          </td>
+                          <td className="p-3 text-[11px] text-slate-400 max-w-[220px] truncate" title={log.details || log.userAgent}>
+                            {log.details || log.userAgent}
                           </td>
                         </tr>
                       ))

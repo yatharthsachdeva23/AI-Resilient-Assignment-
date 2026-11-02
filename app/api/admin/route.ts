@@ -11,10 +11,12 @@ export async function GET(req: NextRequest) {
   }
 
   const students = await Storage.getAllStudents();
+  const accessLogs = await Storage.getAccessLogs();
   return NextResponse.json({
     timestamp: new Date().toISOString(),
     totalActive: students.length,
     students,
+    accessLogs,
   });
 }
 
@@ -40,6 +42,14 @@ export async function POST(req: NextRequest) {
 
   if (key !== "dtu-instructor-2026") {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  }
+
+  if (action === "clear_locks") {
+    await Storage.clearLocksOnly();
+    return NextResponse.json({
+      success: true,
+      message: "All device and IP locks have been cleared.",
+    });
   }
 
   if (action === "reset_all") {
