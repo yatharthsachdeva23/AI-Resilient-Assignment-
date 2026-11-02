@@ -733,7 +733,9 @@ export default function AdminDashboard() {
                         <th className="p-3">Roll Number</th>
                         <th className="p-3">Candidate Name</th>
                         <th className="p-3 font-mono">Hardware Device ID</th>
-                        <th className="p-3 font-mono">IP Address / Wi-Fi</th>
+                        <th className="p-3 font-mono" title="Public IP address of the Wi-Fi router / gateway shared by all devices on this network">
+                          Network IP (Wi-Fi Gateway)
+                        </th>
                         <th className="p-3">Activity Details</th>
                       </tr>
                     </thead>
@@ -775,8 +777,9 @@ export default function AdminDashboard() {
                             >
                               {log.deviceId}
                             </td>
-                            <td className="p-3 text-[11px] text-slate-300">
-                              {log.ipAddress}
+                            <td className="p-3 text-[11px] text-slate-300 font-mono">
+                              <span className="font-semibold text-white">{log.ipAddress}</span>
+                              <span className="block text-[9px] text-slate-500">Wi-Fi Router Gateway</span>
                             </td>
                             <td
                               className="p-3 text-[11px] text-slate-400 max-w-[240px] truncate"
