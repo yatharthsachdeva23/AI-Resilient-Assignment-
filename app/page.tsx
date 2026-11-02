@@ -27,14 +27,8 @@ export default function StudentPortal() {
   const [isLoading, setIsLoading] = useState(false);
   const [elapsedSeconds, setElapsedSeconds] = useState<number>(0);
 
-  // Initialize hardware device ID and check existing lock
+  // Initialize hardware device ID
   useEffect(() => {
-    const existingLock = sessionStorage.getItem("dtu_security_lock");
-    if (existingLock) {
-      setSecurityBlockMessage(existingLock);
-      return;
-    }
-
     function initDevice() {
       const finalId = getDeterministicHardwareId();
       setDeviceId(finalId);
@@ -149,6 +143,39 @@ export default function StudentPortal() {
     }
   };
 
+  // Real-time EXIT telemetry tracking (pagehide / beforeunload / window close)
+  useEffect(() => {
+    if (!sessionActive || !studentProgress?.rollNumber) return;
+
+    const reportExit = () => {
+      const payload = JSON.stringify({
+        eventType: "EXIT",
+        rollNumber: studentProgress.rollNumber,
+        studentName: studentProgress.studentName,
+        deviceId: studentProgress.deviceId,
+        details: "Candidate closed browser tab or exited exam session",
+      });
+      if (typeof navigator !== "undefined" && navigator.sendBeacon) {
+        navigator.sendBeacon("/api/session/log-event", payload);
+      } else {
+        fetch("/api/session/log-event", {
+          method: "POST",
+          body: payload,
+          keepalive: true,
+          headers: { "Content-Type": "application/json" },
+        }).catch(() => {});
+      }
+    };
+
+    window.addEventListener("pagehide", reportExit);
+    window.addEventListener("beforeunload", reportExit);
+
+    return () => {
+      window.removeEventListener("pagehide", reportExit);
+      window.removeEventListener("beforeunload", reportExit);
+    };
+  }, [sessionActive, studentProgress]);
+
   const formatTimer = (totalSecs: number) => {
     const mins = Math.floor(totalSecs / 60);
     const secs = totalSecs % 60;
@@ -199,6 +226,24 @@ export default function StudentPortal() {
               <button
                 type="button"
                 onClick={() => {
+                  if (studentProgress?.rollNumber) {
+                    const payload = JSON.stringify({
+                      eventType: "EXIT",
+                      rollNumber: studentProgress.rollNumber,
+                      studentName: studentProgress.studentName,
+                      deviceId: studentProgress.deviceId,
+                      details: "Candidate clicked 'Exit Session' button",
+                    });
+                    if (typeof navigator !== "undefined" && navigator.sendBeacon) {
+                      navigator.sendBeacon("/api/session/log-event", payload);
+                    } else {
+                      fetch("/api/session/log-event", {
+                        method: "POST",
+                        body: payload,
+                        headers: { "Content-Type": "application/json" },
+                      }).catch(() => {});
+                    }
+                  }
                   localStorage.removeItem("dtu_saved_roll");
                   localStorage.removeItem("dtu_saved_name");
                   localStorage.removeItem("dtu_saved_photo");
