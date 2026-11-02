@@ -27,6 +27,7 @@ import {
 export default function AdminDashboard() {
   const [passkey, setPasskey] = useState("dtu-instructor-2026");
   const [isAuthenticated, setIsAuthenticated] = useState(false);
+  const [redisInfo, setRedisInfo] = useState<{ connected: boolean; urlHost?: string | null } | null>(null);
   const [activeTab, setActiveTab] = useState<"results" | "logs">("results");
   const [students, setStudents] = useState<any[]>([]);
   const [accessLogs, setAccessLogs] = useState<any[]>([]);
@@ -36,6 +37,16 @@ export default function AdminDashboard() {
   const [isClearingLocks, setIsClearingLocks] = useState(false);
   const [authError, setAuthError] = useState<string | null>(null);
   const [zoomedPhoto, setZoomedPhoto] = useState<string | null>(null);
+
+  // Restore authenticated session from sessionStorage
+  useEffect(() => {
+    if (typeof window !== "undefined") {
+      const savedAuth = sessionStorage.getItem("dtu_admin_auth");
+      if (savedAuth === "true") {
+        setIsAuthenticated(true);
+      }
+    }
+  }, []);
 
   // Logs filters
   const [logFilter, setLogFilter] = useState<"ALL" | "ENTRY" | "EXIT">("ALL");
@@ -55,8 +66,14 @@ export default function AdminDashboard() {
       const data = await res.json();
       if (res.ok) {
         setIsAuthenticated(true);
+        if (typeof window !== "undefined") {
+          sessionStorage.setItem("dtu_admin_auth", "true");
+        }
         setStudents(data.students || []);
         setAccessLogs(data.accessLogs || []);
+        if (data.redisInfo) {
+          setRedisInfo(data.redisInfo);
+        }
         setLastUpdated(new Date().toLocaleTimeString());
         setAuthError(null);
       } else {
@@ -67,6 +84,13 @@ export default function AdminDashboard() {
     } finally {
       setIsRefreshing(false);
     }
+  };
+
+  const handleSignOut = () => {
+    if (typeof window !== "undefined") {
+      sessionStorage.removeItem("dtu_admin_auth");
+    }
+    setIsAuthenticated(false);
   };
 
   const handleClearLocks = async () => {
@@ -180,7 +204,22 @@ export default function AdminDashboard() {
           </div>
 
           {isAuthenticated && (
-            <div className="flex items-center gap-3">
+            <div className="flex flex-wrap items-center gap-3">
+              {/* Redis Connection Badge */}
+              {redisInfo && (
+                redisInfo.connected ? (
+                  <div className="flex items-center gap-1.5 px-2.5 py-1 bg-emerald-950/80 border border-emerald-800 text-[11px] font-mono text-emerald-300 rounded-lg">
+                    <span className="w-2 h-2 rounded-full bg-emerald-400" />
+                    <span>Upstash Redis: Online ({redisInfo.urlHost || "Connected"})</span>
+                  </div>
+                ) : (
+                  <div className="flex items-center gap-1.5 px-2.5 py-1 bg-amber-950/80 border border-amber-800 text-[11px] font-mono text-amber-300 rounded-lg">
+                    <AlertTriangle className="w-3.5 h-3.5 text-amber-400" />
+                    <span>DB: In-Memory (Redis Not Connected)</span>
+                  </div>
+                )
+              )}
+
               <div className="flex items-center gap-2 text-xs font-mono text-slate-400 bg-slate-900 border border-slate-800 px-3 py-1.5 rounded-lg">
                 <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
                 <span>Synced:</span>
@@ -214,6 +253,15 @@ export default function AdminDashboard() {
               >
                 <Trash2 className="w-3.5 h-3.5 text-red-400" />
                 {isResetting ? "Purging..." : "Purge All Attempt History"}
+              </button>
+
+              <button
+                onClick={handleSignOut}
+                className="px-3 py-1.5 bg-slate-900 hover:bg-slate-800 border border-slate-800 text-xs font-mono text-slate-400 hover:text-red-400 rounded-lg flex items-center gap-1 transition cursor-pointer"
+                title="Sign out of Faculty Console"
+              >
+                <LogOut className="w-3.5 h-3.5" />
+                Sign Out
               </button>
             </div>
           )}
@@ -253,6 +301,24 @@ export default function AdminDashboard() {
         ) : (
           /* Live Dashboard */
           <div className="space-y-6">
+            {/* Redis Connection Warning Banner */}
+            {redisInfo && !redisInfo.connected && (
+              <div className="bg-amber-950/70 border border-amber-500/80 p-4 rounded-2xl flex flex-wrap items-center justify-between gap-3 text-xs font-mono text-amber-200 shadow-xl">
+                <div className="flex items-center gap-2.5">
+                  <AlertTriangle className="w-5 h-5 text-amber-400 shrink-0" />
+                  <div>
+                    <strong className="text-amber-300 block">Upstash Redis Not Connected to Vercel Deployment</strong>
+                    <span className="text-slate-300">
+                      Telemetry and exam scores are currently operating in temporary serverless in-memory mode. Submissions from one candidate lambda may not appear in the admin console lambda until Upstash is linked.
+                    </span>
+                  </div>
+                </div>
+                <span className="bg-amber-900/60 border border-amber-700/60 text-amber-200 px-3 py-1 rounded-lg text-[11px]">
+                  Add UPSTASH_REDIS_REST_URL in Vercel
+                </span>
+              </div>
+            )}
+
             {/* Top Stat Cards */}
             <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
               <div className="bg-slate-900/80 border border-slate-800 p-4 rounded-2xl flex items-center gap-3">
