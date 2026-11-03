@@ -25,6 +25,18 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ success: false, error: "Roll number and image data are required." }, { status: 400 });
     }
 
+    const cleanBase64 = imageBase64.replace(/^data:image\/\w+;base64,/, "");
+    if (cleanBase64.length < 5000) {
+      return NextResponse.json(
+        {
+          success: false,
+          error: "Invalid image upload: The file is too small or blank. Please upload a valid AI-generated image composition.",
+          code: "INVALID_IMAGE_PAYLOAD",
+        },
+        { status: 400 }
+      );
+    }
+
     const cleanRoll = rollNumber.trim().toUpperCase();
 
     // Cryptographic Session Verification

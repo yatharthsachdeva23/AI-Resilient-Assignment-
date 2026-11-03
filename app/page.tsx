@@ -152,7 +152,17 @@ export default function StudentPortal() {
 
   const refreshProgress = async () => {
     try {
-      const res = await fetch(`/api/session?rollNumber=${encodeURIComponent(rollNumber)}`);
+      const activeToken =
+        sessionToken ||
+        (typeof window !== "undefined"
+          ? sessionStorage.getItem("dtu_session_token") || localStorage.getItem("dtu_session_token") || ""
+          : "");
+
+      const res = await fetch(`/api/session?rollNumber=${encodeURIComponent(rollNumber)}`, {
+        headers: {
+          Authorization: `Bearer ${activeToken}`,
+        },
+      });
       const data = await res.json();
       if (data.student) {
         setStudentProgress(data.student);

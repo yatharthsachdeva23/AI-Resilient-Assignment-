@@ -3,7 +3,7 @@ import { Storage } from "@/lib/storage";
 import { getStudentPuzzleParams } from "@/lib/seeding";
 import { checkIsIndianIp } from "@/lib/ipCheck";
 import { isRollAllowed } from "@/lib/studentRoster";
-import { createSessionToken } from "@/lib/sessionAuth.server";
+import { createSessionToken, verifySessionToken } from "@/lib/sessionAuth.server";
 
 export async function POST(req: NextRequest) {
   try {
@@ -20,6 +20,14 @@ export async function POST(req: NextRequest) {
     if (!photoBase64 || typeof photoBase64 !== "string" || !photoBase64.startsWith("data:image/")) {
       return NextResponse.json(
         { error: "Live identity photo is required before initializing your examination session." },
+        { status: 400 }
+      );
+    }
+
+    const cleanPhotoData = photoBase64.replace(/^data:image\/\w+;base64,/, "");
+    if (cleanPhotoData.length < 5000) {
+      return NextResponse.json(
+        { error: "Invalid identity photo: Snapshot image data is too small or empty. Please capture a real live webcam photograph." },
         { status: 400 }
       );
     }
@@ -123,10 +131,28 @@ export async function GET(req: NextRequest) {
     return NextResponse.json({ error: "Roll number required" }, { status: 400 });
   }
 
-  const student = await Storage.getStudent(roll);
+  const cleanRoll = roll.trim().toUpperCase();
+  const student = await Storage.getStudent(cleanRoll);
   if (!student) {
     return NextResponse.json({ error: "Student not found" }, { status: 404 });
   }
 
-  return NextResponse.json({ student });
+  const authHeader = req.headers.get("authorization");
+  const token = authHeader ? authHeader.replace(/^Bearer\s+/i, "") : searchParams.get("token");
+  const isAdmin = req.headers.get("x-admin-key") === "dtu-instructor-2026" || searchParams.get("key") === "dtu-instructor-2026";
+  const tokenCheck = verifySessionToken(token, cleanRoll);
+
+  // Return full attempt history only to authorized session holder or faculty admin
+  if (isAdmin || tokenCheck.valid) {
+    return NextResponse.json({ student });
+  }
+
+  // Sanitized public status for external queries
+  return NextResponse.json({
+    student: {
+      rollNumber: student.rollNumber,
+      studentName: student.studentName,
+      startedAt: student.startedAt,
+    },
+  });
 }
