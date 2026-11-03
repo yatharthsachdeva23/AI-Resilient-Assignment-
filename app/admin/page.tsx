@@ -185,10 +185,32 @@ export default function AdminDashboard() {
     return () => clearInterval(interval);
   }, [isAuthenticated]);
 
-  // Sort students by overall composite score descending
-  const sortedStudents = [...students].sort(
-    (a, b) => (b.overallScore || 0) - (a.overallScore || 0)
+  // Sort students: active attempts with scores first (descending), then pending students alphabetically
+  const hasAttempted = (s: any) =>
+    (s.overallScore || 0) > 0 ||
+    (s.history && s.history.length > 0) ||
+    s.ganAttempted ||
+    s.vaeAttempted ||
+    s.lstmAttempted;
+
+  const sortedStudents = [...students].sort((a, b) => {
+    const aAttempted = hasAttempted(a);
+    const bAttempted = hasAttempted(b);
+    if (aAttempted && !bAttempted) return -1;
+    if (!aAttempted && bAttempted) return 1;
+    if (aAttempted && bAttempted) {
+      return (b.overallScore || 0) - (a.overallScore || 0);
+    }
+    return a.rollNumber.localeCompare(b.rollNumber);
+  });
+
+  const officialStudents = students.filter(
+    (s) => !s.rollNumber.includes("TEST") && !s.rollNumber.includes("99")
   );
+  const testStudents = students.filter(
+    (s) => s.rollNumber.includes("TEST") || s.rollNumber.includes("99")
+  );
+  const attemptedList = students.filter(hasAttempted);
 
   // Filter access logs
   const filteredLogs = accessLogs.filter((log) => {
@@ -223,7 +245,7 @@ export default function AdminDashboard() {
                 DTU IT429 &bull; Faculty Telemetry &amp; Leaderboard Console
               </h1>
               <p className="text-xs text-slate-400 font-mono">
-                Real-Time Telemetry &bull; Identity Photos &bull; Multi-Lab Scoring &bull; 15 Seats
+                Real-Time Telemetry &bull; Identity Photos &bull; Multi-Lab Scoring &bull; 16 DTU Candidates
               </p>
             </div>
           </div>
@@ -349,8 +371,13 @@ export default function AdminDashboard() {
               <div className="bg-slate-900/80 border border-slate-800 p-4 rounded-2xl flex items-center gap-3">
                 <Users className="w-8 h-8 text-cyan-400 shrink-0" />
                 <div>
-                  <div className="text-xs font-mono text-slate-400">Registered Students:</div>
-                  <div className="text-xl font-bold text-white">{students.length} / 15</div>
+                  <div className="text-xs font-mono text-slate-400">Enrolled Students:</div>
+                  <div className="text-xl font-bold text-white">
+                    {officialStudents.length}{" "}
+                    <span className="text-xs text-slate-400 font-normal">
+                      (+{testStudents.length} test)
+                    </span>
+                  </div>
                 </div>
               </div>
 
@@ -359,13 +386,12 @@ export default function AdminDashboard() {
                 <div>
                   <div className="text-xs font-mono text-slate-400">Class Average:</div>
                   <div className="text-xl font-bold text-amber-300">
-                    {students.length
-                      ? Math.round(
-                          students.reduce((a, s) => a + (s.overallScore || 0), 0) /
-                            students.length
-                        )
-                      : 0}{" "}
-                    / 100
+                    {attemptedList.length > 0
+                      ? `${Math.round(
+                          attemptedList.reduce((a, s) => a + (s.overallScore || 0), 0) /
+                            attemptedList.length
+                        )} / 100`
+                      : "No attempts yet"}
                   </div>
                 </div>
               </div>
@@ -476,20 +502,40 @@ export default function AdminDashboard() {
                             >
                               {/* Leaderboard Rank */}
                               <td className="p-3.5 text-center font-bold">
-                                {idx === 0 ? (
-                                  <span className="inline-flex items-center justify-center w-7 h-7 rounded-full bg-amber-500/20 text-amber-300 border border-amber-500/50 shadow-sm">
-                                    🥇
-                                  </span>
-                                ) : idx === 1 ? (
-                                  <span className="inline-flex items-center justify-center w-7 h-7 rounded-full bg-slate-400/20 text-slate-300 border border-slate-400/50 shadow-sm">
-                                    🥈
-                                  </span>
-                                ) : idx === 2 ? (
-                                  <span className="inline-flex items-center justify-center w-7 h-7 rounded-full bg-amber-700/20 text-amber-500 border border-amber-700/50 shadow-sm">
-                                    🥉
-                                  </span>
+                                {hasAttempted(st) ? (
+                                  (() => {
+                                    const rankIdx = attemptedList.findIndex(
+                                      (a) => a.rollNumber === st.rollNumber
+                                    );
+                                    if (rankIdx === 0) {
+                                      return (
+                                        <span className="inline-flex items-center justify-center w-7 h-7 rounded-full bg-amber-500/20 text-amber-300 border border-amber-500/50 shadow-sm">
+                                          🥇
+                                        </span>
+                                      );
+                                    }
+                                    if (rankIdx === 1) {
+                                      return (
+                                        <span className="inline-flex items-center justify-center w-7 h-7 rounded-full bg-slate-400/20 text-slate-300 border border-slate-400/50 shadow-sm">
+                                          🥈
+                                        </span>
+                                      );
+                                    }
+                                    if (rankIdx === 2) {
+                                      return (
+                                        <span className="inline-flex items-center justify-center w-7 h-7 rounded-full bg-amber-700/20 text-amber-500 border border-amber-700/50 shadow-sm">
+                                          🥉
+                                        </span>
+                                      );
+                                    }
+                                    return (
+                                      <span className="text-slate-400 text-xs">
+                                        #{rankIdx + 1}
+                                      </span>
+                                    );
+                                  })()
                                 ) : (
-                                  <span className="text-slate-400 text-xs">#{idx + 1}</span>
+                                  <span className="text-slate-600 font-mono text-xs">—</span>
                                 )}
                               </td>
 
@@ -583,17 +629,23 @@ export default function AdminDashboard() {
 
                               {/* Composite Best Score */}
                               <td className="p-3.5 text-center">
-                                <span
-                                  className={`inline-block px-3 py-1 rounded-xl text-sm font-bold ${
-                                    (st.overallScore || 0) >= 70
-                                      ? "bg-emerald-950/80 text-emerald-300 border border-emerald-700"
-                                      : (st.overallScore || 0) >= 40
-                                      ? "bg-cyan-950/80 text-cyan-300 border border-cyan-700"
-                                      : "bg-slate-800 text-slate-400"
-                                  }`}
-                                >
-                                  {st.overallScore || 0} / 100
-                                </span>
+                                {hasAttempted(st) ? (
+                                  <span
+                                    className={`inline-block px-3 py-1 rounded-xl text-sm font-bold ${
+                                      (st.overallScore || 0) >= 70
+                                        ? "bg-emerald-950/80 text-emerald-300 border border-emerald-700"
+                                        : (st.overallScore || 0) >= 40
+                                        ? "bg-cyan-950/80 text-cyan-300 border border-cyan-700"
+                                        : "bg-slate-800 text-slate-400"
+                                    }`}
+                                  >
+                                    {st.overallScore || 0} / 100
+                                  </span>
+                                ) : (
+                                  <span className="text-slate-500 text-[11px] font-mono px-2 py-0.5 rounded bg-slate-900/60 border border-slate-800">
+                                    Not Attempted
+                                  </span>
+                                )}
                               </td>
 
                               {/* Integrity */}
