@@ -71,8 +71,10 @@ export async function POST(req: NextRequest) {
     const distance = parseFloat(Math.sqrt(dx * dx + dy * dy + dz * dz).toFixed(1));
 
     // 1. Raw spatial precision based on distance:
-    // Perfect distance <= 1.0 unit = 100. Decreases linearly with distance.
-    const rawSpatialScore = Math.max(0, Math.min(100, Math.round(100 - Math.max(0, distance - 1.0) * 14)));
+    // Direct Bullseye (distance <= 0.5 units) = 100 pts
+    // High proximity (distance <= 0.8 units) = 96 pts
+    // Moderate proximity (distance <= 1.5 units) = 86 pts
+    const rawSpatialScore = Math.max(0, Math.min(100, Math.round(100 - Math.max(0, distance - 0.5) * 14)));
 
     // 2. Guaranteed attempt count calculation:
     const currentAttemptNumber = Math.max(

@@ -1,5 +1,5 @@
 import { Redis } from "@upstash/redis";
-import { isTestRoll } from "@/lib/studentRoster";
+import { isTestRoll, ALLOWED_STUDENTS } from "@/lib/studentRoster";
 
 export interface AttemptRecord {
   component: "gan" | "vae" | "lstm";
@@ -623,6 +623,87 @@ export const Storage = {
         await redis.del("dtu:access_logs");
       } catch (e) {
         console.error("Redis clearLogsOnly error:", e);
+      }
+    }
+  },
+
+  async seedRosterStudents(): Promise<StudentRecord[]> {
+    const defaultStudents: StudentRecord[] = ALLOWED_STUDENTS.map((s) => ({
+      rollNumber: s.rollNumber,
+      studentName: s.studentName,
+      deviceId: "unassigned",
+      ipAddress: "unassigned",
+      userAgent: "unassigned",
+      startedAt: new Date().toISOString(),
+      photoBase64: "",
+      strikes: 0,
+      isFlagged: false,
+      ganScore: 0,
+      ganAttempts: 0,
+      ganAttempted: false,
+      vaeScore: 0,
+      vaeAttempts: 0,
+      vaeAttempted: false,
+      lstmScore: 0,
+      lstmAttempts: 0,
+      lstmAttempted: false,
+      overallScore: 0,
+      history: [],
+    }));
+
+    for (const st of defaultStudents) {
+      const cleanRoll = st.rollNumber.trim().toUpperCase();
+      globalRecords.set(cleanRoll, st);
+      if (redis) {
+        try {
+          await redis.set(`dtu:student:${cleanRoll}`, st);
+          await redis.sadd("dtu:all_rolls", cleanRoll);
+        } catch (e) {
+          console.error("Redis seed error for", cleanRoll, e);
+        }
+      }
+    }
+
+    return defaultStudents;
+  },
+
+  async resetAllAttempts(): Promise<void> {
+    await this.clearLocksOnly();
+    await this.clearLogsOnly();
+
+    const allRolls = (redis ? await redis.smembers("dtu:all_rolls") : []) || [];
+    if (allRolls.length === 0 && globalRecords.size === 0) {
+      await this.seedRosterStudents();
+      return;
+    }
+
+    const students = await this.getAllStudents();
+    for (const st of students) {
+      st.deviceId = "unassigned";
+      st.ipAddress = "unassigned";
+      st.userAgent = "unassigned";
+      st.photoBase64 = "";
+      st.ganScore = 0;
+      st.ganAttempts = 0;
+      st.ganAttempted = false;
+      st.vaeScore = 0;
+      st.vaeAttempts = 0;
+      st.vaeAttempted = false;
+      st.lstmScore = 0;
+      st.lstmAttempts = 0;
+      st.lstmAttempted = false;
+      st.overallScore = 0;
+      st.history = [];
+      st.strikes = 0;
+      st.isFlagged = false;
+      st.flagReason = undefined;
+
+      const cleanRoll = st.rollNumber.trim().toUpperCase();
+      globalRecords.set(cleanRoll, st);
+      if (redis) {
+        try {
+          await redis.set(`dtu:student:${cleanRoll}`, st);
+        } catch (e) {}
       }
     }
   },

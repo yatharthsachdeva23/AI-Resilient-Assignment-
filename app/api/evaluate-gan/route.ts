@@ -3,6 +3,22 @@ import { Storage } from "@/lib/storage";
 import { getStudentAssignment } from "@/lib/studentPrompts";
 import { verifySessionToken, isAutomatedBotRequest } from "@/lib/sessionAuth.server";
 
+function calculateImageEntropy(buffer: Buffer): number {
+  if (buffer.length === 0) return 0;
+  const byteCounts = new Array(256).fill(0);
+  for (let i = 0; i < buffer.length; i++) {
+    byteCounts[buffer[i]]++;
+  }
+  let entropy = 0;
+  for (let i = 0; i < 256; i++) {
+    if (byteCounts[i] > 0) {
+      const p = byteCounts[i] / buffer.length;
+      entropy -= p * Math.log2(p);
+    }
+  }
+  return entropy;
+}
+
 export async function POST(req: NextRequest) {
   try {
     if (isAutomatedBotRequest(req)) {
@@ -24,12 +40,25 @@ export async function POST(req: NextRequest) {
     }
 
     const cleanBase64 = imageBase64.replace(/^data:image\/\w+;base64,/, "");
-    if (cleanBase64.length < 5000) {
+    const imgBuffer = Buffer.from(cleanBase64, "base64");
+    if (imgBuffer.length < 5000) {
       return NextResponse.json(
         {
           success: false,
-          error: "Invalid image upload: The file is too small or blank. Please upload a valid AI-generated image composition.",
+          error: "Invalid image upload: File size is too small. Please upload a full-resolution AI-generated image composition.",
           code: "INVALID_IMAGE_PAYLOAD",
+        },
+        { status: 400 }
+      );
+    }
+
+    const entropy = calculateImageEntropy(imgBuffer);
+    if (entropy < 6.4) {
+      return NextResponse.json(
+        {
+          success: false,
+          error: "Low complexity image: Uploaded image lacks generative visual detail. Please generate and upload a rich composition matching your prompt checklist.",
+          code: "LOW_COMPLEXITY_IMAGE",
         },
         { status: 400 }
       );

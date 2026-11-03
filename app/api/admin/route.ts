@@ -13,7 +13,10 @@ export async function GET(req: NextRequest) {
     return NextResponse.json({ error: "Unauthorized access to Admin Dashboard" }, { status: 401 });
   }
 
-  const students = await Storage.getAllStudents();
+  let students = await Storage.getAllStudents();
+  if (students.length === 0) {
+    students = await Storage.seedRosterStudents();
+  }
   const accessLogs = await Storage.getAccessLogs();
   const redisInfo = Storage.getRedisInfo();
   return NextResponse.json(
@@ -52,10 +55,10 @@ export async function DELETE(req: NextRequest) {
     });
   }
 
-  await Storage.clearAll();
+  await Storage.resetAllAttempts();
   return NextResponse.json({
     success: true,
-    message: "All student records and attempt histories have been wiped clean.",
+    message: "All attempt histories, locks, and logs have been reset while preserving registered student accounts.",
   });
 }
 
@@ -91,11 +94,19 @@ export async function POST(req: NextRequest) {
     });
   }
 
-  if (action === "reset_all") {
-    await Storage.clearAll();
+  if (action === "seed_students") {
+    const list = await Storage.seedRosterStudents();
     return NextResponse.json({
       success: true,
-      message: "All student records, attempts, logs, and IP/device locks have been completely wiped.",
+      message: `Seeded ${list.length} student records and test accounts.`,
+    });
+  }
+
+  if (action === "reset_all") {
+    await Storage.resetAllAttempts();
+    return NextResponse.json({
+      success: true,
+      message: "All student attempt histories, locks, and logs have been reset to 0 while keeping student accounts.",
     });
   }
 
