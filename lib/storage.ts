@@ -602,15 +602,13 @@ export const Storage = {
 
     if (redis) {
       try {
-        const allRolls = (await redis.smembers("dtu:all_rolls")) || [];
-        for (const r of allRolls) {
-          const st = await redis.get<StudentRecord>(`dtu:student:${r}`);
-          if (st?.deviceId) {
-            await redis.del(`dtu:device:${st.deviceId}`);
-          }
-          if (st?.ipAddress) {
-            await redis.del(`dtu:ip:${st.ipAddress}`);
-          }
+        const ipKeys = (await redis.keys("dtu:ip:*")) || [];
+        for (const k of ipKeys) {
+          await redis.del(k);
+        }
+        const devKeys = (await redis.keys("dtu:device:*")) || [];
+        for (const k of devKeys) {
+          await redis.del(k);
         }
       } catch (e) {
         console.error("Redis clearLocksOnly error:", e);
@@ -618,19 +616,29 @@ export const Storage = {
     }
   },
 
+  async clearLogsOnly(): Promise<void> {
+    accessLogs.length = 0;
+    if (redis) {
+      try {
+        await redis.del("dtu:access_logs");
+      } catch (e) {
+        console.error("Redis clearLogsOnly error:", e);
+      }
+    }
+  },
+
   async clearAll(): Promise<void> {
     globalRecords.clear();
-    await this.clearLocksOnly();
+    deviceToRollMap.clear();
+    ipToRollMap.clear();
     accessLogs.length = 0;
 
     if (redis) {
       try {
-        const allRolls = (await redis.smembers("dtu:all_rolls")) || [];
-        for (const r of allRolls) {
-          await redis.del(`dtu:student:${r}`);
+        const allDtuKeys = (await redis.keys("dtu:*")) || [];
+        for (const k of allDtuKeys) {
+          await redis.del(k);
         }
-        await redis.del("dtu:all_rolls");
-        await redis.del("dtu:access_logs");
       } catch (e) {
         console.error("Redis clearAll error:", e);
       }

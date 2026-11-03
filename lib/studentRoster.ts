@@ -15,6 +15,7 @@ export const ALLOWED_STUDENTS: AllowedStudent[] = [
   { rollNumber: "23/IT/163", normalizedRoll: "23IT163", studentName: "SUMAY MITTAL" },
   { rollNumber: "23/IT/167", normalizedRoll: "23IT167", studentName: "UTKARSH GUPTA" },
   { rollNumber: "23/IT/178", normalizedRoll: "23IT178", studentName: "YASH KALRA" },
+  { rollNumber: "23/IT/179", normalizedRoll: "23IT179", studentName: "YASHIT JAIN" },
   { rollNumber: "23/IT/180", normalizedRoll: "23IT180", studentName: "YATHARTH SACHDEVA" },
   { rollNumber: "23/IT/206", normalizedRoll: "23IT206", studentName: "VANSH" },
   { rollNumber: "23/IT/209", normalizedRoll: "23IT209", studentName: "ARYAN GOEL" },

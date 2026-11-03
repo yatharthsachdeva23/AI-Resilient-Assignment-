@@ -83,11 +83,19 @@ export async function POST(req: NextRequest) {
     });
   }
 
+  if (action === "clear_logs") {
+    await Storage.clearLogsOnly();
+    return NextResponse.json({
+      success: true,
+      message: "All access logs have been cleared.",
+    });
+  }
+
   if (action === "reset_all") {
     await Storage.clearAll();
     return NextResponse.json({
       success: true,
-      message: "All student attempt histories have been completely reset.",
+      message: "All student records, attempts, logs, and IP/device locks have been completely wiped.",
     });
   }
 
