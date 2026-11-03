@@ -2,13 +2,11 @@ import { NextRequest, NextResponse } from "next/server";
 import { Storage } from "@/lib/storage";
 import { getStudentVaeTarget } from "@/lib/latentNodes";
 import { getServerVaeTargetCoord } from "@/lib/latentTargetCoords.server";
-import { verifySessionToken } from "@/lib/sessionAuth.server";
+import { verifySessionToken, isAutomatedBotRequest } from "@/lib/sessionAuth.server";
 
 export async function POST(req: NextRequest) {
   try {
-    const userAgent = req.headers.get("user-agent") || "";
-    const isAutomatedBot = /curl|python|requests|node-fetch|httpie|postman|insomnia|wget|aiohttp|urllib/i.test(userAgent);
-    if (isAutomatedBot) {
+    if (isAutomatedBotRequest(req)) {
       return NextResponse.json(
         {
           success: false,
@@ -70,7 +68,7 @@ export async function POST(req: NextRequest) {
     const dx = x - targetX;
     const dy = y - targetY;
     const dz = z - targetZ;
-    const distance = parseFloat(Math.sqrt(dx * dx + dy * dy + dz * dz).toFixed(2));
+    const distance = parseFloat(Math.sqrt(dx * dx + dy * dy + dz * dz).toFixed(1));
 
     // 1. Raw spatial precision based on distance:
     // Perfect distance <= 1.0 unit = 100. Decreases linearly with distance.

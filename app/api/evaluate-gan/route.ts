@@ -1,13 +1,11 @@
 import { NextRequest, NextResponse } from "next/server";
 import { Storage } from "@/lib/storage";
 import { getStudentAssignment } from "@/lib/studentPrompts";
-import { verifySessionToken } from "@/lib/sessionAuth.server";
+import { verifySessionToken, isAutomatedBotRequest } from "@/lib/sessionAuth.server";
 
 export async function POST(req: NextRequest) {
   try {
-    const userAgent = req.headers.get("user-agent") || "";
-    const isAutomatedBot = /curl|python|requests|node-fetch|httpie|postman|insomnia|wget|aiohttp|urllib/i.test(userAgent);
-    if (isAutomatedBot) {
+    if (isAutomatedBotRequest(req)) {
       return NextResponse.json(
         {
           success: false,

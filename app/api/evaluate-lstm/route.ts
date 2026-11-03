@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { Storage } from "@/lib/storage";
 import { getStudentLstmDataset } from "@/lib/lstmFacts";
 import { getServerLstmRubrics } from "@/lib/lstmRubrics.server";
-import { verifySessionToken } from "@/lib/sessionAuth.server";
+import { verifySessionToken, isAutomatedBotRequest } from "@/lib/sessionAuth.server";
 
 // Server-side decay simulation (exact LSTM forget gate reproduction)
 function decayItemByOneWord(text: string): string {
@@ -23,9 +23,7 @@ function decayItemByOneWord(text: string): string {
 
 export async function POST(req: NextRequest) {
   try {
-    const userAgent = req.headers.get("user-agent") || "";
-    const isAutomatedBot = /curl|python|requests|node-fetch|httpie|postman|insomnia|wget|aiohttp|urllib/i.test(userAgent);
-    if (isAutomatedBot) {
+    if (isAutomatedBotRequest(req)) {
       return NextResponse.json(
         {
           success: false,

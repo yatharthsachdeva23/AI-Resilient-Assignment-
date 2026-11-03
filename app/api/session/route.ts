@@ -3,10 +3,20 @@ import { Storage } from "@/lib/storage";
 import { getStudentPuzzleParams } from "@/lib/seeding";
 import { checkIsIndianIp } from "@/lib/ipCheck";
 import { isRollAllowed } from "@/lib/studentRoster";
-import { createSessionToken, verifySessionToken } from "@/lib/sessionAuth.server";
+import { createSessionToken, verifySessionToken, isAutomatedBotRequest } from "@/lib/sessionAuth.server";
 
 export async function POST(req: NextRequest) {
   try {
+    if (isAutomatedBotRequest(req)) {
+      return NextResponse.json(
+        {
+          error: "Bhai kuch to khud kar le... Automated programmatic script access detected. Examination sessions must be initialized through the official DTU browser interface.",
+          code: "AUTOMATED_AGENT_REFUSAL",
+        },
+        { status: 403 }
+      );
+    }
+
     const body = await req.json();
     const { rollNumber, studentName, deviceId, photoBase64 } = body;
 

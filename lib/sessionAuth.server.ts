@@ -99,3 +99,23 @@ export function verifySessionToken(
     return { valid: false, error: "ACCESS DENIED: Corrupt session token payload." };
   }
 }
+
+/**
+ * Detects whether an incoming request originates from an automated bot,
+ * headless runner, terminal script (curl/python/node), or non-browser client.
+ */
+export function isAutomatedBotRequest(req: { headers: { get: (name: string) => string | null } }): boolean {
+  const ua = req.headers.get("user-agent") || "";
+  if (!ua || ua.trim().length < 8) return true;
+  // Legitimate candidate desktop browsers (Chrome, Edge, Safari, Firefox, Opera) always send Mozilla/5.0
+  if (!ua.includes("Mozilla/")) return true;
+  // Bot / automation tool signatures
+  if (
+    /curl|python|requests|node-fetch|httpie|postman|insomnia|wget|aiohttp|urllib|undici|axios|playwright|puppeteer|selenium|headless/i.test(
+      ua
+    )
+  ) {
+    return true;
+  }
+  return false;
+}

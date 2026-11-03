@@ -133,6 +133,20 @@ const redis = redisConfig
   ? new Redis({ url: redisConfig.url, token: redisConfig.token })
   : null;
 
+function sanitizeRecord(student?: StudentRecord): StudentRecord | undefined {
+  if (!student) return student;
+  if (Array.isArray(student.history)) {
+    student.history = student.history.map((h: any) => {
+      if (h?.details && typeof h.details === "object") {
+        const { targetCoord, ...cleanDetails } = h.details;
+        return { ...h, details: cleanDetails };
+      }
+      return h;
+    });
+  }
+  return student;
+}
+
 export const Storage = {
   getRedisInfo(): { connected: boolean; urlHost?: string | null } {
     return {
@@ -148,13 +162,14 @@ export const Storage = {
     if (redis) {
       try {
         const student = await redis.get<StudentRecord>(`dtu:student:${clean}`);
-        if (student) return student;
+        if (student) return sanitizeRecord(student);
 
         // Try normalized lookup across rolls
         const allRolls = (await redis.smembers("dtu:all_rolls")) || [];
         for (const r of allRolls) {
           if (normalizeKey(r as string) === normalized) {
-            return (await redis.get<StudentRecord>(`dtu:student:${r}`)) || undefined;
+            const found = await redis.get<StudentRecord>(`dtu:student:${r}`);
+            return sanitizeRecord(found || undefined);
           }
         }
       } catch (e) {
@@ -162,9 +177,9 @@ export const Storage = {
       }
     }
 
-    if (globalRecords.has(clean)) return globalRecords.get(clean);
+    if (globalRecords.has(clean)) return sanitizeRecord(globalRecords.get(clean));
     for (const [key, val] of globalRecords.entries()) {
-      if (normalizeKey(key) === normalized) return val;
+      if (normalizeKey(key) === normalized) return sanitizeRecord(val);
     }
     return undefined;
   },
@@ -190,7 +205,10 @@ export const Storage = {
           const records: StudentRecord[] = [];
           for (const roll of allRolls) {
             const st = await redis.get<StudentRecord>(`dtu:student:${roll}`);
-            if (st) records.push(st);
+            if (st) {
+              const clean = sanitizeRecord(st);
+              if (clean) records.push(clean);
+            }
           }
           if (records.length > 0) {
             return records.sort(
@@ -203,9 +221,9 @@ export const Storage = {
       }
     }
 
-    return Array.from(globalRecords.values()).sort(
-      (a, b) => (b.overallScore || 0) - (a.overallScore || 0)
-    );
+    return Array.from(globalRecords.values())
+      .map((r) => sanitizeRecord(r)!)
+      .sort((a, b) => (b.overallScore || 0) - (a.overallScore || 0));
   },
 
   async isDeviceAssigned(
