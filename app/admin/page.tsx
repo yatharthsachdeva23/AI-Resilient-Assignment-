@@ -245,7 +245,7 @@ export default function AdminDashboard() {
                 DTU IT429 &bull; Faculty Telemetry &amp; Leaderboard Console
               </h1>
               <p className="text-xs text-slate-400 font-mono">
-                Real-Time Telemetry &bull; Identity Photos &bull; Multi-Lab Scoring &bull; 16 DTU Candidates
+                Real-Time Telemetry &bull; Identity Photos &bull; Multi-Lab Scoring &bull; 15 DTU Candidates
               </p>
             </div>
           </div>

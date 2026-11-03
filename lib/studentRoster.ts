@@ -15,7 +15,6 @@ export const ALLOWED_STUDENTS: AllowedStudent[] = [
   { rollNumber: "23/IT/163", normalizedRoll: "23IT163", studentName: "SUMAY MITTAL" },
   { rollNumber: "23/IT/167", normalizedRoll: "23IT167", studentName: "UTKARSH GUPTA" },
   { rollNumber: "23/IT/178", normalizedRoll: "23IT178", studentName: "YASH KALRA" },
-  { rollNumber: "23/IT/179", normalizedRoll: "23IT179", studentName: "YASHIT JAIN" },
   { rollNumber: "23/IT/180", normalizedRoll: "23IT180", studentName: "YATHARTH SACHDEVA" },
   { rollNumber: "23/IT/206", normalizedRoll: "23IT206", studentName: "VANSH" },
   { rollNumber: "23/IT/209", normalizedRoll: "23IT209", studentName: "ARYAN GOEL" },
@@ -24,13 +23,8 @@ export const ALLOWED_STUDENTS: AllowedStudent[] = [
   { rollNumber: "23/SE/85", normalizedRoll: "23SE85", studentName: "KARTAVYA RUSTAGI" },
 
   // 3 Dedicated Testing Accounts
-  { rollNumber: "23/IT/991", normalizedRoll: "23IT991", studentName: "TEST CANDIDATE 1", isTestAccount: true },
   { rollNumber: "23/TEST/01", normalizedRoll: "23TEST01", studentName: "TEST CANDIDATE 1", isTestAccount: true },
-
-  { rollNumber: "23/IT/992", normalizedRoll: "23IT992", studentName: "TEST CANDIDATE 2", isTestAccount: true },
   { rollNumber: "23/TEST/02", normalizedRoll: "23TEST02", studentName: "TEST CANDIDATE 2", isTestAccount: true },
-
-  { rollNumber: "23/IT/993", normalizedRoll: "23IT993", studentName: "TEST CANDIDATE 3", isTestAccount: true },
   { rollNumber: "23/TEST/03", normalizedRoll: "23TEST03", studentName: "TEST CANDIDATE 3", isTestAccount: true },
 ];
 

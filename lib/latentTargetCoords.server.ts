@@ -28,12 +28,9 @@ export const SERVER_VAE_TARGET_COORDS: Record<string, VaeTargetCoord> = {
   "23ME281": { x: 8.0, y: 3.0, z: 5.0 },
   "23SE85":  { x: 1.5, y: 6.5, z: 9.0 },
 
-  // Dedicated Testing Accounts
-  "23IT991": { x: 5.0, y: 5.0, z: 5.0 },
+  // 3 Dedicated Testing Accounts
   "23TEST01": { x: 5.0, y: 5.0, z: 5.0 },
-  "23IT992": { x: 2.0, y: 8.0, z: 3.0 },
   "23TEST02": { x: 2.0, y: 8.0, z: 3.0 },
-  "23IT993": { x: 8.0, y: 2.0, z: 7.0 },
   "23TEST03": { x: 8.0, y: 2.0, z: 7.0 },
 };
 
@@ -127,13 +124,6 @@ export const STUDENT_VAE_TARGETS: StudentVaeTarget[] = [
     fileName: "test_target_23it178.jpg",
   },
   {
-    rollNumber: "23/IT/179",
-    normalizedRoll: "23IT179",
-    name: "Magnetic Polar Glacial Ursine",
-    description: "Heavy cybernetic arctic bear reinforced with cold-rolled steel shoulder pauldron armor, internal sub-zero thermoelectric heat sinks, and icy cyan ocular lenses.",
-    fileName: "test_target_23it179.jpg",
-  },
-  {
     rollNumber: "23/IT/180",
     normalizedRoll: "23IT180",
     name: "Cybernetic Rainforest Chameleon Sentinel",
@@ -176,14 +166,7 @@ export const STUDENT_VAE_TARGETS: StudentVaeTarget[] = [
     fileName: "test_target_23se85.jpg",
   },
 
-  // Dedicated Testing Accounts (Candidates 1, 2, 3)
-  {
-    rollNumber: "23/IT/991",
-    normalizedRoll: "23IT991",
-    name: "Solar-Powered Cyber-Eagle Test Construct",
-    description: "Test avian sentinel crafted from photovoltaic gold-coated solar feathers, carbon-composite beak, and dual high-definition visual telemetry cameras.",
-    fileName: "test_target_test01.jpg",
-  },
+  // 3 Dedicated Testing Accounts (Candidates 1, 2, 3)
   {
     rollNumber: "23/TEST/01",
     normalizedRoll: "23TEST01",
@@ -192,25 +175,11 @@ export const STUDENT_VAE_TARGETS: StudentVaeTarget[] = [
     fileName: "test_target_test01.jpg",
   },
   {
-    rollNumber: "23/IT/992",
-    normalizedRoll: "23IT992",
-    name: "Deep-Trench Nautilus Hydro-Drone Test Construct",
-    description: "Pressure-hardened spiral shell reconnaissance vehicle featuring reinforced acrylic dome, fiber-optic tentacle sensors, and turquoise luminescent ballast.",
-    fileName: "test_target_test02.jpg",
-  },
-  {
     rollNumber: "23/TEST/02",
     normalizedRoll: "23TEST02",
     name: "Deep-Trench Nautilus Hydro-Drone Test Construct",
     description: "Pressure-hardened spiral shell reconnaissance vehicle featuring reinforced acrylic dome, fiber-optic tentacle sensors, and turquoise luminescent ballast.",
     fileName: "test_target_test02.jpg",
-  },
-  {
-    rollNumber: "23/IT/993",
-    normalizedRoll: "23IT993",
-    name: "Desert Dune Cyber-Fox Test Construct",
-    description: "Agile sand-running quadruped construct featuring dust-sealed titanium leg actuators, parabolic acoustic radar ears, and copper heat dissipation brush tail.",
-    fileName: "test_target_test03.jpg",
   },
   {
     rollNumber: "23/TEST/03",
