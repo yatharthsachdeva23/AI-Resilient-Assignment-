@@ -117,5 +117,17 @@ export function isAutomatedBotRequest(req: { headers: { get: (name: string) => s
   ) {
     return true;
   }
+
+  // Check browser-mandated security headers:
+  // Genuine browsers always send sec-fetch-dest or sec-ch-ua or accept-language on API fetch calls
+  const secFetchDest = req.headers.get("sec-fetch-dest");
+  const secFetchMode = req.headers.get("sec-fetch-mode");
+  const secChUa = req.headers.get("sec-ch-ua");
+  const acceptLang = req.headers.get("accept-language");
+
+  if (!secFetchDest && !secFetchMode && !secChUa && !acceptLang) {
+    return true;
+  }
+
   return false;
 }

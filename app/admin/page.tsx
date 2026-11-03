@@ -25,7 +25,7 @@ import {
 } from "lucide-react";
 
 export default function AdminDashboard() {
-  const [passkey, setPasskey] = useState("dtu-instructor-2026");
+  const [passkey, setPasskey] = useState("");
   const [isAuthenticated, setIsAuthenticated] = useState(false);
   const [redisInfo, setRedisInfo] = useState<{ connected: boolean; urlHost?: string | null } | null>(null);
   const [activeTab, setActiveTab] = useState<"results" | "logs">("results");
@@ -332,7 +332,7 @@ export default function AdminDashboard() {
             <div className="space-y-4">
               <input
                 type="password"
-                placeholder="Passcode (dtu-instructor-2026)"
+                placeholder="Enter Faculty Passcode..."
                 value={passkey}
                 onChange={(e) => setPasskey(e.target.value)}
                 className="w-full bg-slate-950 border border-slate-700 rounded-xl px-4 py-2.5 text-xs font-mono text-white focus:outline-none focus:border-purple-500"
