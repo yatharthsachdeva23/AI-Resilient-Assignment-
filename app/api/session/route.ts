@@ -4,6 +4,9 @@ import { getStudentPuzzleParams } from "@/lib/seeding";
 import { checkIsIndianIp } from "@/lib/ipCheck";
 import { isRollAllowed } from "@/lib/studentRoster";
 import { createSessionToken, verifySessionToken, isAutomatedBotRequest } from "@/lib/sessionAuth.server";
+import { getStudentAssignment } from "@/lib/studentPrompts";
+import { getStudentVaeTarget } from "@/lib/latentTargetCoords.server";
+import { getStudentLstmDataset } from "@/lib/lstmFacts";
 
 function calculateImageEntropy(buffer: Buffer): number {
   if (buffer.length === 0) return 0;
@@ -154,11 +157,18 @@ export async function POST(req: NextRequest) {
 
     const puzzleParams = getStudentPuzzleParams(cleanRoll);
 
+    const assignment = {
+      gan: getStudentAssignment(cleanRoll),
+      vae: getStudentVaeTarget(cleanRoll),
+      lstm: getStudentLstmDataset(cleanRoll),
+    };
+
     return NextResponse.json({
       success: true,
       student: record,
       puzzleParams,
       sessionToken,
+      assignment,
     });
   } catch (err: any) {
     return NextResponse.json({ error: err.message || "Internal server error" }, { status: 500 });
@@ -183,9 +193,14 @@ export async function GET(req: NextRequest) {
   const isAdmin = req.headers.get("x-admin-key") === "dtu-instructor-2026" || searchParams.get("key") === "dtu-instructor-2026";
   const tokenCheck = verifySessionToken(token, cleanRoll);
 
-  // Return full attempt history only to authorized session holder or faculty admin
+  // Return full attempt history and assignment data only to authorized session holder or faculty admin
   if (isAdmin || tokenCheck.valid) {
-    return NextResponse.json({ student });
+    const assignment = {
+      gan: getStudentAssignment(cleanRoll),
+      vae: getStudentVaeTarget(cleanRoll),
+      lstm: getStudentLstmDataset(cleanRoll),
+    };
+    return NextResponse.json({ student, assignment });
   }
 
   // Sanitized public status for external queries

@@ -10,7 +10,6 @@ import Lab2Vae from "@/components/labs/Lab2Vae";
 import Lab3Lstm from "@/components/labs/Lab3Lstm";
 import FingerprintJS from "@fingerprintjs/fingerprintjs";
 import { getDeterministicHardwareId } from "@/lib/deviceFingerprint";
-import { isRollAllowed } from "@/lib/studentRoster";
 import { GraduationCap, Award, Timer, Shield, CheckCircle2, ChevronRight, User, ArrowLeft, Camera, RefreshCw } from "lucide-react";
 
 export default function StudentPortal() {
@@ -20,6 +19,7 @@ export default function StudentPortal() {
   const [capturedPhoto, setCapturedPhoto] = useState<string | null>(null);
   const [isPhotoModalOpen, setIsPhotoModalOpen] = useState(false);
   const [sessionToken, setSessionToken] = useState<string>("");
+  const [assignmentData, setAssignmentData] = useState<any | null>(null);
 
   const [sessionActive, setSessionActive] = useState(false);
   const [studentProgress, setStudentProgress] = useState<any>(null);
@@ -99,13 +99,6 @@ export default function StudentPortal() {
     e.preventDefault();
     if (!rollNumber.trim() || !studentName.trim() || !deviceId) return;
 
-    // Check DTU Official Examination Roster
-    const rollCheck = isRollAllowed(rollNumber);
-    if (!rollCheck.allowed) {
-      setErrorMsg(`Roll number "${rollNumber}" is not registered in the official DTU IT429 examination roster. Please use your valid 23 format roll (e.g. 23/IT/178).`);
-      return;
-    }
-
     if (!capturedPhoto) {
       setIsPhotoModalOpen(true);
       return;
@@ -132,6 +125,9 @@ export default function StudentPortal() {
           setSessionToken(data.sessionToken);
           sessionStorage.setItem("dtu_session_token", data.sessionToken);
           localStorage.setItem("dtu_session_token", data.sessionToken);
+        }
+        if (data.assignment) {
+          setAssignmentData(data.assignment);
         }
         localStorage.setItem("dtu_saved_roll", rollNumber.trim().toUpperCase());
         localStorage.setItem("dtu_saved_name", studentName.trim());
@@ -166,6 +162,9 @@ export default function StudentPortal() {
       const data = await res.json();
       if (data.student) {
         setStudentProgress(data.student);
+      }
+      if (data.assignment) {
+        setAssignmentData(data.assignment);
       }
     } catch (e) {
       console.error(e);
@@ -318,16 +317,12 @@ export default function StudentPortal() {
                   <input
                     type="text"
                     required
-                    placeholder="e.g. 23/IT/178"
+                    placeholder="e.g. 23/XX/YYY"
                     value={rollNumber}
                     onChange={(e) => {
                       const val = e.target.value;
                       setRollNumber(val);
                       setErrorMsg(null);
-                      const match = isRollAllowed(val);
-                      if (match.allowed && match.student && !studentName.trim()) {
-                        setStudentName(match.student.studentName);
-                      }
                     }}
                     className="w-full bg-slate-950 border border-slate-700 rounded-xl px-4 py-2.5 text-sm text-white font-mono focus:outline-none focus:border-cyan-500 transition"
                   />
@@ -604,6 +599,7 @@ export default function StudentPortal() {
                   attempts={studentProgress?.ganAttempts || 0}
                   onAttemptCompleted={refreshProgress}
                   sessionToken={sessionToken}
+                  assignment={assignmentData?.gan}
                 />
               )}
 
@@ -614,6 +610,7 @@ export default function StudentPortal() {
                   attempts={studentProgress?.vaeAttempts || 0}
                   onAttemptCompleted={refreshProgress}
                   sessionToken={sessionToken}
+                  studentTarget={assignmentData?.vae}
                 />
               )}
 
@@ -624,6 +621,7 @@ export default function StudentPortal() {
                   attempts={studentProgress?.lstmAttempts || 0}
                   onAttemptCompleted={refreshProgress}
                   sessionToken={sessionToken}
+                  dataset={assignmentData?.lstm}
                 />
               )}
             </div>

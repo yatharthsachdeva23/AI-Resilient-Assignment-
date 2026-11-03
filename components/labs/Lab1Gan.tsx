@@ -2,7 +2,6 @@
 
 import React, { useState } from "react";
 import { UploadCloud, CheckCircle2, XCircle, Sparkles, AlertCircle, RefreshCw, Eye, Image as ImageIcon, User, ListChecks } from "lucide-react";
-import { getStudentAssignment } from "@/lib/studentPrompts";
 import AntiAiGuardNotice from "@/components/AntiAiGuardNotice";
 
 interface Lab1GanProps {
@@ -11,16 +10,28 @@ interface Lab1GanProps {
   attempts: number;
   onAttemptCompleted: () => void;
   sessionToken?: string;
+  assignment?: {
+    rollNumber?: string;
+    studentName?: string;
+    themeTitle: string;
+    themeDescription?: string;
+    checklist: string[];
+  };
 }
 
-export default function Lab1Gan({ rollNumber, bestScore, attempts, onAttemptCompleted, sessionToken }: Lab1GanProps) {
+export default function Lab1Gan({ rollNumber, bestScore, attempts, onAttemptCompleted, sessionToken, assignment }: Lab1GanProps) {
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
   const [isEvaluating, setIsEvaluating] = useState<boolean>(false);
   const [evalResult, setEvalResult] = useState<any | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
-  const assignment = getStudentAssignment(rollNumber);
+  const activeAssignment = assignment || {
+    rollNumber,
+    studentName: "Candidate",
+    themeTitle: "Assigned Image Composition",
+    checklist: [],
+  };
 
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     if (e.target.files && e.target.files[0]) {
@@ -112,11 +123,11 @@ export default function Lab1Gan({ rollNumber, bestScore, attempts, onAttemptComp
           <div>
             <div className="text-[11px] font-mono text-slate-400 flex items-center gap-1.5">
               <User className="w-3.5 h-3.5 text-cyan-400" />
-              Candidate: <span className="text-white font-semibold">{assignment.studentName}</span> ({assignment.rollNumber})
+              Candidate: <span className="text-white font-semibold">{activeAssignment.studentName}</span> ({activeAssignment.rollNumber})
             </div>
             <h3 className="text-base font-bold text-cyan-300 mt-1 flex items-center gap-2">
               <ImageIcon className="w-4 h-4 text-cyan-400" />
-              Assigned Theme: {assignment.themeTitle}
+              Assigned Theme: {activeAssignment.themeTitle}
             </h3>
           </div>
           <span className="text-[11px] font-mono bg-cyan-950/80 border border-cyan-500/40 text-cyan-300 px-3 py-1 rounded-full">
@@ -137,7 +148,7 @@ export default function Lab1Gan({ rollNumber, bestScore, attempts, onAttemptComp
             20 Required Visual Elements Checklist:
           </div>
           <div className="grid grid-cols-1 md:grid-cols-2 gap-2 max-h-80 overflow-y-auto pr-1">
-            {assignment.checklist.map((item, idx) => (
+            {activeAssignment.checklist.map((item, idx) => (
               <div
                 key={idx}
                 className="bg-slate-900/90 border border-slate-800/90 p-2.5 rounded-xl flex items-start gap-2.5 text-xs font-mono"

@@ -1,7 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { Storage } from "@/lib/storage";
-import { getStudentVaeTarget } from "@/lib/latentNodes";
-import { getServerVaeTargetCoord } from "@/lib/latentTargetCoords.server";
+import { getStudentVaeTarget, getServerVaeTargetCoord } from "@/lib/latentTargetCoords.server";
 import { verifySessionToken, isAutomatedBotRequest } from "@/lib/sessionAuth.server";
 
 export async function POST(req: NextRequest) {

@@ -2,7 +2,7 @@
 
 import React, { useRef, useState, useEffect } from "react";
 import * as THREE from "three";
-import { LATENT_SAMPLE_NODES, getStudentVaeTarget, LatentNode } from "@/lib/latentNodes";
+import { LATENT_SAMPLE_NODES, LatentNode, StudentVaeTarget } from "@/lib/latentNodes";
 import { Compass, Sparkles, MapPin, Target, Eye, RefreshCw, Info, ZoomIn, ZoomOut, CheckCircle2 } from "lucide-react";
 import AntiAiGuardNotice from "@/components/AntiAiGuardNotice";
 
@@ -12,13 +12,20 @@ interface Lab2VaeProps {
   attempts: number;
   onAttemptCompleted: () => void;
   sessionToken?: string;
+  studentTarget?: StudentVaeTarget;
 }
 
-export default function Lab2Vae({ rollNumber, bestScore, attempts, onAttemptCompleted, sessionToken }: Lab2VaeProps) {
+export default function Lab2Vae({ rollNumber, bestScore, attempts, onAttemptCompleted, sessionToken, studentTarget }: Lab2VaeProps) {
   const mountRef = useRef<HTMLDivElement | null>(null);
 
-  // Retrieve unique VAE target assigned to this student
-  const studentTarget = getStudentVaeTarget(rollNumber);
+  // Authenticated unique VAE target assigned to this student (passed from secure session)
+  const activeTarget: StudentVaeTarget = studentTarget || {
+    rollNumber,
+    normalizedRoll: rollNumber,
+    name: "Assigned Latent Entity",
+    description: "Adjust the 3D latent sliders (X, Y, Z) to pinpoint your unique target coordinates.",
+    fileName: "test_target.jpg",
+  };
 
   // Attempt tracker guaranteed to increment on every attempt/reattempt
   const [localAttempt, setLocalAttempt] = useState<number>(Math.max(attempts, 0) + 1);
@@ -364,8 +371,8 @@ export default function Lab2Vae({ rollNumber, bestScore, attempts, onAttemptComp
             <div className="flex gap-3 items-center">
               <div className="w-16 h-16 rounded-xl bg-slate-900 border border-amber-500/40 overflow-hidden shrink-0 flex items-center justify-center">
                 <img
-                  src={`/latent-space/${studentTarget.fileName}`}
-                  alt={studentTarget.name}
+                  src={`/latent-space/${activeTarget.fileName}`}
+                  alt={activeTarget.name}
                   onError={(e) => {
                     // Fallback visual preview if user hasn't added images yet
                     (e.target as HTMLElement).style.display = "none";
@@ -375,9 +382,9 @@ export default function Lab2Vae({ rollNumber, bestScore, attempts, onAttemptComp
                 <Target className="w-8 h-8 text-amber-400/60" />
               </div>
               <div className="flex-1">
-                <h4 className="text-xs font-bold text-white leading-snug">{studentTarget.name}</h4>
+                <h4 className="text-xs font-bold text-white leading-snug">{activeTarget.name}</h4>
                 <p className="text-[11px] text-slate-400 mt-0.5 leading-relaxed">
-                  {studentTarget.description}
+                  {activeTarget.description}
                 </p>
               </div>
             </div>

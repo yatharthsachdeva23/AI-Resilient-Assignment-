@@ -2,7 +2,6 @@
 
 import React, { useState } from "react";
 import { Cpu, Send, AlertTriangle, RefreshCw, Sparkles, CheckCircle2, XCircle, Flame, FileText, ArrowRight, Shield } from "lucide-react";
-import { getStudentLstmDataset } from "@/lib/lstmFacts";
 import AntiAiGuardNotice from "@/components/AntiAiGuardNotice";
 
 interface Lab3LstmProps {
@@ -11,13 +10,21 @@ interface Lab3LstmProps {
   attempts: number;
   onAttemptCompleted: () => void;
   sessionToken?: string;
+  dataset?: {
+    themeTitle: string;
+    themeDescription?: string;
+    facts: Array<{ id: number; label: string; verboseText: string }>;
+  };
 }
 
-export default function Lab3Lstm({ rollNumber, bestScore, attempts, onAttemptCompleted, sessionToken }: Lab3LstmProps) {
+export default function Lab3Lstm({ rollNumber, bestScore, attempts, onAttemptCompleted, sessionToken, dataset }: Lab3LstmProps) {
   const MAX_BUFFER_CHARS = 240;
 
-  // Retrieve unique 15-item dataset assigned to this candidate
-  const dataset = getStudentLstmDataset(rollNumber);
+  // Authenticated unique 15-item dataset assigned to this candidate (passed from secure session)
+  const activeDataset = dataset || {
+    themeTitle: "Assigned Intelligence Operation",
+    facts: [],
+  };
 
   // Stored items array (each element represents a distilled point entered by student)
   const [storedItems, setStoredItems] = useState<string[]>([]);
@@ -148,7 +155,10 @@ export default function Lab3Lstm({ rollNumber, bestScore, attempts, onAttemptCom
   };
 
   // Current verbose story fact to present to candidate
-  const currentStoryItem = dataset.facts[Math.min(turn - 1, dataset.facts.length - 1)];
+  const currentStoryItem =
+    activeDataset.facts && activeDataset.facts.length > 0
+      ? activeDataset.facts[Math.min(turn - 1, activeDataset.facts.length - 1)]
+      : undefined;
 
   return (
     <div className="bg-slate-900/90 border border-slate-800 rounded-3xl p-6 backdrop-blur-md shadow-2xl space-y-6">
@@ -164,7 +174,7 @@ export default function Lab3Lstm({ rollNumber, bestScore, attempts, onAttemptCom
             Lab 3: The Forget Gate &amp; Context Compression Arena
           </h2>
           <div className="text-xs font-mono text-cyan-300 mt-1">
-            Assigned Mission Scenario: <strong className="text-white">{dataset.themeTitle}</strong>
+            Assigned Mission Scenario: <strong className="text-white">{activeDataset.themeTitle}</strong>
           </div>
         </div>
         <div className="flex items-center gap-4 text-xs font-mono">
@@ -274,7 +284,7 @@ export default function Lab3Lstm({ rollNumber, bestScore, attempts, onAttemptCom
 
             {/* Verbose Text provided to candidate (keywords are NOT revealed) */}
             <div className="p-3.5 bg-slate-900/90 rounded-xl border border-slate-800 text-xs text-slate-200 leading-relaxed font-sans italic border-l-2 border-l-cyan-500">
-              &quot;{currentStoryItem.verboseText}&quot;
+              &quot;{currentStoryItem ? currentStoryItem.verboseText : "Loading mission intelligence report..."}&quot;
             </div>
 
             <div className="text-[11px] text-slate-400 font-sans">
@@ -331,7 +341,7 @@ export default function Lab3Lstm({ rollNumber, bestScore, attempts, onAttemptCom
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 max-h-72 overflow-y-auto pr-1">
-              {dataset.facts.map((tf) => {
+              {(activeDataset.facts || []).map((tf) => {
                 const survived = evalResult?.evaluatedFacts?.find((f: any) => f.id === tf.id)?.survived;
                 return (
                   <div
