@@ -15,16 +15,17 @@ export function middleware(req: NextRequest) {
     return NextResponse.next();
   }
 
+  const secFetchMode = req.headers.get("sec-fetch-mode");
+  const secChUa = req.headers.get("sec-ch-ua");
+  const acceptLang = req.headers.get("accept-language");
+
   // 1. Detect and block terminal CLI tools, automated scrapers, and headless runners
   const isBot =
     !ua ||
     ua.trim().length < 8 ||
     BOT_UA_REGEX.test(ua) ||
-    // Bare CLI tools sending a spoofed single Mozilla string without browser headers or language
-    (path.startsWith("/api/") &&
-      !req.headers.get("sec-fetch-mode") &&
-      !req.headers.get("sec-ch-ua") &&
-      !req.headers.get("accept-language"));
+    // Bare CLI tools (curl, python, node, etc.) spoofing a browser User-Agent without any real browser context
+    (!secFetchMode && !secChUa && !acceptLang);
 
   // If programmatic bot/cli access is detected across page or api routes
   if (isBot) {
