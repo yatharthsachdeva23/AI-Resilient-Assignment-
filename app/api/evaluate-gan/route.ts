@@ -120,8 +120,8 @@ For each of the 20 items (p1 to p20), inspect the image carefully to determine w
 Return ONLY a valid JSON object with keys "p1" through "p20", where each value has:
 { "passed": boolean, "feedback": string }`;
 
-        const geminiRes = await fetch(
-          `https://generativelanguage.googleapis.com/v1beta/models/gemini-1.5-flash:generateContent?key=${apiKey}`,
+        let geminiRes = await fetch(
+          `https://generativelanguage.googleapis.com/v1beta/models/gemini-flash-lite-latest:generateContent?key=${apiKey}`,
           {
             method: "POST",
             headers: { "Content-Type": "application/json" },
@@ -138,6 +138,28 @@ Return ONLY a valid JSON object with keys "p1" through "p20", where each value h
             }),
           }
         );
+
+        if (!geminiRes.ok) {
+          // Fallback to gemini-3-flash-preview if flash-lite is busy
+          geminiRes = await fetch(
+            `https://generativelanguage.googleapis.com/v1beta/models/gemini-3-flash-preview:generateContent?key=${apiKey}`,
+            {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({
+                contents: [
+                  {
+                    parts: [
+                      { text: prompt },
+                      { inlineData: { mimeType: "image/jpeg", data: cleanBase64 } },
+                    ],
+                  },
+                ],
+                generationConfig: { responseMimeType: "application/json" },
+              }),
+            }
+          );
+        }
 
         if (geminiRes.ok) {
           const geminiData = await geminiRes.json();
