@@ -3,8 +3,9 @@
 import React, { useRef, useState, useEffect } from "react";
 import * as THREE from "three";
 import { LATENT_SAMPLE_NODES, LatentNode, StudentVaeTarget } from "@/lib/latentNodes";
-import { Compass, Sparkles, MapPin, Target, Eye, RefreshCw, Info, ZoomIn, ZoomOut, CheckCircle2 } from "lucide-react";
+import { Compass, Sparkles, MapPin, Target, Eye, RefreshCw, Info, ZoomIn, ZoomOut, CheckCircle2, ShieldAlert } from "lucide-react";
 import AntiAiGuardNotice from "@/components/AntiAiGuardNotice";
+import { useBehavioralTelemetry } from "@/lib/behavioralTelemetry";
 
 interface Lab2VaeProps {
   rollNumber: string;
@@ -12,11 +13,23 @@ interface Lab2VaeProps {
   attempts: number;
   onAttemptCompleted: () => void;
   sessionToken?: string;
+  attestationSeed?: string;
   studentTarget?: StudentVaeTarget;
 }
 
-export default function Lab2Vae({ rollNumber, bestScore, attempts, onAttemptCompleted, sessionToken, studentTarget }: Lab2VaeProps) {
+export default function Lab2Vae({
+  rollNumber,
+  bestScore,
+  attempts,
+  onAttemptCompleted,
+  sessionToken,
+  attestationSeed,
+  studentTarget,
+}: Lab2VaeProps) {
   const mountRef = useRef<HTMLDivElement | null>(null);
+
+  // Behavioral DOM Telemetry Hook
+  const { getInteractionToken, resetMetrics } = useBehavioralTelemetry(sessionToken, attestationSeed);
 
   // Authenticated unique VAE target assigned to this student (passed from secure session)
   const activeTarget: StudentVaeTarget = studentTarget || {
@@ -246,17 +259,21 @@ export default function Lab2Vae({ rollNumber, bestScore, attempts, onAttemptComp
           ? sessionStorage.getItem("dtu_session_token") || localStorage.getItem("dtu_session_token") || ""
           : "");
 
+      const interactionToken = await getInteractionToken();
+
       const res = await fetch("/api/evaluate-vae", {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
           Authorization: `Bearer ${activeToken}`,
+          ...(interactionToken ? { "x-interaction-attestation": interactionToken } : {}),
         },
         body: JSON.stringify({
           rollNumber,
           placedCoord: { x: guessX, y: guessY, z: guessZ },
           clientAttempt: localAttempt,
           sessionToken: activeToken,
+          interactionToken,
         }),
       });
 
@@ -278,6 +295,7 @@ export default function Lab2Vae({ rollNumber, bestScore, attempts, onAttemptComp
   };
 
   const handleResetForReattempt = () => {
+    resetMetrics();
     setEvalResult(null);
     setErrorMsg(null);
     setLocalAttempt((prev) => prev + 1);
@@ -502,9 +520,25 @@ export default function Lab2Vae({ rollNumber, bestScore, attempts, onAttemptComp
                     <span className="text-slate-400">Attempt #{evalResult.attemptNumber} Net Score:</span>
                     <span className="text-base font-bold text-purple-400">{evalResult.score} / 100</span>
                   </div>
+                  <div className="flex justify-between items-center text-[11px] text-slate-300">
+                    <span>Alignment Zone:</span>
+                    <span
+                      className={`px-2 py-0.5 rounded text-[10px] font-bold uppercase ${
+                        evalResult.proximityZone === "BULLSEYE"
+                          ? "bg-emerald-950 text-emerald-300 border border-emerald-700 shadow-sm"
+                          : evalResult.proximityZone === "HOT"
+                          ? "bg-amber-950 text-amber-300 border border-amber-700 shadow-sm"
+                          : evalResult.proximityZone === "WARM"
+                          ? "bg-cyan-950 text-cyan-300 border border-cyan-700 shadow-sm"
+                          : "bg-slate-800 text-slate-400 border border-slate-700"
+                      }`}
+                    >
+                      {evalResult.proximityZone || "EVALUATED"}
+                    </span>
+                  </div>
                   <div className="flex justify-between text-[11px] text-slate-300">
                     <span>Raw Spatial Precision:</span>
-                    <span className="font-semibold text-white">{evalResult.rawSpatialScore} pts (d={evalResult.distance})</span>
+                    <span className="font-semibold text-white">{evalResult.rawSpatialScore} pts</span>
                   </div>
                   <div className="flex justify-between text-[11px] text-slate-400">
                     <span>Attempt Multiplier (0.95^{evalResult.attemptNumber - 1}):</span>
@@ -516,8 +550,13 @@ export default function Lab2Vae({ rollNumber, bestScore, attempts, onAttemptComp
                   </div>
                   <div className="text-[10px] text-slate-400 pt-1 flex items-center justify-between border-t border-slate-800/60 mt-1">
                     <span>Proximity Feedback:</span>
-                    <span className="font-semibold text-purple-300">{evalResult.proximityFeedback || "Spatial distance computed"}</span>
+                    <span className="font-semibold text-purple-300">{evalResult.proximityFeedback || "Spatial alignment evaluated"}</span>
                   </div>
+                  {evalResult.directionalHint && (
+                    <div className="text-[11px] text-cyan-300/90 font-sans bg-cyan-950/40 p-2 rounded-lg border border-cyan-800/40 mt-1.5">
+                      🧭 <strong>Latent Compass:</strong> {evalResult.directionalHint}
+                    </div>
+                  )}
                 </div>
 
                 <button

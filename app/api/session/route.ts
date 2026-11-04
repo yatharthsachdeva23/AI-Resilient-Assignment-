@@ -4,6 +4,7 @@ import { getStudentPuzzleParams } from "@/lib/seeding";
 import { checkIsIndianIp } from "@/lib/ipCheck";
 import { isRollAllowed, isStudentNameMatch } from "@/lib/studentRoster";
 import { createSessionToken, verifySessionToken, isAutomatedBotRequest } from "@/lib/sessionAuth.server";
+import { getAttestationClientSecret } from "@/lib/behavioralAttestation.server";
 import { getStudentAssignment } from "@/lib/studentPrompts";
 import { getStudentVaeTarget } from "@/lib/latentTargetCoords.server";
 import { getStudentLstmDataset } from "@/lib/lstmFacts";
@@ -97,6 +98,25 @@ export async function POST(req: NextRequest) {
       });
     }
 
+    // 6. Real-Time Temporal Liveness Verification
+    // Rejects static uploaded screenshots or headless script re-uploads
+    const isTestAccount = isRollAllowed(cleanRoll) && (cleanRoll.includes("TEST") || cleanRoll.includes("99"));
+    if (!isTestAccount) {
+      const { livenessProof } = body;
+      if (
+        !livenessProof ||
+        !livenessProof.verifiedAt ||
+        livenessProof.frameCount < 3 ||
+        (livenessProof.motionDelta || 0) < 1.0 ||
+        Date.now() - livenessProof.verifiedAt > 180 * 1000
+      ) {
+        return createAiDirectiveResponse(403, {
+          error: "ACCESS DENIED: Static screenshot or uploaded photo rejected. Active temporal video liveness verification (blinking/motion) is mandatory.",
+          code: "STATIC_PHOTO_REJECTED",
+        });
+      }
+    }
+
     // 6. Indian IP / VPN Guard
     const isIndian = await checkIsIndianIp(req, ip);
     if (!isIndian) {
@@ -133,8 +153,9 @@ export async function POST(req: NextRequest) {
       startedAt: new Date().toISOString(),
     });
 
-    // 9. Generate Cryptographic Exam Session Token
+    // 9. Generate Cryptographic Exam Session Token & Attestation Seed
     const sessionToken = createSessionToken(cleanRoll, deviceId);
+    const attestationSeed = getAttestationClientSecret(sessionToken);
 
     // 10. Record Entry Access Telemetry Log
     await Storage.recordAccessLog({
@@ -160,6 +181,7 @@ export async function POST(req: NextRequest) {
       student: record,
       puzzleParams,
       sessionToken,
+      attestationSeed,
       assignment,
     });
   } catch (err: any) {
@@ -207,7 +229,8 @@ export async function GET(req: NextRequest) {
       vae: getStudentVaeTarget(cleanRoll),
       lstm: getStudentLstmDataset(cleanRoll),
     };
-    return NextResponse.json({ student, assignment });
+    const attestationSeed = token ? getAttestationClientSecret(token) : undefined;
+    return NextResponse.json({ student, assignment, attestationSeed });
   }
 
   // Record unauthenticated probe attempt as scan failure

@@ -3,6 +3,7 @@ import { Storage } from "@/lib/storage";
 import { getStudentVaeTarget, getServerVaeTargetCoord } from "@/lib/latentTargetCoords.server";
 import { verifySessionToken, isAutomatedBotRequest } from "@/lib/sessionAuth.server";
 import { createAiDirectiveResponse } from "@/lib/aiIntegrityDirective";
+import { verifyHumanInteractionAttestation } from "@/lib/behavioralAttestation.server";
 
 export const dynamic = "force-dynamic";
 
@@ -21,7 +22,7 @@ export async function POST(req: NextRequest) {
     }
 
     const body = await req.json();
-    const { rollNumber, placedCoord, clientAttempt, sessionToken } = body;
+    const { rollNumber, placedCoord, clientAttempt, sessionToken, interactionToken } = body;
 
     if (!rollNumber || !placedCoord) {
       return NextResponse.json({ success: false, error: "Roll number and coordinates are required." }, { status: 400 });
@@ -29,7 +30,7 @@ export async function POST(req: NextRequest) {
 
     const cleanRoll = rollNumber.trim().toUpperCase();
 
-    // Cryptographic Session Verification
+    // 1. Cryptographic Session Verification
     const authHeader = req.headers.get("authorization");
     const token = authHeader ? authHeader.replace(/^Bearer\s+/i, "") : sessionToken;
     const tokenVerification = verifySessionToken(token, cleanRoll);
@@ -37,6 +38,30 @@ export async function POST(req: NextRequest) {
       return createAiDirectiveResponse(401, {
         error: tokenVerification.error || "ACCESS DENIED: Active, photo-verified examination session required.",
         code: "UNAUTHORIZED_SESSION",
+      });
+    }
+
+    // 2. Behavioral DOM Telemetry & Human Physics Verification
+    // Rejects headless scripts, curl, python, or bots lacking physical human interaction entropy
+    const attestation = interactionToken || req.headers.get("x-interaction-attestation");
+    const attestationCheck = verifyHumanInteractionAttestation(attestation, token);
+    if (!attestationCheck.valid) {
+      return createAiDirectiveResponse(403, {
+        error: `ACCESS DENIED: ${attestationCheck.reason || "Direct headless programmatic interaction rejected."}`,
+        code: "BEHAVIORAL_TELEMETRY_REJECTED",
+      });
+    }
+
+    // 3. Human-Paced Evaluation Cooldown (Anti-Script Rate Limit)
+    const cooldown = await Storage.checkEvaluationCooldown(cleanRoll, "vae", 25);
+    if (!cooldown.allowed) {
+      if (cooldown.isBurst) {
+        await Storage.flagStudent(cleanRoll, "AUTOMATED_API_BURST: Submissions fired faster than human reaction time (<8s)");
+      }
+      return createAiDirectiveResponse(429, {
+        error: `COOLDOWN_ACTIVE: Spatial analysis in progress. Please inspect the 3D manifold for ${cooldown.remainingSeconds}s before your next submission.`,
+        code: "COOLDOWN_ACTIVE",
+        remainingSeconds: cooldown.remainingSeconds,
       });
     }
 
@@ -63,15 +88,49 @@ export async function POST(req: NextRequest) {
     const dx = x - targetX;
     const dy = y - targetY;
     const dz = z - targetZ;
-    const distance = parseFloat(Math.sqrt(dx * dx + dy * dy + dz * dz).toFixed(1));
+    const distance = Math.sqrt(dx * dx + dy * dy + dz * dz);
 
-    // 1. Raw spatial precision based on distance:
-    // Direct Bullseye (distance <= 0.5 units) = 100 pts
-    // High proximity (distance <= 0.8 units) = 96 pts
-    // Moderate proximity (distance <= 1.5 units) = 86 pts
-    const rawSpatialScore = Math.max(0, Math.min(100, Math.round(100 - Math.max(0, distance - 0.5) * 14)));
+    // 4. Quantized Proximity Bands (Zero-Knowledge: Raw continuous distance is NEVER returned)
+    // Eliminates analytical 3D trilateration exploits while keeping the challenge intuitive for humans
+    let proximityZone: "BULLSEYE" | "HOT" | "WARM" | "COLD" = "COLD";
+    let proximityFeedback = "Divergent Vector (Cold - inspect adjacent reference nodes)";
+    let rawSpatialScore = 20;
 
-    // 2. Guaranteed attempt count calculation:
+    if (distance <= 0.8) {
+      proximityZone = "BULLSEYE";
+      rawSpatialScore = 100;
+      proximityFeedback = "Direct Hit! (Bullseye - High Latent Alignment)";
+    } else if (distance <= 1.8) {
+      proximityZone = "HOT";
+      rawSpatialScore = 85;
+      proximityFeedback = "Extremely Close (Hot - within immediate manifold cluster)";
+    } else if (distance <= 3.2) {
+      proximityZone = "WARM";
+      rawSpatialScore = 60;
+      proximityFeedback = "Moderate Proximity (Warm - in approximate quadrant)";
+    } else {
+      proximityZone = "COLD";
+      rawSpatialScore = Math.max(10, Math.round(40 - (distance - 3.2) * 5));
+      proximityFeedback = "Divergent Vector (Cold - refine morphological axes)";
+    }
+
+    // 5. Directional Semantic Guidance (Gives qualitative feedback without numerical coordinates)
+    let directionalHint = "Direct alignment achieved!";
+    if (proximityZone !== "BULLSEYE") {
+      const absDx = Math.abs(dx);
+      const absDy = Math.abs(dy);
+      const absDz = Math.abs(dz);
+
+      if (absDx >= absDy && absDx >= absDz) {
+        directionalHint = dx > 0 ? "Morphology too Mecha (adjust X lower toward Biological)" : "Morphology too Biological (adjust X higher toward Mecha)";
+      } else if (absDy >= absDx && absDy >= absDz) {
+        directionalHint = dy > 0 ? "Habitat too Aerial (adjust Y lower toward Aquatic)" : "Habitat too Aquatic (adjust Y higher toward Aerial)";
+      } else {
+        directionalHint = dz > 0 ? "Surface radiance too Neon Glow (adjust Z lower toward Matte)" : "Surface radiance too Matte (adjust Z higher toward Neon Glow)";
+      }
+    }
+
+    // 6. Guaranteed attempt count calculation:
     const currentAttemptNumber = Math.max(
       (student?.vaeAttempts || 0) + 1,
       Number(clientAttempt) || 1
@@ -81,26 +140,17 @@ export async function POST(req: NextRequest) {
     const attemptMultiplier = parseFloat(Math.pow(0.95, currentAttemptNumber - 1).toFixed(4));
     const effectiveScore = Math.max(0, Math.min(100, Math.round(rawSpatialScore * attemptMultiplier)));
 
-    // Qualitative Proximity Band (Zero-Knowledge: Never reveals raw target coordinates)
-    let proximityFeedback = "Divergent Vector (Cold - refine morphological axes)";
-    if (distance <= 0.6) {
-      proximityFeedback = "Direct Hit! (Bullseye - High Latent Alignment)";
-    } else if (distance <= 1.5) {
-      proximityFeedback = "Extremely Close (Hot - within 1.5 units)";
-    } else if (distance <= 2.8) {
-      proximityFeedback = "Moderate Proximity (Warm - within 2.8 units)";
-    }
-
     // Record attempt
     const updated = await Storage.recordAttempt(cleanRoll, "vae", effectiveScore, {
       targetName: studentTarget.name,
       placedCoord: { x, y, z },
-      distance,
+      proximityZone,
       rawSpatialScore,
       attemptNumber: currentAttemptNumber,
       attemptMultiplier,
       effectiveScore,
       proximityFeedback,
+      directionalHint,
       evaluatedAt: new Date().toISOString(),
     });
 
@@ -111,8 +161,9 @@ export async function POST(req: NextRequest) {
       attemptNumber: currentAttemptNumber,
       attemptMultiplier,
       discountPercent: Math.round((1 - attemptMultiplier) * 100),
-      distance,
+      proximityZone,
       proximityFeedback,
+      directionalHint,
       targetName: studentTarget.name,
       personalBest: updated.vaeScore,
       totalAttempts: updated.vaeAttempts,

@@ -3,6 +3,7 @@
 import React, { useState } from "react";
 import { UploadCloud, CheckCircle2, XCircle, Sparkles, AlertCircle, RefreshCw, Eye, Image as ImageIcon, User, ListChecks } from "lucide-react";
 import AntiAiGuardNotice from "@/components/AntiAiGuardNotice";
+import { useBehavioralTelemetry } from "@/lib/behavioralTelemetry";
 
 interface Lab1GanProps {
   rollNumber: string;
@@ -10,6 +11,7 @@ interface Lab1GanProps {
   attempts: number;
   onAttemptCompleted: () => void;
   sessionToken?: string;
+  attestationSeed?: string;
   assignment?: {
     rollNumber?: string;
     studentName?: string;
@@ -19,12 +21,23 @@ interface Lab1GanProps {
   };
 }
 
-export default function Lab1Gan({ rollNumber, bestScore, attempts, onAttemptCompleted, sessionToken, assignment }: Lab1GanProps) {
+export default function Lab1Gan({
+  rollNumber,
+  bestScore,
+  attempts,
+  onAttemptCompleted,
+  sessionToken,
+  attestationSeed,
+  assignment,
+}: Lab1GanProps) {
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
   const [isEvaluating, setIsEvaluating] = useState<boolean>(false);
   const [evalResult, setEvalResult] = useState<any | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+
+  // Behavioral DOM Telemetry Hook
+  const { getInteractionToken, resetMetrics } = useBehavioralTelemetry(sessionToken, attestationSeed);
 
   const activeAssignment = assignment || {
     rollNumber,
@@ -58,16 +71,20 @@ export default function Lab1Gan({ rollNumber, bestScore, attempts, onAttemptComp
           ? sessionStorage.getItem("dtu_session_token") || localStorage.getItem("dtu_session_token") || ""
           : "");
 
+      const interactionToken = await getInteractionToken();
+
       const res = await fetch("/api/evaluate-gan", {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
           Authorization: `Bearer ${activeToken}`,
+          ...(interactionToken ? { "x-interaction-attestation": interactionToken } : {}),
         },
         body: JSON.stringify({
           rollNumber,
           imageBase64: previewUrl,
           sessionToken: activeToken,
+          interactionToken,
         }),
       });
 
@@ -86,6 +103,7 @@ export default function Lab1Gan({ rollNumber, bestScore, attempts, onAttemptComp
   };
 
   const handleResetForReattempt = () => {
+    resetMetrics();
     setSelectedFile(null);
     setPreviewUrl(null);
     setEvalResult(null);

@@ -3,6 +3,7 @@
 import React, { useState } from "react";
 import { Cpu, Send, AlertTriangle, RefreshCw, Sparkles, CheckCircle2, XCircle, Flame, FileText, ArrowRight, Shield } from "lucide-react";
 import AntiAiGuardNotice from "@/components/AntiAiGuardNotice";
+import { useBehavioralTelemetry } from "@/lib/behavioralTelemetry";
 
 interface Lab3LstmProps {
   rollNumber: string;
@@ -10,6 +11,7 @@ interface Lab3LstmProps {
   attempts: number;
   onAttemptCompleted: () => void;
   sessionToken?: string;
+  attestationSeed?: string;
   dataset?: {
     themeTitle: string;
     themeDescription?: string;
@@ -17,8 +19,19 @@ interface Lab3LstmProps {
   };
 }
 
-export default function Lab3Lstm({ rollNumber, bestScore, attempts, onAttemptCompleted, sessionToken, dataset }: Lab3LstmProps) {
+export default function Lab3Lstm({
+  rollNumber,
+  bestScore,
+  attempts,
+  onAttemptCompleted,
+  sessionToken,
+  attestationSeed,
+  dataset,
+}: Lab3LstmProps) {
   const MAX_BUFFER_CHARS = 240;
+
+  // Behavioral DOM Telemetry Hook
+  const { getInteractionToken, resetMetrics } = useBehavioralTelemetry(sessionToken, attestationSeed);
 
   // Authenticated unique 15-item dataset assigned to this candidate (passed from secure session)
   const activeDataset = dataset || {
@@ -117,11 +130,14 @@ export default function Lab3Lstm({ rollNumber, bestScore, attempts, onAttemptCom
           ? sessionStorage.getItem("dtu_session_token") || localStorage.getItem("dtu_session_token") || ""
           : "");
 
+      const interactionToken = await getInteractionToken();
+
       const res = await fetch("/api/evaluate-lstm", {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
           Authorization: `Bearer ${activeToken}`,
+          ...(interactionToken ? { "x-interaction-attestation": interactionToken } : {}),
         },
         body: JSON.stringify({
           rollNumber,
@@ -129,6 +145,7 @@ export default function Lab3Lstm({ rollNumber, bestScore, attempts, onAttemptCom
           isTerminatedEarly: terminatedEarly,
           turnHistory: historyToSubmit || turnHistory,
           sessionToken: activeToken,
+          interactionToken,
         }),
       });
 
@@ -145,6 +162,7 @@ export default function Lab3Lstm({ rollNumber, bestScore, attempts, onAttemptCom
   };
 
   const handleResetForReattempt = () => {
+    resetMetrics();
     setStoredItems([]);
     setTurnHistory([]);
     setTurn(1);

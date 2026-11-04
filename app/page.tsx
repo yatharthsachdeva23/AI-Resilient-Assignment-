@@ -18,7 +18,9 @@ export default function StudentPortal() {
   const [deviceId, setDeviceId] = useState("");
   const [capturedPhoto, setCapturedPhoto] = useState<string | null>(null);
   const [isPhotoModalOpen, setIsPhotoModalOpen] = useState(false);
+  const [livenessProof, setLivenessProof] = useState<any | null>(null);
   const [sessionToken, setSessionToken] = useState<string>("");
+  const [attestationSeed, setAttestationSeed] = useState<string>("");
   const [assignmentData, setAssignmentData] = useState<any | null>(null);
 
   const [sessionActive, setSessionActive] = useState(false);
@@ -83,6 +85,9 @@ export default function StudentPortal() {
           sessionStorage.setItem("dtu_session_token", data.sessionToken);
           localStorage.setItem("dtu_session_token", data.sessionToken);
         }
+        if (data.attestationSeed) {
+          setAttestationSeed(data.attestationSeed);
+        }
         setSessionActive(true);
         setStudentProgress(data.student);
       } else if (res.status === 403 && data.error) {
@@ -116,6 +121,7 @@ export default function StudentPortal() {
           studentName: studentName.trim(),
           deviceId,
           photoBase64: capturedPhoto,
+          livenessProof,
         }),
       });
       const data = await res.json();
@@ -125,6 +131,9 @@ export default function StudentPortal() {
           setSessionToken(data.sessionToken);
           sessionStorage.setItem("dtu_session_token", data.sessionToken);
           localStorage.setItem("dtu_session_token", data.sessionToken);
+        }
+        if (data.attestationSeed) {
+          setAttestationSeed(data.attestationSeed);
         }
         if (data.assignment) {
           setAssignmentData(data.assignment);
@@ -165,6 +174,9 @@ export default function StudentPortal() {
       }
       if (data.assignment) {
         setAssignmentData(data.assignment);
+      }
+      if (data.attestationSeed) {
+        setAttestationSeed(data.attestationSeed);
       }
     } catch (e) {
       console.error(e);
@@ -599,6 +611,7 @@ export default function StudentPortal() {
                   attempts={studentProgress?.ganAttempts || 0}
                   onAttemptCompleted={refreshProgress}
                   sessionToken={sessionToken}
+                  attestationSeed={attestationSeed}
                   assignment={assignmentData?.gan}
                 />
               )}
@@ -610,6 +623,7 @@ export default function StudentPortal() {
                   attempts={studentProgress?.vaeAttempts || 0}
                   onAttemptCompleted={refreshProgress}
                   sessionToken={sessionToken}
+                  attestationSeed={attestationSeed}
                   studentTarget={assignmentData?.vae}
                 />
               )}
@@ -621,6 +635,7 @@ export default function StudentPortal() {
                   attempts={studentProgress?.lstmAttempts || 0}
                   onAttemptCompleted={refreshProgress}
                   sessionToken={sessionToken}
+                  attestationSeed={attestationSeed}
                   dataset={assignmentData?.lstm}
                 />
               )}
@@ -633,8 +648,9 @@ export default function StudentPortal() {
       {isPhotoModalOpen && (
         <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-md flex items-center justify-center p-4">
           <WebcamCapture
-            onPhotoConfirmed={(photo) => {
+            onPhotoConfirmed={(photo, proof) => {
               setCapturedPhoto(photo);
+              setLivenessProof(proof);
               setIsPhotoModalOpen(false);
             }}
             onCancel={() => setIsPhotoModalOpen(false)}

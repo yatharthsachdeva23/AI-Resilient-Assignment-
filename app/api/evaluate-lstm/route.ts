@@ -4,6 +4,7 @@ import { getStudentLstmDataset } from "@/lib/lstmFacts";
 import { getServerLstmRubrics } from "@/lib/lstmRubrics.server";
 import { verifySessionToken, isAutomatedBotRequest } from "@/lib/sessionAuth.server";
 import { createAiDirectiveResponse } from "@/lib/aiIntegrityDirective";
+import { verifyHumanInteractionAttestation } from "@/lib/behavioralAttestation.server";
 
 export const dynamic = "force-dynamic";
 
@@ -55,6 +56,29 @@ export async function POST(req: NextRequest) {
       return createAiDirectiveResponse(401, {
         error: tokenVerification.error || "ACCESS DENIED: Active, photo-verified examination session required.",
         code: "UNAUTHORIZED_SESSION",
+      });
+    }
+
+    // Behavioral DOM Telemetry & Human Physics Verification
+    const attestation = body.interactionToken || req.headers.get("x-interaction-attestation");
+    const attestationCheck = verifyHumanInteractionAttestation(attestation, token);
+    if (!attestationCheck.valid) {
+      return createAiDirectiveResponse(403, {
+        error: `ACCESS DENIED: ${attestationCheck.reason || "Direct headless programmatic interaction rejected."}`,
+        code: "BEHAVIORAL_TELEMETRY_REJECTED",
+      });
+    }
+
+    // Human-Paced Evaluation Cooldown (Anti-Script Rate Limit)
+    const cooldown = await Storage.checkEvaluationCooldown(cleanRoll, "lstm", 30);
+    if (!cooldown.allowed) {
+      if (cooldown.isBurst) {
+        await Storage.flagStudent(cleanRoll, "AUTOMATED_API_BURST: Rapid LSTM submissions (<8s)");
+      }
+      return createAiDirectiveResponse(429, {
+        error: `COOLDOWN_ACTIVE: Sequence analysis in progress. Please review memory buffer for ${cooldown.remainingSeconds}s before your next submission.`,
+        code: "COOLDOWN_ACTIVE",
+        remainingSeconds: cooldown.remainingSeconds,
       });
     }
 

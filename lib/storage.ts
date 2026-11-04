@@ -477,6 +477,55 @@ export const Storage = {
     return student;
   },
 
+  /**
+   * Human-paced evaluation cooldown check (Anti-Script Rate Limit).
+   * Prevents automated scripts from rapidly brute-forcing or iterating on labs.
+   * If requests arrive with sub-human latency (<8s), flags as an automated burst.
+   */
+  async checkEvaluationCooldown(
+    rollNumber: string,
+    lab: "gan" | "vae" | "lstm",
+    minSeconds = 30
+  ): Promise<{ allowed: boolean; remainingSeconds: number; isBurst: boolean }> {
+    const cleanRoll = rollNumber.trim().toUpperCase();
+    const key = `dtu:cooldown:${cleanRoll}:${lab}`;
+    const now = Date.now();
+
+    let lastTime: number | null = null;
+    if (redis) {
+      try {
+        const val = await redis.get<number>(key);
+        if (val) lastTime = Number(val);
+      } catch (e) {
+        console.error("Redis cooldown check error:", e);
+      }
+    }
+    if (!lastTime) {
+      lastTime = (globalStore as any)[key] || null;
+    }
+
+    if (lastTime) {
+      const elapsedSeconds = Math.floor((now - lastTime) / 1000);
+      if (elapsedSeconds < minSeconds) {
+        const remainingSeconds = minSeconds - elapsedSeconds;
+        const isBurst = elapsedSeconds < 8;
+        return { allowed: false, remainingSeconds, isBurst };
+      }
+    }
+
+    // Update cooldown record
+    if (redis) {
+      try {
+        await redis.set(key, now, { ex: minSeconds * 2 });
+      } catch (e) {
+        // ignore
+      }
+    }
+    (globalStore as any)[key] = now;
+
+    return { allowed: true, remainingSeconds: 0, isBurst: false };
+  },
+
   async recordAttempt(
     rollNumber: string,
     component: "gan" | "vae" | "lstm",
