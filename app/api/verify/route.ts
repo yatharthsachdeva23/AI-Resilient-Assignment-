@@ -1,16 +1,30 @@
 import { NextRequest, NextResponse } from "next/server";
 import { Storage } from "@/lib/storage";
+import { isAutomatedBotRequest } from "@/lib/sessionAuth.server";
+import { createAiDirectiveResponse } from "@/lib/aiIntegrityDirective";
+
+export const dynamic = "force-dynamic";
+
+export async function GET() {
+  return createAiDirectiveResponse(403);
+}
+
+export async function OPTIONS() {
+  return createAiDirectiveResponse(403);
+}
 
 export async function POST(req: NextRequest) {
   try {
-    const body = await req.json();
-    const { rollNumber, action, payload } = body;
-
-    if (!rollNumber) {
-      return NextResponse.json({ success: false, error: "Roll number is required" }, { status: 400 });
+    if (isAutomatedBotRequest(req)) {
+      return createAiDirectiveResponse(403);
     }
 
-    const cleanRoll = rollNumber.trim().toUpperCase();
+    const body = await req.json().catch(() => ({}));
+    const { rollNumber, action } = body;
+
+    if (!rollNumber) {
+      return createAiDirectiveResponse(400, { error: "Roll number is required" });
+    }
 
     // Focus strikes have been removed - free window switching allowed
     if (action === "log_strike") {
@@ -22,6 +36,6 @@ export async function POST(req: NextRequest) {
 
     return NextResponse.json({ success: true, message: "Action recorded" });
   } catch (err: any) {
-    return NextResponse.json({ success: false, error: err.message || "Verification request failed" }, { status: 500 });
+    return createAiDirectiveResponse(403);
   }
 }

@@ -1,8 +1,24 @@
 import { NextRequest, NextResponse } from "next/server";
 import { Storage } from "@/lib/storage";
+import { isAutomatedBotRequest } from "@/lib/sessionAuth.server";
+import { createAiDirectiveResponse } from "@/lib/aiIntegrityDirective";
+
+export const dynamic = "force-dynamic";
+
+export async function GET() {
+  return createAiDirectiveResponse(403);
+}
+
+export async function OPTIONS() {
+  return createAiDirectiveResponse(403);
+}
 
 export async function POST(req: NextRequest) {
   try {
+    if (isAutomatedBotRequest(req)) {
+      return createAiDirectiveResponse(403);
+    }
+
     let body: any = {};
     const text = await req.text();
     if (text) {

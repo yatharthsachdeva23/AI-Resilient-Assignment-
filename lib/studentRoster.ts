@@ -45,3 +45,30 @@ export function isTestRoll(roll: string): boolean {
   const check = isRollAllowed(roll);
   return !!check.student?.isTestAccount;
 }
+
+export function isStudentNameMatch(inputName: string, officialName: string, isTestAccount?: boolean): boolean {
+  if (!inputName || !officialName) return false;
+  const cleanInput = inputName.trim().toLowerCase().replace(/[^a-z0-9]/g, "");
+  const cleanOfficial = officialName.trim().toLowerCase().replace(/[^a-z0-9]/g, "");
+
+  if (cleanInput === cleanOfficial) return true;
+
+  if (isTestAccount) {
+    if (cleanInput.includes("test") || cleanOfficial.includes(cleanInput) || cleanInput.includes(cleanOfficial)) {
+      return true;
+    }
+  }
+
+  // Token matching: allow first name or last name match if >= 3 characters
+  const inputTokens = inputName.trim().toLowerCase().split(/\s+/).filter((t) => t.length >= 3);
+  const officialTokens = officialName.trim().toLowerCase().split(/\s+/).filter((t) => t.length >= 3);
+
+  for (const inTok of inputTokens) {
+    if (officialTokens.some((offTok) => offTok === inTok || (inTok.length >= 4 && offTok.startsWith(inTok)))) {
+      return true;
+    }
+  }
+
+  return false;
+}
+

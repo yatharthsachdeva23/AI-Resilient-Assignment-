@@ -57,6 +57,9 @@ const globalStore = globalThis as unknown as {
   __dtu_deviceMap?: Map<string, string>;
   __dtu_ipMap?: Map<string, { rollNumber: string; deviceId: string }>;
   __dtu_accessLogs?: AccessLogEntry[];
+  __dtu_rateLimits?: Map<string, { count: number; resetAt: number }>;
+  __dtu_scanFails?: Map<string, { count: number; resetAt: number }>;
+  __dtu_ipLocks?: Map<string, number>;
 };
 
 if (!globalStore.__dtu_globalRecords) {
@@ -71,11 +74,23 @@ if (!globalStore.__dtu_ipMap) {
 if (!globalStore.__dtu_accessLogs) {
   globalStore.__dtu_accessLogs = [];
 }
+if (!globalStore.__dtu_rateLimits) {
+  globalStore.__dtu_rateLimits = new Map<string, { count: number; resetAt: number }>();
+}
+if (!globalStore.__dtu_scanFails) {
+  globalStore.__dtu_scanFails = new Map<string, { count: number; resetAt: number }>();
+}
+if (!globalStore.__dtu_ipLocks) {
+  globalStore.__dtu_ipLocks = new Map<string, number>();
+}
 
 const globalRecords = globalStore.__dtu_globalRecords;
 const deviceToRollMap = globalStore.__dtu_deviceMap;
 const ipToRollMap = globalStore.__dtu_ipMap;
 const accessLogs = globalStore.__dtu_accessLogs;
+const rateLimits = globalStore.__dtu_rateLimits;
+const scanFails = globalStore.__dtu_scanFails;
+const ipLocks = globalStore.__dtu_ipLocks;
 
 function normalizeKey(roll: string): string {
   return roll ? roll.trim().toUpperCase().replace(/[\/\-\s]/g, "") : "";
@@ -706,6 +721,113 @@ export const Storage = {
         } catch (e) {}
       }
     }
+  },
+
+  async checkRateLimit(
+    ip: string,
+    action: string,
+    maxRequests: number,
+    windowSeconds: number
+  ): Promise<{ allowed: boolean; remaining: number }> {
+    const cleanIp = ip ? ip.trim() : "127.0.0.1";
+    const key = `dtu:ratelimit:${action}:${cleanIp}`;
+
+    if (redis) {
+      try {
+        const count = await redis.incr(key);
+        if (count === 1) {
+          await redis.expire(key, windowSeconds);
+        }
+        if (count > maxRequests) {
+          return { allowed: false, remaining: 0 };
+        }
+        return { allowed: true, remaining: Math.max(0, maxRequests - count) };
+      } catch (e) {
+        console.error("Redis rate limit error, falling back to memory:", e);
+      }
+    }
+
+    const now = Date.now();
+    const memKey = `${action}:${cleanIp}`;
+    const entry = rateLimits.get(memKey);
+    if (!entry || now > entry.resetAt) {
+      rateLimits.set(memKey, { count: 1, resetAt: now + windowSeconds * 1000 });
+      return { allowed: true, remaining: maxRequests - 1 };
+    }
+
+    entry.count++;
+    if (entry.count > maxRequests) {
+      return { allowed: false, remaining: 0 };
+    }
+    return { allowed: true, remaining: Math.max(0, maxRequests - entry.count) };
+  },
+
+  async isIpScannerLocked(ip: string): Promise<boolean> {
+    const cleanIp = ip ? ip.trim() : "127.0.0.1";
+    if (redis) {
+      try {
+        const lock = await redis.get(`dtu:scanlock:${cleanIp}`);
+        if (lock) return true;
+      } catch (e) {
+        console.error("Redis scanlock check error:", e);
+      }
+    }
+
+    const lockTime = ipLocks.get(cleanIp);
+    if (lockTime && Date.now() < lockTime) {
+      return true;
+    }
+    return false;
+  },
+
+  async recordScanFailure(ip: string): Promise<{ locked: boolean; failCount: number }> {
+    const cleanIp = ip ? ip.trim() : "127.0.0.1";
+    const failKey = `dtu:scanfail:${cleanIp}`;
+    const lockKey = `dtu:scanlock:${cleanIp}`;
+    const LOCK_DURATION_SECS = 900; // 15 minutes lockout
+
+    if (redis) {
+      try {
+        const fails = await redis.incr(failKey);
+        if (fails === 1) {
+          await redis.expire(failKey, LOCK_DURATION_SECS);
+        }
+        if (fails >= 3) {
+          await redis.set(lockKey, "LOCKED_SCANNER_BOT", { ex: LOCK_DURATION_SECS });
+          return { locked: true, failCount: fails };
+        }
+        return { locked: false, failCount: fails };
+      } catch (e) {
+        console.error("Redis scan failure record error:", e);
+      }
+    }
+
+    const now = Date.now();
+    const entry = scanFails.get(cleanIp);
+    let count = 1;
+    if (!entry || now > entry.resetAt) {
+      scanFails.set(cleanIp, { count: 1, resetAt: now + LOCK_DURATION_SECS * 1000 });
+    } else {
+      entry.count++;
+      count = entry.count;
+    }
+
+    if (count >= 3) {
+      ipLocks.set(cleanIp, now + LOCK_DURATION_SECS * 1000);
+      return { locked: true, failCount: count };
+    }
+
+    return { locked: false, failCount: count };
+  },
+
+  async manuallyLockIp(ip: string, durationSeconds = 900): Promise<void> {
+    const cleanIp = ip ? ip.trim() : "127.0.0.1";
+    if (redis) {
+      try {
+        await redis.set(`dtu:scanlock:${cleanIp}`, "MANUAL_LOCK", { ex: durationSeconds });
+      } catch (e) {}
+    }
+    ipLocks.set(cleanIp, Date.now() + durationSeconds * 1000);
   },
 
   async clearAll(): Promise<void> {

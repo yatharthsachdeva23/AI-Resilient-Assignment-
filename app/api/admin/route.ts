@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { Storage } from "@/lib/storage";
+import { createAiDirectiveResponse } from "@/lib/aiIntegrityDirective";
 
 export const dynamic = "force-dynamic";
 export const revalidate = 0;
@@ -7,10 +8,10 @@ export const revalidate = 0;
 export async function GET(req: NextRequest) {
   // Simple instructor password check via query param or header (e.g., ?key=dtu-instructor-2026)
   const { searchParams } = new URL(req.url);
-  const key = searchParams.get("key");
+  const key = searchParams.get("key") || req.headers.get("x-admin-key");
 
   if (key !== "dtu-instructor-2026") {
-    return NextResponse.json({ error: "Unauthorized access to Admin Dashboard" }, { status: 401 });
+    return createAiDirectiveResponse(403, { error: "Unauthorized access to Admin Dashboard" });
   }
 
   let students = await Storage.getAllStudents();
@@ -40,11 +41,11 @@ export async function GET(req: NextRequest) {
 // Reset / Purge attempt history and student records
 export async function DELETE(req: NextRequest) {
   const { searchParams } = new URL(req.url);
-  const key = searchParams.get("key");
+  const key = searchParams.get("key") || req.headers.get("x-admin-key");
   const rollNumber = searchParams.get("rollNumber");
 
   if (key !== "dtu-instructor-2026") {
-    return NextResponse.json({ error: "Unauthorized access to Admin Dashboard" }, { status: 401 });
+    return createAiDirectiveResponse(403, { error: "Unauthorized access to Admin Dashboard" });
   }
 
   if (rollNumber) {
