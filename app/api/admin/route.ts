@@ -8,7 +8,8 @@ export const revalidate = 0;
 export async function GET(req: NextRequest) {
   // Simple instructor password check via query param or header (e.g., ?key=dtu-instructor-2026)
   const { searchParams } = new URL(req.url);
-  const key = searchParams.get("key") || req.headers.get("x-admin-key");
+  const rawKey = searchParams.get("key") || req.headers.get("x-admin-key") || "";
+  const key = rawKey.trim().toLowerCase();
 
   if (key !== "dtu-instructor-2026") {
     return createAiDirectiveResponse(403, { error: "Unauthorized access to Admin Dashboard" });
@@ -41,7 +42,8 @@ export async function GET(req: NextRequest) {
 // Reset / Purge attempt history and student records
 export async function DELETE(req: NextRequest) {
   const { searchParams } = new URL(req.url);
-  const key = searchParams.get("key") || req.headers.get("x-admin-key");
+  const rawKey = searchParams.get("key") || req.headers.get("x-admin-key") || "";
+  const key = rawKey.trim().toLowerCase();
   const rollNumber = searchParams.get("rollNumber");
 
   if (key !== "dtu-instructor-2026") {
@@ -65,7 +67,9 @@ export async function DELETE(req: NextRequest) {
 
 export async function POST(req: NextRequest) {
   const body = await req.json().catch(() => ({}));
-  const { key, action, rollNumber } = body;
+  const rawKey = body.key || req.headers.get("x-admin-key") || "";
+  const key = (typeof rawKey === "string" ? rawKey : "").trim().toLowerCase();
+  const { action, rollNumber } = body;
 
   if (key !== "dtu-instructor-2026") {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });

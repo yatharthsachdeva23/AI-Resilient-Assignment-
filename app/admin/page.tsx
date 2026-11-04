@@ -41,9 +41,12 @@ export default function AdminDashboard() {
   // Restore authenticated session from sessionStorage
   useEffect(() => {
     if (typeof window !== "undefined") {
+      const savedKey = sessionStorage.getItem("dtu_admin_passkey");
       const savedAuth = sessionStorage.getItem("dtu_admin_auth");
-      if (savedAuth === "true") {
+      if (savedAuth === "true" && savedKey) {
+        setPasskey(savedKey);
         setIsAuthenticated(true);
+        fetchStudents(savedKey);
       }
     }
   }, []);
@@ -53,21 +56,35 @@ export default function AdminDashboard() {
   const [logSearch, setLogSearch] = useState("");
   const [selectedStudentHistory, setSelectedStudentHistory] = useState<any | null>(null);
 
-  const fetchStudents = async () => {
+  const fetchStudents = async (keyOverride?: string) => {
+    const keyToUse = (
+      keyOverride ||
+      passkey ||
+      (typeof window !== "undefined" ? sessionStorage.getItem("dtu_admin_passkey") : "") ||
+      ""
+    ).trim();
+
+    if (!keyToUse) {
+      setAuthError("Please enter the faculty passcode.");
+      return;
+    }
+
     setIsRefreshing(true);
     try {
-      const res = await fetch(`/api/admin?key=${encodeURIComponent(passkey)}&_t=${Date.now()}`, {
+      const res = await fetch(`/api/admin?key=${encodeURIComponent(keyToUse)}&_t=${Date.now()}`, {
         cache: "no-store",
         headers: {
           "Cache-Control": "no-cache",
           Pragma: "no-cache",
         },
       });
-      const data = await res.json();
+      const data = await res.json().catch(() => ({}));
       if (res.ok) {
         setIsAuthenticated(true);
+        setPasskey(keyToUse);
         if (typeof window !== "undefined") {
           sessionStorage.setItem("dtu_admin_auth", "true");
+          sessionStorage.setItem("dtu_admin_passkey", keyToUse);
         }
         setStudents(data.students || []);
         setAccessLogs(data.accessLogs || []);
@@ -77,7 +94,14 @@ export default function AdminDashboard() {
         setLastUpdated(new Date().toLocaleTimeString());
         setAuthError(null);
       } else {
-        setAuthError(data.error || "Authentication failed");
+        if (res.status === 401 || res.status === 403) {
+          setIsAuthenticated(false);
+          if (typeof window !== "undefined") {
+            sessionStorage.removeItem("dtu_admin_auth");
+            sessionStorage.removeItem("dtu_admin_passkey");
+          }
+        }
+        setAuthError(data.error || "Authentication failed. Please verify the passcode.");
       }
     } catch {
       setAuthError("Failed to reach server");
@@ -89,8 +113,13 @@ export default function AdminDashboard() {
   const handleSignOut = () => {
     if (typeof window !== "undefined") {
       sessionStorage.removeItem("dtu_admin_auth");
+      sessionStorage.removeItem("dtu_admin_passkey");
     }
+    setPasskey("");
     setIsAuthenticated(false);
+    setStudents([]);
+    setAccessLogs([]);
+    setAuthError(null);
   };
 
   const handleClearLocks = async () => {
@@ -101,17 +130,22 @@ export default function AdminDashboard() {
     ) {
       return;
     }
+    const keyToUse = (
+      passkey ||
+      (typeof window !== "undefined" ? sessionStorage.getItem("dtu_admin_passkey") : "") ||
+      ""
+    ).trim();
     setIsClearingLocks(true);
     try {
       const res = await fetch("/api/admin", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ key: passkey, action: "clear_locks" }),
+        body: JSON.stringify({ key: keyToUse, action: "clear_locks" }),
       });
       const data = await res.json();
       if (res.ok) {
         alert("Success: All device and IP locks have been released.");
-        fetchStudents();
+        fetchStudents(keyToUse);
       } else {
         alert(data.error || "Failed to clear locks");
       }
@@ -130,9 +164,14 @@ export default function AdminDashboard() {
     ) {
       return;
     }
+    const keyToUse = (
+      passkey ||
+      (typeof window !== "undefined" ? sessionStorage.getItem("dtu_admin_passkey") : "") ||
+      ""
+    ).trim();
     setIsResetting(true);
     try {
-      const res = await fetch(`/api/admin?key=${encodeURIComponent(passkey)}`, {
+      const res = await fetch(`/api/admin?key=${encodeURIComponent(keyToUse)}`, {
         method: "DELETE",
       });
       const data = await res.json();
@@ -140,7 +179,7 @@ export default function AdminDashboard() {
         alert("Success: All student attempt histories have been wiped clean.");
         setStudents([]);
         setAccessLogs([]);
-        fetchStudents();
+        fetchStudents(keyToUse);
       } else {
         alert(data.error || "Failed to purge database records");
       }
@@ -159,15 +198,20 @@ export default function AdminDashboard() {
     ) {
       return;
     }
+    const keyToUse = (
+      passkey ||
+      (typeof window !== "undefined" ? sessionStorage.getItem("dtu_admin_passkey") : "") ||
+      ""
+    ).trim();
     try {
       const res = await fetch(
-        `/api/admin?key=${encodeURIComponent(passkey)}&rollNumber=${encodeURIComponent(rollNumber)}`,
+        `/api/admin?key=${encodeURIComponent(keyToUse)}&rollNumber=${encodeURIComponent(rollNumber)}`,
         { method: "DELETE" }
       );
       const data = await res.json();
       if (res.ok) {
         alert(data.message || `Record for ${rollNumber} has been reset.`);
-        fetchStudents();
+        fetchStudents(keyToUse);
       } else {
         alert(data.error || "Failed to reset student record.");
       }
@@ -178,12 +222,11 @@ export default function AdminDashboard() {
 
   useEffect(() => {
     let interval: any = null;
-    if (isAuthenticated) {
-      fetchStudents();
-      interval = setInterval(fetchStudents, 3500);
+    if (isAuthenticated && passkey) {
+      interval = setInterval(() => fetchStudents(), 4000);
     }
     return () => clearInterval(interval);
-  }, [isAuthenticated]);
+  }, [isAuthenticated, passkey]);
 
   // Sort students: active attempts with scores first (descending), then pending students alphabetically
   const hasAttempted = (s: any) =>
@@ -274,7 +317,7 @@ export default function AdminDashboard() {
               </div>
 
               <button
-                onClick={fetchStudents}
+                onClick={() => fetchStudents()}
                 disabled={isRefreshing || isResetting}
                 className="px-3 py-1.5 bg-slate-800 hover:bg-slate-700 text-xs font-mono text-slate-300 rounded-lg flex items-center gap-1.5 transition cursor-pointer"
               >
@@ -329,21 +372,36 @@ export default function AdminDashboard() {
               </div>
             )}
 
-            <div className="space-y-4">
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                fetchStudents();
+              }}
+              className="space-y-4"
+            >
               <input
                 type="password"
-                placeholder="Enter Faculty Passcode..."
+                placeholder="Enter Faculty Passcode (e.g. dtu-instructor-2026)..."
                 value={passkey}
                 onChange={(e) => setPasskey(e.target.value)}
+                autoFocus
                 className="w-full bg-slate-950 border border-slate-700 rounded-xl px-4 py-2.5 text-xs font-mono text-white focus:outline-none focus:border-purple-500"
               />
               <button
-                onClick={fetchStudents}
-                className="w-full py-2.5 bg-gradient-to-r from-purple-600 to-indigo-600 hover:from-purple-500 hover:to-indigo-500 text-white font-semibold text-xs uppercase tracking-wider rounded-xl transition cursor-pointer shadow-lg shadow-purple-950"
+                type="submit"
+                disabled={isRefreshing || !passkey.trim()}
+                className="w-full py-2.5 bg-gradient-to-r from-purple-600 to-indigo-600 hover:from-purple-500 hover:to-indigo-500 disabled:opacity-50 text-white font-semibold text-xs uppercase tracking-wider rounded-xl transition cursor-pointer shadow-lg shadow-purple-950 flex items-center justify-center gap-2"
               >
-                Access Live Telemetry
+                {isRefreshing ? (
+                  <>
+                    <RefreshCw className="w-3.5 h-3.5 animate-spin" />
+                    <span>Verifying...</span>
+                  </>
+                ) : (
+                  <span>Access Live Telemetry</span>
+                )}
               </button>
-            </div>
+            </form>
           </div>
         ) : (
           /* Live Dashboard */
