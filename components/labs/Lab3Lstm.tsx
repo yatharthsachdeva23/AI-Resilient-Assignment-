@@ -85,6 +85,21 @@ export default function Lab3Lstm({
     if (!currentInput.trim() || isTerminated || isEvaluating) return;
 
     const newAddition = currentInput.trim();
+
+    // Anti-Padding Guardrail: Reject repetitive dummy tokens (e.g., "a a a a" or "the the")
+    // used to artificially sacrifice stop-words and circumvent recurrent forget gates
+    if (/\b(\w+)(\s+\1){1,}/i.test(newAddition)) {
+      alert("⚠️ Security Guardrail: Repetitive dummy padding tokens are rejected by the recurrent cell. Please enter a natural, concise distilled phrase.");
+      return;
+    }
+
+    const inputWords = newAddition.split(/\s+/).filter(Boolean);
+    const shortWords = inputWords.filter((w) => w.length <= 2);
+    if (shortWords.length >= 3 && shortWords.length / inputWords.length >= 0.5) {
+      alert("⚠️ Security Guardrail: Artificial token padding detected. Stop-word sacrifice sequences cannot be used to bypass recurrent decay.");
+      return;
+    }
+
     setCurrentInput("");
 
     // 1. Trigger Recurrent Forget Step: Every previously stored item loses 1 word!

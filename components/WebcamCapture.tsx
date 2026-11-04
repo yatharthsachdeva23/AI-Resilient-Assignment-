@@ -1,80 +1,91 @@
 "use client";
 
-import React, { useRef, useState, useEffect } from "react";
-import { Camera, RefreshCw, CheckCircle2, AlertCircle, ShieldAlert } from "lucide-react";
+import React, { useRef, useState, useEffect, useCallback } from "react";
+import { Camera, RefreshCw, CheckCircle2, AlertCircle, ShieldAlert, X } from "lucide-react";
 
 interface WebcamCaptureProps {
   onPhotoConfirmed: (base64Photo: string, livenessProof?: any) => void;
   onCancel?: () => void;
 }
 
-export default function WebcamCapture({ onPhotoConfirmed }: WebcamCaptureProps) {
+export default function WebcamCapture({ onPhotoConfirmed, onCancel }: WebcamCaptureProps) {
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const streamRef = useRef<MediaStream | null>(null);
+
   const [stream, setStream] = useState<MediaStream | null>(null);
   const [photo, setPhoto] = useState<string | null>(null);
   const [livenessProof, setLivenessProof] = useState<any | null>(null);
   const [isCapturingLiveness, setIsCapturingLiveness] = useState(false);
+  const [livenessStep, setLivenessStep] = useState<number>(0);
   const [livenessStage, setLivenessStage] = useState<string>("");
   const [error, setError] = useState<string | null>(null);
   const [isPermissionGranted, setIsPermissionGranted] = useState(false);
   const [isVideoPlaying, setIsVideoPlaying] = useState(false);
 
-  useEffect(() => {
-    let activeStream: MediaStream | null = null;
-    let isCancelled = false;
+  // Initialize and attach camera stream
+  const initCamera = useCallback(async () => {
+    setError(null);
+    setIsPermissionGranted(false);
+    setIsVideoPlaying(false);
 
-    async function startCamera() {
-      setError(null);
+    try {
+      if (streamRef.current) {
+        streamRef.current.getTracks().forEach((track) => track.stop());
+        streamRef.current = null;
+      }
+
+      const s = await navigator.mediaDevices.getUserMedia({
+        video: {
+          width: { ideal: 640 },
+          height: { ideal: 480 },
+          facingMode: "user",
+        },
+        audio: false,
+      });
+
+      streamRef.current = s;
+      setStream(s);
+      setIsPermissionGranted(true);
+
+      if (videoRef.current) {
+        videoRef.current.srcObject = s;
+        videoRef.current.onplaying = () => setIsVideoPlaying(true);
+        videoRef.current.onloadedmetadata = () => {
+          videoRef.current?.play().catch(() => {});
+          setIsVideoPlaying(true);
+        };
+      }
+    } catch (err: any) {
+      console.error("Webcam access error:", err);
       setIsPermissionGranted(false);
       setIsVideoPlaying(false);
-
-      try {
-        const s = await navigator.mediaDevices.getUserMedia({
-          video: {
-            width: { ideal: 640 },
-            height: { ideal: 480 },
-            facingMode: "user",
-          },
-          audio: false,
-        });
-
-        if (isCancelled) {
-          s.getTracks().forEach((track) => track.stop());
-          return;
-        }
-
-        activeStream = s;
-        setStream(s);
-        setIsPermissionGranted(true);
-
-        if (videoRef.current) {
-          videoRef.current.srcObject = s;
-          videoRef.current.onplaying = () => {
-            if (!isCancelled) setIsVideoPlaying(true);
-          };
-          videoRef.current.onloadedmetadata = () => {
-            videoRef.current?.play().catch(() => {});
-            if (!isCancelled) setIsVideoPlaying(true);
-          };
-        }
-      } catch (err: any) {
-        console.error("Webcam access error:", err);
-        setIsPermissionGranted(false);
-        setIsVideoPlaying(false);
-        setError("Camera permission denied or camera unavailable. Please click 'Allow' in your browser address bar to grant camera access.");
-      }
+      setError(
+        "Camera permission denied or camera unavailable. Please click 'Allow' in your browser address bar to grant camera access."
+      );
     }
+  }, []);
 
-    startCamera();
+  useEffect(() => {
+    initCamera();
 
     return () => {
-      isCancelled = true;
-      if (activeStream) {
-        activeStream.getTracks().forEach((track) => track.stop());
+      if (streamRef.current) {
+        streamRef.current.getTracks().forEach((track) => track.stop());
+        streamRef.current = null;
       }
     };
-  }, []);
+  }, [initCamera]);
+
+  // When switching back from photo view to live camera, make sure video continues playing
+  useEffect(() => {
+    if (!photo && streamRef.current && videoRef.current) {
+      if (!videoRef.current.srcObject) {
+        videoRef.current.srcObject = streamRef.current;
+      }
+      videoRef.current.play().catch(() => {});
+    }
+  }, [photo]);
 
   const handleCapture = async () => {
     if (!videoRef.current || !isVideoPlaying || isCapturingLiveness) return;
@@ -91,7 +102,7 @@ export default function WebcamCapture({ onPhotoConfirmed }: WebcamCaptureProps) 
     const canvas = canvasRef.current || document.createElement("canvas");
     canvas.width = video.videoWidth || 640;
     canvas.height = video.videoHeight || 480;
-    const ctx = canvas.getContext("2d");
+    const ctx = canvas.getContext("2d", { willReadFrequently: true });
     if (!ctx) {
       setIsCapturingLiveness(false);
       return;
@@ -111,86 +122,136 @@ export default function WebcamCapture({ onPhotoConfirmed }: WebcamCaptureProps) 
       };
     };
 
-    // Step 1: Capture Baseline Frame
-    setLivenessStage("Step 1/3: Baseline frame (Look at camera)...");
-    const frame1 = grabFrame();
+    try {
+      // Step 1: Capture Baseline Frame
+      setLivenessStep(1);
+      setLivenessStage("Step 1/3: Baseline frame (Look directly at camera)...");
+      const frame1 = grabFrame();
 
-    // Check brightness on frame 1
-    let hasLight = false;
-    for (let i = 0; i < frame1.imgData.data.length; i += 40) {
-      if (frame1.imgData.data[i] > 18 || frame1.imgData.data[i + 1] > 18 || frame1.imgData.data[i + 2] > 18) {
-        hasLight = true;
-        break;
+      // Check brightness on frame 1
+      let hasLight = false;
+      for (let i = 0; i < frame1.imgData.data.length; i += 40) {
+        if (
+          frame1.imgData.data[i] > 18 ||
+          frame1.imgData.data[i + 1] > 18 ||
+          frame1.imgData.data[i + 2] > 18
+        ) {
+          hasLight = true;
+          break;
+        }
       }
-    }
-    if (!hasLight) {
-      setError("Dark or black frame captured! Please make sure your camera shutter is open and your face is illuminated.");
+      if (!hasLight) {
+        setError(
+          "Dark or black frame captured! Please make sure your camera shutter is open and your face is illuminated."
+        );
+        setIsCapturingLiveness(false);
+        setLivenessStep(0);
+        setLivenessStage("");
+        return;
+      }
+
+      // Step 2: Prompt micro-motion / blink and capture after 650ms
+      await new Promise((r) => setTimeout(r, 650));
+      setLivenessStep(2);
+      setLivenessStage("Step 2/3: Live micro-movement check (Blink or slight smile)...");
+      const frame2 = grabFrame();
+
+      // Step 3: Capture third frame after 650ms
+      await new Promise((r) => setTimeout(r, 650));
+      setLivenessStep(3);
+      setLivenessStage("Step 3/3: Confirming physical continuity & presence...");
+      const frame3 = grabFrame();
+
+      // Compute actual client pixel delta across the 3 physical frames
+      let totalDiff = 0;
+      let sampleCount = 0;
+      for (let i = 0; i < frame1.imgData.data.length; i += 48) {
+        const d1 = Math.abs(frame1.imgData.data[i] - frame2.imgData.data[i]);
+        const d2 = Math.abs(frame2.imgData.data[i] - frame3.imgData.data[i]);
+        totalDiff += (d1 + d2) / 2;
+        sampleCount++;
+      }
+      const avgMotionDelta = totalDiff / sampleCount;
+
+      // Real human camera stream has micro-saccades, sensor noise, breathing (delta >= 0.8)
+      if (avgMotionDelta < 0.6) {
+        setError(
+          "Static image or frozen camera stream detected! Live physical motion (natural breathing or blinking) is required."
+        );
+        setIsCapturingLiveness(false);
+        setLivenessStep(0);
+        setLivenessStage("");
+        return;
+      }
+
+      // Store authentic proof containing all 3 actual temporal frames
+      const proof = {
+        verifiedAt: Date.now(),
+        frameCount: 3,
+        motionDelta: parseFloat(avgMotionDelta.toFixed(2)),
+        frames: [frame1.dataUrl, frame2.dataUrl, frame3.dataUrl],
+      };
+
+      setPhoto(frame1.dataUrl);
+      setLivenessProof(proof);
+    } catch (e: any) {
+      console.error("Liveness capture error:", e);
+      setError("Camera capture failed. Please try again.");
+    } finally {
       setIsCapturingLiveness(false);
+      setLivenessStep(0);
       setLivenessStage("");
-      return;
     }
-
-    // Step 2: Prompt blink/micro-motion and wait 700ms
-    await new Promise((r) => setTimeout(r, 700));
-    setLivenessStage("Step 2/3: Live motion check (Blink or smile)...");
-    const frame2 = grabFrame();
-
-    // Step 3: Wait 700ms and confirm presence
-    await new Promise((r) => setTimeout(r, 700));
-    setLivenessStage("Step 3/3: Confirming physical presence...");
-    const frame3 = grabFrame();
-
-    // Compute pixel delta between frames to detect frozen / static screenshot re-uploading
-    let totalDiff = 0;
-    let sampleCount = 0;
-    for (let i = 0; i < frame1.imgData.data.length; i += 48) {
-      const d1 = Math.abs(frame1.imgData.data[i] - frame2.imgData.data[i]);
-      const d2 = Math.abs(frame2.imgData.data[i] - frame3.imgData.data[i]);
-      totalDiff += (d1 + d2) / 2;
-      sampleCount++;
-    }
-    const avgMotionDelta = totalDiff / sampleCount;
-
-    // A static screenshot or virtual camera replay has avgMotionDelta near 0 (< 1.2)
-    // A live human with micro-saccades, breathing, and blinking has delta >= 1.5
-    if (avgMotionDelta < 1.0) {
-      setError("Static image or frozen camera stream detected! Live physical motion or blinking is required for examination proctoring.");
-      setIsCapturingLiveness(false);
-      setLivenessStage("");
-      return;
-    }
-
-    const proof = {
-      verifiedAt: Date.now(),
-      frameCount: 3,
-      motionDelta: parseFloat(avgMotionDelta.toFixed(2)),
-      temporalHash: Math.random().toString(36).substring(2, 10),
-    };
-
-    setPhoto(frame1.dataUrl);
-    setLivenessProof(proof);
-    setIsCapturingLiveness(false);
-    setLivenessStage("");
   };
 
   const handleRetake = () => {
     setPhoto(null);
     setLivenessProof(null);
     setError(null);
+    setLivenessStep(0);
     setLivenessStage("");
+
+    // Make sure live video feed plays smoothly immediately
+    if (videoRef.current) {
+      if (streamRef.current && !videoRef.current.srcObject) {
+        videoRef.current.srcObject = streamRef.current;
+      }
+      videoRef.current.play().catch(() => {});
+    }
   };
 
   const handleConfirm = () => {
     if (photo && livenessProof) {
-      if (stream) {
-        stream.getTracks().forEach((track) => track.stop());
+      if (streamRef.current) {
+        streamRef.current.getTracks().forEach((track) => track.stop());
+        streamRef.current = null;
       }
       onPhotoConfirmed(photo, livenessProof);
     }
   };
 
+  const handleClose = () => {
+    if (streamRef.current) {
+      streamRef.current.getTracks().forEach((track) => track.stop());
+      streamRef.current = null;
+    }
+    if (onCancel) onCancel();
+  };
+
   return (
-    <div className="bg-slate-900 border border-slate-800 rounded-3xl p-6 max-w-md w-full mx-auto text-center shadow-2xl">
+    <div className="relative bg-slate-900 border border-slate-800 rounded-3xl p-6 max-w-md w-full mx-auto text-center shadow-2xl">
+      {/* Optional Cancel/Close Button */}
+      {onCancel && (
+        <button
+          onClick={handleClose}
+          type="button"
+          className="absolute top-4 right-4 text-slate-400 hover:text-white p-1 rounded-lg hover:bg-slate-800 transition cursor-pointer"
+          title="Close camera modal"
+        >
+          <X className="w-5 h-5" />
+        </button>
+      )}
+
       <div className="w-12 h-12 rounded-2xl bg-cyan-950 border border-cyan-500/40 text-cyan-400 flex items-center justify-center mx-auto mb-3">
         <Camera className="w-6 h-6" />
       </div>
@@ -200,47 +261,65 @@ export default function WebcamCapture({ onPhotoConfirmed }: WebcamCaptureProps) 
       </p>
 
       {error ? (
-        <div className="p-4 bg-red-950/60 border border-red-500/50 rounded-xl text-xs text-red-300 font-mono flex items-start gap-2 mb-4 text-left">
+        <div className="p-3.5 bg-red-950/60 border border-red-500/50 rounded-xl text-xs text-red-300 font-mono flex items-start gap-2 mb-4 text-left">
           <AlertCircle className="w-4 h-4 text-red-400 shrink-0 mt-0.5" />
           <span>{error}</span>
         </div>
       ) : null}
 
+      {/* Main Viewport Container */}
       <div className="relative w-full aspect-[4/3] bg-black rounded-2xl overflow-hidden border border-slate-800 mb-4 shadow-inner flex items-center justify-center">
-        {!photo ? (
-          <>
-            <video
-              ref={videoRef}
-              autoPlay
-              playsInline
-              muted
-              className="w-full h-full object-cover scale-x-[-1]"
-            />
-            {!isVideoPlaying && !error && (
-              <div className="absolute inset-0 bg-slate-950/90 flex flex-col items-center justify-center p-6 text-center z-10 space-y-3">
-                <RefreshCw className="w-8 h-8 text-cyan-400 animate-spin" />
-                <div className="text-xs font-mono text-slate-300">
-                  Requesting camera permission...
-                </div>
-                <p className="text-[11px] text-slate-500 max-w-xs">
-                  Please click <strong>&quot;Allow&quot;</strong> on the camera prompt in your browser address bar.
-                </p>
-              </div>
-            )}
-          </>
-        ) : (
+        {/* The video element remains ALWAYS mounted in the DOM to prevent stream detachment on retake */}
+        <video
+          ref={videoRef}
+          autoPlay
+          playsInline
+          muted
+          className={`w-full h-full object-cover scale-x-[-1] ${photo ? "hidden" : "block"}`}
+        />
+
+        {/* Live Video Loading Spinner */}
+        {!isVideoPlaying && !photo && !error && (
+          <div className="absolute inset-0 bg-slate-950/90 flex flex-col items-center justify-center p-6 text-center z-10 space-y-3">
+            <RefreshCw className="w-8 h-8 text-cyan-400 animate-spin" />
+            <div className="text-xs font-mono text-slate-300">
+              Requesting camera permission...
+            </div>
+            <p className="text-[11px] text-slate-500 max-w-xs">
+              Please click <strong>&quot;Allow&quot;</strong> on the camera prompt in your browser address bar.
+            </p>
+          </div>
+        )}
+
+        {/* Frozen Preview of Captured Photo */}
+        {photo && (
           <img src={photo} alt="Student Snapshot" className="w-full h-full object-cover" />
         )}
 
-        {/* Liveness Motion Verification Overlay */}
+        {/* Liveness Motion Verification Active Overlay */}
         {isCapturingLiveness && (
-          <div className="absolute inset-0 bg-slate-950/90 backdrop-blur-sm flex flex-col items-center justify-center p-6 text-center z-20 space-y-3">
+          <div className="absolute inset-0 bg-slate-950/92 backdrop-blur-sm flex flex-col items-center justify-center p-6 text-center z-20 space-y-3.5">
             <RefreshCw className="w-8 h-8 text-cyan-400 animate-spin" />
             <div className="text-xs font-mono font-bold text-cyan-300">
               {livenessStage}
             </div>
+
+            {/* Step Indicators */}
+            <div className="flex items-center gap-2 pt-1">
+              {[1, 2, 3].map((step) => (
+                <div
+                  key={step}
+                  className={`w-2.5 h-2.5 rounded-full transition-all duration-300 ${
+                    livenessStep >= step
+                      ? "bg-cyan-400 ring-2 ring-cyan-500/50 scale-110"
+                      : "bg-slate-700"
+                  }`}
+                />
+              ))}
+            </div>
+
             <p className="text-[11px] text-slate-400 max-w-xs">
-              Capturing 3-frame micro-motion sequence to verify live physical presence.
+              Analyzing 3-frame micro-motion &amp; facial continuity to verify authentic physical presence.
             </p>
           </div>
         )}
@@ -258,13 +337,13 @@ export default function WebcamCapture({ onPhotoConfirmed }: WebcamCaptureProps) 
 
       {/* Liveness Confirmed Badge */}
       {photo && livenessProof && (
-        <div className="mb-4 px-3 py-1.5 rounded-xl bg-emerald-950/80 border border-emerald-500/50 text-emerald-300 text-xs font-mono flex items-center justify-center gap-1.5">
+        <div className="mb-4 px-3 py-1.5 rounded-xl bg-emerald-950/80 border border-emerald-500/50 text-emerald-300 text-xs font-mono flex items-center justify-center gap-1.5 shadow-sm">
           <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400" />
-          <span>Live Presence Confirmed (&Delta; Motion: {livenessProof.motionDelta})</span>
+          <span>Live Presence Verified (3 Physical Video Frames Captured)</span>
         </div>
       )}
 
-      {/* Action Controls - Capture button ONLY renders when camera permission is granted & video is active */}
+      {/* Action Controls */}
       <div className="flex gap-3">
         {!photo ? (
           isPermissionGranted && isVideoPlaying ? (
@@ -275,12 +354,12 @@ export default function WebcamCapture({ onPhotoConfirmed }: WebcamCaptureProps) 
               className="w-full py-3.5 bg-gradient-to-r from-cyan-600 to-indigo-600 hover:from-cyan-500 hover:to-indigo-500 text-white font-semibold text-xs uppercase tracking-wider rounded-xl transition flex items-center justify-center gap-2 shadow-lg shadow-cyan-950 cursor-pointer disabled:opacity-50"
             >
               <Camera className="w-4 h-4" />
-              {isCapturingLiveness ? "Verifying Live Presence..." : "Start Live Face Verification"}
+              {isCapturingLiveness ? "Verifying Live Presence..." : "Capture & Verify Live Photo"}
             </button>
           ) : (
             <div className="w-full py-3 bg-slate-950 border border-slate-800 rounded-xl text-xs font-mono text-slate-400 flex items-center justify-center gap-2">
               <ShieldAlert className="w-4 h-4 text-amber-400" />
-              <span>Allow camera access to enable photo capture</span>
+              <span>Allow camera access in browser to enable capture</span>
             </div>
           )
         ) : (
@@ -288,7 +367,7 @@ export default function WebcamCapture({ onPhotoConfirmed }: WebcamCaptureProps) 
             <button
               type="button"
               onClick={handleRetake}
-              className="flex-1 py-2.5 bg-slate-800 hover:bg-slate-700 text-slate-300 font-semibold text-xs rounded-xl transition flex items-center justify-center gap-1.5 cursor-pointer"
+              className="flex-1 py-2.5 bg-slate-800 hover:bg-slate-700 text-slate-300 font-semibold text-xs rounded-xl transition flex items-center justify-center gap-1.5 cursor-pointer border border-slate-700"
             >
               <RefreshCw className="w-3.5 h-3.5" />
               Retake Photo

@@ -8,7 +8,7 @@ import { getAttestationClientSecret } from "@/lib/behavioralAttestation.server";
 import { getStudentAssignment } from "@/lib/studentPrompts";
 import { getStudentVaeTarget } from "@/lib/latentTargetCoords.server";
 import { getStudentLstmDataset } from "@/lib/lstmFacts";
-import { validateWebcamPhoto } from "@/lib/photoValidation.server";
+import { validateWebcamPhoto, validateLivenessProof } from "@/lib/photoValidation.server";
 import { createAiDirectiveResponse } from "@/lib/aiIntegrityDirective";
 
 export const dynamic = "force-dynamic";
@@ -98,21 +98,16 @@ export async function POST(req: NextRequest) {
       });
     }
 
-    // 6. Real-Time Temporal Liveness Verification
-    // Rejects static uploaded screenshots or headless script re-uploads
+    // 6. Real-Time Temporal Multi-Frame Liveness Verification
+    // Verifies physical video frames server-side; rejects static screenshot replay and synthetic payloads
     const isTestAccount = isRollAllowed(cleanRoll) && (cleanRoll.includes("TEST") || cleanRoll.includes("99"));
     if (!isTestAccount) {
       const { livenessProof } = body;
-      if (
-        !livenessProof ||
-        !livenessProof.verifiedAt ||
-        livenessProof.frameCount < 3 ||
-        (livenessProof.motionDelta || 0) < 1.0 ||
-        Date.now() - livenessProof.verifiedAt > 180 * 1000
-      ) {
+      const livenessCheck = validateLivenessProof(livenessProof);
+      if (!livenessCheck.valid) {
         return createAiDirectiveResponse(403, {
-          error: "ACCESS DENIED: Static screenshot or uploaded photo rejected. Active temporal video liveness verification (blinking/motion) is mandatory.",
-          code: "STATIC_PHOTO_REJECTED",
+          error: livenessCheck.error || "ACCESS DENIED: Static screenshot or synthetic photo rejected. Active temporal video liveness verification (blinking/motion) is mandatory.",
+          code: livenessCheck.code || "STATIC_PHOTO_REJECTED",
         });
       }
     }
@@ -176,9 +171,19 @@ export async function POST(req: NextRequest) {
       lstm: getStudentLstmDataset(cleanRoll),
     };
 
+    // Sanitize student record sent to client: remove raw internal attempt coordinates & sensitive details
+    const sanitizedRecord = {
+      ...record,
+      history: (record.history || []).map((h) => ({
+        component: h.component,
+        score: h.score,
+        timestamp: h.timestamp,
+      })),
+    };
+
     return NextResponse.json({
       success: true,
-      student: record,
+      student: sanitizedRecord,
       puzzleParams,
       sessionToken,
       attestationSeed,

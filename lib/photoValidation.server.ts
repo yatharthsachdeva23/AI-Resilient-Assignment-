@@ -167,3 +167,98 @@ export function validateWebcamPhoto(photoBase64: string | null | undefined): Pho
     stdDev,
   };
 }
+
+export interface LivenessValidationResult {
+  valid: boolean;
+  error?: string;
+  code?: string;
+  frameCount?: number;
+  byteVariance?: number;
+}
+
+/**
+ * Validates real multi-frame video liveness server-side.
+ * Rejects:
+ * 1. Missing or forged JSON objects without real images.
+ * 2. Static duplicate frames (submitting the exact same photo 3 times).
+ * 3. Expired or non-JPEG frames.
+ */
+export function validateLivenessProof(proof: any): LivenessValidationResult {
+  if (!proof || typeof proof !== "object") {
+    return {
+      valid: false,
+      error: "Active video liveness proof is required. Please capture a live verification sequence.",
+      code: "MISSING_LIVENESS_PROOF",
+    };
+  }
+
+  const { frames, verifiedAt } = proof;
+
+  if (!Array.isArray(frames) || frames.length < 2) {
+    return {
+      valid: false,
+      error: "Multi-frame liveness verification failed: Incomplete temporal frame sequence received.",
+      code: "INSUFFICIENT_FRAMES",
+    };
+  }
+
+  // Freshness check: proof must be within last 180 seconds
+  if (!verifiedAt || Date.now() - verifiedAt > 180 * 1000 || verifiedAt > Date.now() + 5000) {
+    return {
+      valid: false,
+      error: "Liveness sequence expired. Please capture a fresh identity snapshot.",
+      code: "EXPIRED_LIVENESS_PROOF",
+    };
+  }
+
+  // Validate each frame as authentic JPEG
+  const buffers: Buffer[] = [];
+  for (let i = 0; i < frames.length; i++) {
+    const frame = frames[i];
+    const check = validateWebcamPhoto(frame);
+    if (!check.valid) {
+      return {
+        valid: false,
+        error: `Temporal Frame #${i + 1} validation failed: ${check.error}`,
+        code: "INVALID_TEMPORAL_FRAME",
+      };
+    }
+    const clean = frame.replace(/^data:image\/\w+;base64,/, "");
+    buffers.push(Buffer.from(clean, "base64"));
+  }
+
+  // Anti-Replay: Check if frames are identical copies of each other
+  for (let i = 0; i < buffers.length - 1; i++) {
+    for (let j = i + 1; j < buffers.length; j++) {
+      if (buffers[i].equals(buffers[j])) {
+        return {
+          valid: false,
+          error: "Static photo replay detected! Duplicate identical frames submitted in liveness check.",
+          code: "DUPLICATE_FRAMES_DETECTED",
+        };
+      }
+    }
+  }
+
+  // Verify natural temporal variance: In authentic human camera streams over 1-2s,
+  // byte lengths vary slightly (0.3% - 30%) due to camera sensor noise, micro-saccades, and compression.
+  let totalLengthDiff = 0;
+  for (let i = 0; i < buffers.length - 1; i++) {
+    totalLengthDiff += Math.abs(buffers[i].length - buffers[i + 1].length);
+  }
+  const avgDiff = totalLengthDiff / (buffers.length - 1);
+
+  if (avgDiff === 0) {
+    return {
+      valid: false,
+      error: "Static screenshot replay detected: Zero frame-to-frame entropy variance.",
+      code: "ZERO_FRAME_VARIANCE",
+    };
+  }
+
+  return {
+    valid: true,
+    frameCount: buffers.length,
+    byteVariance: avgDiff,
+  };
+}
