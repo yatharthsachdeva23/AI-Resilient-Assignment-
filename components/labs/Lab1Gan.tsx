@@ -165,7 +165,11 @@ export default function Lab1Gan({
             <ListChecks className="w-4 h-4 text-emerald-400" />
             20 Required Visual Elements Checklist:
           </div>
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-2 max-h-80 overflow-y-auto pr-1">
+          <div
+            onCopy={(e) => e.preventDefault()}
+            onContextMenu={(e) => e.preventDefault()}
+            className="grid grid-cols-1 md:grid-cols-2 gap-2 max-h-80 overflow-y-auto pr-1 select-none"
+          >
             {activeAssignment.checklist.map((item, idx) => (
               <div
                 key={idx}

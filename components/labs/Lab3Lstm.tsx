@@ -301,7 +301,11 @@ export default function Lab3Lstm({
             </div>
 
             {/* Verbose Text provided to candidate (keywords are NOT revealed) */}
-            <div className="p-3.5 bg-slate-900/90 rounded-xl border border-slate-800 text-xs text-slate-200 leading-relaxed font-sans italic border-l-2 border-l-cyan-500">
+            <div
+              onCopy={(e) => e.preventDefault()}
+              onContextMenu={(e) => e.preventDefault()}
+              className="p-3.5 bg-slate-900/90 rounded-xl border border-slate-800 text-xs text-slate-200 leading-relaxed font-sans italic border-l-2 border-l-cyan-500 select-none"
+            >
               &quot;{currentStoryItem ? currentStoryItem.verboseText : "Loading mission intelligence report..."}&quot;
             </div>
 
@@ -320,6 +324,13 @@ export default function Lab3Lstm({
                 placeholder="Type your distilled point to store into memory..."
                 value={currentInput}
                 onChange={(e) => setCurrentInput(e.target.value)}
+                onPaste={(e) => {
+                  const pasted = e.clipboardData?.getData("text") || "";
+                  if (pasted.length > 25) {
+                    e.preventDefault();
+                    alert("⚠️ Institutional Security Guardrail: External clipboard pasting into the recurrent cell is restricted. Please type your distilled point manually to demonstrate human cognitive synthesis.");
+                  }
+                }}
                 className="w-full bg-slate-950 border border-slate-700 rounded-xl px-4 py-3 text-xs text-white focus:outline-none focus:border-emerald-500 placeholder:text-slate-600"
               />
               <button

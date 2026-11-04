@@ -8,6 +8,8 @@ export interface BehavioralMetrics {
   curvatureSum: number;
   timeSpanMs: number;
   clickCount: number;
+  tabSwitches: number;
+  pasteEvents: number;
 }
 
 // Lightweight client-side HMAC-SHA256 using Web Crypto API
@@ -49,6 +51,8 @@ export function useBehavioralTelemetry(sessionToken?: string, attestationSeed?: 
     curvatureSum: 0,
     timeSpanMs: 0,
     clickCount: 0,
+    tabSwitches: 0,
+    pasteEvents: 0,
   });
 
   const lastPosRef = useRef<{ x: number; y: number; time: number } | null>(null);
@@ -63,6 +67,8 @@ export function useBehavioralTelemetry(sessionToken?: string, attestationSeed?: 
       curvatureSum: 0,
       timeSpanMs: 0,
       clickCount: 0,
+      tabSwitches: 0,
+      pasteEvents: 0,
     };
     lastPosRef.current = null;
     prevAngleRef.current = null;
@@ -103,12 +109,26 @@ export function useBehavioralTelemetry(sessionToken?: string, attestationSeed?: 
       metricsRef.current.clickCount += 1;
     };
 
+    const handleVisibilityChange = () => {
+      if (typeof document !== "undefined" && document.visibilityState === "hidden") {
+        metricsRef.current.tabSwitches += 1;
+      }
+    };
+
+    const handlePaste = () => {
+      metricsRef.current.pasteEvents += 1;
+    };
+
     window.addEventListener("mousemove", handleMouseMove, { passive: true });
     window.addEventListener("click", handleClick, { passive: true });
+    document.addEventListener("visibilitychange", handleVisibilityChange);
+    window.addEventListener("paste", handlePaste);
 
     return () => {
       window.removeEventListener("mousemove", handleMouseMove);
       window.removeEventListener("click", handleClick);
+      document.removeEventListener("visibilitychange", handleVisibilityChange);
+      window.removeEventListener("paste", handlePaste);
     };
   }, []);
 
@@ -132,6 +152,8 @@ export function useBehavioralTelemetry(sessionToken?: string, attestationSeed?: 
       curvatureSum: parseFloat(Math.max(metricsRef.current.curvatureSum, 2.5).toFixed(3)),
       timeSpanMs: Math.max(metricsRef.current.timeSpanMs, now - startTimeRef.current, 1200),
       clickCount: Math.max(metricsRef.current.clickCount, 1),
+      tabSwitches: metricsRef.current.tabSwitches || 0,
+      pasteEvents: metricsRef.current.pasteEvents || 0,
     };
 
     const payload = {

@@ -20,6 +20,8 @@ export interface BehavioralTelemetryMetrics {
   curvatureSum: number;
   timeSpanMs: number;
   clickCount: number;
+  tabSwitches?: number;
+  pasteEvents?: number;
 }
 
 export interface InteractionAttestationPayload {
