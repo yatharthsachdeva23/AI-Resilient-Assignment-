@@ -7,14 +7,6 @@ export function middleware(req: NextRequest) {
   const ua = req.headers.get("user-agent") || "";
   const path = req.nextUrl.pathname;
 
-  // Faculty admin endpoints and key-authorized administrative access
-  const isAdmin =
-    req.headers.get("x-admin-key") === "dtu-instructor-2026" ||
-    req.nextUrl.searchParams.get("key") === "dtu-instructor-2026";
-  if (isAdmin) {
-    return NextResponse.next();
-  }
-
   const secFetchMode = req.headers.get("sec-fetch-mode");
   const secChUa = req.headers.get("sec-ch-ua");
   const acceptLang = req.headers.get("accept-language");
