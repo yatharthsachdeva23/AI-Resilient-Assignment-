@@ -30,6 +30,7 @@ export interface StudentRecord {
   completedAt?: string;
   timeTakenSeconds?: number;
   photoBase64?: string; // Captured webcam verification snapshot
+  lab1ImageBase64?: string; // Submitted Lab 1 GAN artwork image
   strikes: number;
   isFlagged: boolean;
   flagReason?: string;
@@ -503,6 +504,9 @@ export const Storage = {
       student.ganAttempts += 1;
       student.ganAttempted = true;
       if (score > student.ganScore) student.ganScore = score;
+      if (details?.submittedImageBase64) {
+        student.lab1ImageBase64 = details.submittedImageBase64;
+      }
     } else if (component === "vae") {
       student.vaeAttempts += 1;
       student.vaeAttempted = true;

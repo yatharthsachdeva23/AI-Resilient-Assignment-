@@ -36,7 +36,7 @@ export default function AdminDashboard() {
   const [isResetting, setIsResetting] = useState(false);
   const [isClearingLocks, setIsClearingLocks] = useState(false);
   const [authError, setAuthError] = useState<string | null>(null);
-  const [zoomedPhoto, setZoomedPhoto] = useState<string | null>(null);
+  const [zoomedPhoto, setZoomedPhoto] = useState<{ url: string; title: string } | null>(null);
 
   // Restore authenticated session from sessionStorage
   useEffect(() => {
@@ -543,7 +543,12 @@ export default function AdminDashboard() {
                               <td className="p-3.5 text-center">
                                 {st.photoBase64 ? (
                                   <button
-                                    onClick={() => setZoomedPhoto(st.photoBase64)}
+                                    onClick={() =>
+                                      setZoomedPhoto({
+                                        url: st.photoBase64,
+                                        title: `Verified Identity Snapshot • ${st.studentName} (${st.rollNumber})`,
+                                      })
+                                    }
                                     className="w-9 h-9 rounded-full border border-cyan-500/60 overflow-hidden inline-block cursor-pointer hover:scale-110 transition shadow"
                                     title="View verified snapshot"
                                   >
@@ -588,6 +593,21 @@ export default function AdminDashboard() {
                                   <div className="text-[9px] text-slate-500 mt-0.5">
                                     {st.ganAttempts} attempt{st.ganAttempts > 1 ? "s" : ""}
                                   </div>
+                                )}
+                                {st.lab1ImageBase64 && (
+                                  <button
+                                    onClick={() =>
+                                      setZoomedPhoto({
+                                        url: st.lab1ImageBase64,
+                                        title: `Lab 1 Generated Artwork • ${st.studentName} (${st.rollNumber})`,
+                                      })
+                                    }
+                                    className="mt-1.5 inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-cyan-950/80 hover:bg-cyan-900 text-cyan-300 border border-cyan-700/60 text-[10px] cursor-pointer transition shadow"
+                                    title="View student submitted Lab 1 generative artwork"
+                                  >
+                                    <Eye className="w-2.5 h-2.5" />
+                                    <span>Artwork</span>
+                                  </button>
                                 )}
                               </td>
 
@@ -728,6 +748,23 @@ export default function AdminDashboard() {
                                             <div className="text-[10px] text-slate-400">
                                               {new Date(att.timestamp).toLocaleTimeString()}
                                             </div>
+                                            {att.component === "gan" && (att.details?.submittedImageBase64 || st.lab1ImageBase64) && (
+                                              <div className="pt-1.5 flex items-center justify-between border-t border-slate-800/80">
+                                                <span className="text-[10px] text-slate-400">Submitted Artwork:</span>
+                                                <button
+                                                  onClick={() =>
+                                                    setZoomedPhoto({
+                                                      url: att.details?.submittedImageBase64 || st.lab1ImageBase64,
+                                                      title: `Lab 1 Generated Artwork • Score: ${att.score} Pts • ${st.studentName} (${st.rollNumber})`,
+                                                    })
+                                                  }
+                                                  className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-cyan-950 hover:bg-cyan-900 text-cyan-300 border border-cyan-800 text-[10px] cursor-pointer transition shadow"
+                                                >
+                                                  <Eye className="w-2.5 h-2.5" />
+                                                  <span>View Image</span>
+                                                </button>
+                                              </div>
+                                            )}
                                           </div>
                                         ))}
                                       </div>
@@ -890,16 +927,23 @@ export default function AdminDashboard() {
             onClick={() => setZoomedPhoto(null)}
             className="fixed inset-0 z-50 bg-black/80 backdrop-blur-md flex items-center justify-center p-4 cursor-pointer"
           >
-            <div className="bg-slate-900 border border-slate-800 p-4 rounded-3xl max-w-sm w-full text-center shadow-2xl">
-              <h4 className="text-xs font-mono text-slate-400 mb-2">Verified Identity Snapshot</h4>
-              <img
-                src={zoomedPhoto}
-                alt="Snapshot Enlarged"
-                className="w-full aspect-[4/3] object-cover rounded-2xl border border-slate-700 mb-3"
-              />
+            <div
+              onClick={(e) => e.stopPropagation()}
+              className="bg-slate-900 border border-slate-800 p-4 rounded-3xl max-w-md w-full text-center shadow-2xl space-y-3"
+            >
+              <h4 className="text-xs font-mono text-cyan-300 font-semibold px-2 break-words">
+                {zoomedPhoto.title}
+              </h4>
+              <div className="w-full aspect-[4/3] bg-slate-950 rounded-2xl border border-slate-700 overflow-hidden flex items-center justify-center">
+                <img
+                  src={zoomedPhoto.url}
+                  alt={zoomedPhoto.title}
+                  className="w-full h-full object-contain"
+                />
+              </div>
               <button
                 onClick={() => setZoomedPhoto(null)}
-                className="w-full py-2 bg-slate-800 hover:bg-slate-700 text-xs font-mono text-slate-300 rounded-xl"
+                className="w-full py-2 bg-slate-800 hover:bg-slate-700 text-xs font-mono text-slate-300 rounded-xl cursor-pointer transition"
               >
                 Close Preview
               </button>
