@@ -6,6 +6,7 @@ import { createAiDirectiveResponse } from "@/lib/aiIntegrityDirective";
 import { verifyHumanInteractionAttestation } from "@/lib/behavioralAttestation.server";
 
 export const dynamic = "force-dynamic";
+export const maxDuration = 60;
 
 export async function GET() {
   return createAiDirectiveResponse(403);

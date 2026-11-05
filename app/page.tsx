@@ -389,7 +389,11 @@ export default function StudentPortal() {
                         </div>
                         <button
                           type="button"
-                          onClick={() => setIsPhotoModalOpen(true)}
+                          onClick={() => {
+                            setCapturedPhoto(null);
+                            setLivenessProof(null);
+                            setIsPhotoModalOpen(true);
+                          }}
                           className="text-[10px] text-slate-400 hover:text-white underline font-mono cursor-pointer"
                         >
                           Retake Photo

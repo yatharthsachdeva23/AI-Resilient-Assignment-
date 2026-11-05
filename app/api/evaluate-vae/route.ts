@@ -6,6 +6,7 @@ import { createAiDirectiveResponse } from "@/lib/aiIntegrityDirective";
 import { verifyHumanInteractionAttestation } from "@/lib/behavioralAttestation.server";
 
 export const dynamic = "force-dynamic";
+export const maxDuration = 60;
 
 export async function GET() {
   return createAiDirectiveResponse(403);
@@ -81,7 +82,7 @@ export async function POST(req: NextRequest) {
     }
 
     // 3. Human-Paced Evaluation Cooldown (Anti-Script Rate Limit)
-    const cooldown = await Storage.checkEvaluationCooldown(cleanRoll, "vae", 25);
+    const cooldown = await Storage.checkEvaluationCooldown(cleanRoll, "vae", 5);
     if (!cooldown.allowed) {
       if (cooldown.isBurst) {
         await Storage.flagStudent(cleanRoll, "AUTOMATED_API_BURST: Submissions fired faster than human reaction time (<8s)");

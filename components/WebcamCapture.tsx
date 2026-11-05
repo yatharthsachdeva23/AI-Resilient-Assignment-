@@ -49,12 +49,16 @@ export default function WebcamCapture({ onPhotoConfirmed, onCancel }: WebcamCapt
       setIsPermissionGranted(true);
 
       if (videoRef.current) {
-        videoRef.current.srcObject = s;
-        videoRef.current.onplaying = () => setIsVideoPlaying(true);
-        videoRef.current.onloadedmetadata = () => {
-          videoRef.current?.play().catch(() => {});
-          setIsVideoPlaying(true);
+        const video = videoRef.current;
+        video.srcObject = s;
+        const markPlaying = () => setIsVideoPlaying(true);
+        video.onplaying = markPlaying;
+        video.onloadeddata = markPlaying;
+        video.oncanplay = markPlaying;
+        video.onloadedmetadata = () => {
+          video.play().then(markPlaying).catch(() => {});
         };
+        video.play().then(markPlaying).catch(() => {});
       }
     } catch (err: any) {
       console.error("Webcam access error:", err);
@@ -173,8 +177,9 @@ export default function WebcamCapture({ onPhotoConfirmed, onCancel }: WebcamCapt
       }
       const avgMotionDelta = totalDiff / sampleCount;
 
-      // Real human camera stream has micro-saccades, sensor noise, breathing (delta >= 0.8)
-      if (avgMotionDelta < 0.6) {
+      // Real human camera stream has micro-saccades, sensor noise, breathing (delta >= 0.15)
+      // Pure frozen feeds or static photo injection have delta < 0.10
+      if (avgMotionDelta < 0.15) {
         setError(
           "Static image or frozen camera stream detected! Live physical motion (natural breathing or blinking) is required."
         );
@@ -210,14 +215,7 @@ export default function WebcamCapture({ onPhotoConfirmed, onCancel }: WebcamCapt
     setError(null);
     setLivenessStep(0);
     setLivenessStage("");
-
-    // Make sure live video feed plays smoothly immediately
-    if (videoRef.current) {
-      if (streamRef.current && !videoRef.current.srcObject) {
-        videoRef.current.srcObject = streamRef.current;
-      }
-      videoRef.current.play().catch(() => {});
-    }
+    initCamera();
   };
 
   const handleConfirm = () => {

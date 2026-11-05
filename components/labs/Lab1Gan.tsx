@@ -46,16 +46,62 @@ export default function Lab1Gan({
     checklist: [],
   };
 
-  const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+  const optimizeImage = (file: File): Promise<string> => {
+    return new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onerror = () => reject(new Error("Failed to read image file."));
+      reader.onload = (e) => {
+        const dataUrl = e.target?.result as string;
+        const img = new Image();
+        img.onerror = () => reject(new Error("Invalid image format."));
+        img.onload = () => {
+          try {
+            const maxDimension = 1280;
+            let width = img.width;
+            let height = img.height;
+
+            if (width > maxDimension || height > maxDimension) {
+              if (width > height) {
+                height = Math.round((height * maxDimension) / width);
+                width = maxDimension;
+              } else {
+                width = Math.round((width * maxDimension) / height);
+                height = maxDimension;
+              }
+            }
+
+            const canvas = document.createElement("canvas");
+            canvas.width = width;
+            canvas.height = height;
+            const ctx = canvas.getContext("2d");
+            if (!ctx) {
+              resolve(dataUrl);
+              return;
+            }
+            ctx.drawImage(img, 0, 0, width, height);
+            const optimized = canvas.toDataURL("image/jpeg", 0.85);
+            resolve(optimized);
+          } catch {
+            resolve(dataUrl);
+          }
+        };
+        img.src = dataUrl;
+      };
+      reader.readAsDataURL(file);
+    });
+  };
+
+  const handleFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
     if (e.target.files && e.target.files[0]) {
       const file = e.target.files[0];
       setSelectedFile(file);
       setErrorMsg(null);
-      const reader = new FileReader();
-      reader.onload = () => {
-        setPreviewUrl(reader.result as string);
-      };
-      reader.readAsDataURL(file);
+      try {
+        const optimizedUrl = await optimizeImage(file);
+        setPreviewUrl(optimizedUrl);
+      } catch (err: any) {
+        setErrorMsg(err?.message || "Failed to load image. Please choose another file.");
+      }
     }
   };
 
@@ -88,15 +134,23 @@ export default function Lab1Gan({
         }),
       });
 
-      const data = await res.json();
-      if (data.success) {
+      let data: any = null;
+      try {
+        data = await res.json();
+      } catch {
+        const text = await res.text().catch(() => "");
+        throw new Error(text || `Evaluation server error (HTTP ${res.status}). Please try again.`);
+      }
+
+      if (res.ok && data?.success) {
         setEvalResult(data);
         onAttemptCompleted();
       } else {
-        setErrorMsg(data.error || "Evaluation failed. Try again.");
+        setErrorMsg(data?.error || `Evaluation failed (HTTP ${res.status}). Try again.`);
       }
-    } catch {
-      setErrorMsg("Network error connecting to evaluation service.");
+    } catch (err: any) {
+      console.error("Evaluation network error:", err);
+      setErrorMsg(err?.message || "Network error connecting to evaluation service.");
     } finally {
       setIsEvaluating(false);
     }
