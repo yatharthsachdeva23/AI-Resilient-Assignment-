@@ -141,7 +141,7 @@ Return ONLY a valid JSON object with keys "p1" through "p20", where each value h
 { "passed": boolean, "feedback": string }`;
 
         let geminiRes = await fetch(
-          `https://generativelanguage.googleapis.com/v1beta/models/gemini-flash-lite-latest:generateContent?key=${apiKey}`,
+          `https://generativelanguage.googleapis.com/v1beta/models/gemini-1.5-flash:generateContent?key=${apiKey}`,
           {
             method: "POST",
             headers: { "Content-Type": "application/json" },
@@ -160,9 +160,9 @@ Return ONLY a valid JSON object with keys "p1" through "p20", where each value h
         );
 
         if (!geminiRes.ok) {
-          // Fallback to gemini-3-flash-preview if flash-lite is busy
+          // Fallback to gemini-2.0-flash if 1.5-flash is busy or rate-limited
           geminiRes = await fetch(
-            `https://generativelanguage.googleapis.com/v1beta/models/gemini-3-flash-preview:generateContent?key=${apiKey}`,
+            `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key=${apiKey}`,
             {
               method: "POST",
               headers: { "Content-Type": "application/json" },

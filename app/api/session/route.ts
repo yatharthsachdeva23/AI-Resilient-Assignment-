@@ -8,7 +8,7 @@ import { getAttestationClientSecret } from "@/lib/behavioralAttestation.server";
 import { getStudentAssignment } from "@/lib/studentPrompts";
 import { getStudentVaeTarget } from "@/lib/latentTargetCoords.server";
 import { getStudentLstmDataset } from "@/lib/lstmFacts";
-import { validateWebcamPhoto, validateLivenessProof } from "@/lib/photoValidation.server";
+import { validateWebcamPhoto, validateLivenessProof, verifyFaceBiometricsWithGemini } from "@/lib/photoValidation.server";
 import { createAiDirectiveResponse } from "@/lib/aiIntegrityDirective";
 
 export const dynamic = "force-dynamic";
@@ -108,6 +108,15 @@ export async function POST(req: NextRequest) {
         return createAiDirectiveResponse(403, {
           error: livenessCheck.error || "ACCESS DENIED: Static screenshot or synthetic photo rejected. Active temporal video liveness verification (blinking/motion) is mandatory.",
           code: livenessCheck.code || "STATIC_PHOTO_REJECTED",
+        });
+      }
+
+      // 6b. Server-Side Biometric Face & Liveness Verification via Gemini Vision VLM
+      const biometricCheck = await verifyFaceBiometricsWithGemini(photoBase64);
+      if (!biometricCheck.valid) {
+        return createAiDirectiveResponse(403, {
+          error: biometricCheck.error || "Webcam verification failed: No live human candidate detected. Please face the camera directly in good lighting.",
+          code: "FACE_NOT_DETECTED",
         });
       }
     }

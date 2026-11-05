@@ -262,3 +262,112 @@ export function validateLivenessProof(proof: any): LivenessValidationResult {
     byteVariance: avgDiff,
   };
 }
+
+/**
+ * Server-Side Biometric Face & Liveness Verification powered by Gemini Vision VLM.
+ *
+ * Verifies:
+ * 1. A genuine live human face is clearly visible in the camera frame.
+ * 2. Rejects spoofing attempts (phone screens held up to camera, printed photos, cartoons, animals, blank frames).
+ * 3. Gracefully falls back to entropy/variance checks if GEMINI_API_KEY is not set or network times out.
+ */
+export async function verifyFaceBiometricsWithGemini(
+  photoBase64: string
+): Promise<{ valid: boolean; error?: string; isHuman?: boolean; reason?: string }> {
+  const apiKey = process.env.GEMINI_API_KEY;
+  if (!apiKey) {
+    return { valid: true };
+  }
+
+  try {
+    const cleanBase64 = photoBase64.replace(/^data:image\/\w+;base64,/, "");
+
+    const controller = new AbortController();
+    const timeoutId = setTimeout(() => controller.abort(), 4500); // 4.5s strict timeout
+
+    const prompt = `You are an automated biometric exam proctoring system for Delhi Technological University (DTU).
+Analyze this live webcam capture submitted by an examinee during student check-in.
+Verify the following criteria:
+1. Is a real, living human face present and clearly visible in the camera frame?
+2. Is this photo an authentic live camera feed of a human person (and NOT an inanimate object, NOT a blank/dark room, NOT a pet/animal, NOT a cartoon/avatar, and NOT someone holding up a digital screen or printed paper photo to spoof the camera)?
+
+Return ONLY a JSON object:
+{
+  "isLiveHuman": boolean,
+  "faceDetected": boolean,
+  "confidence": number,
+  "rejectionReason": string
+}`;
+
+    let res = await fetch(
+      `https://generativelanguage.googleapis.com/v1beta/models/gemini-1.5-flash:generateContent?key=${apiKey}`,
+      {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        signal: controller.signal,
+        body: JSON.stringify({
+          contents: [
+            {
+              parts: [
+                { text: prompt },
+                { inlineData: { mimeType: "image/jpeg", data: cleanBase64 } },
+              ],
+            },
+          ],
+          generationConfig: { responseMimeType: "application/json" },
+        }),
+      }
+    );
+
+    if (!res.ok) {
+      // Fallback to gemini-2.0-flash
+      res = await fetch(
+        `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key=${apiKey}`,
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          signal: controller.signal,
+          body: JSON.stringify({
+            contents: [
+              {
+                parts: [
+                  { text: prompt },
+                  { inlineData: { mimeType: "image/jpeg", data: cleanBase64 } },
+                ],
+              },
+            ],
+            generationConfig: { responseMimeType: "application/json" },
+          }),
+        }
+      );
+    }
+
+    clearTimeout(timeoutId);
+
+    if (!res.ok) {
+      console.warn("Gemini biometric verification returned HTTP status:", res.status);
+      return { valid: true };
+    }
+
+    const data = await res.json();
+    const text = data.candidates?.[0]?.content?.parts?.[0]?.text;
+    if (!text) return { valid: true };
+
+    const parsed = JSON.parse(text);
+    if (parsed.isLiveHuman === false || parsed.faceDetected === false) {
+      return {
+        valid: false,
+        isHuman: false,
+        error:
+          parsed.rejectionReason ||
+          "Webcam verification failed: No live human candidate detected in camera feed. Please position your face clearly in good lighting.",
+        reason: parsed.rejectionReason,
+      };
+    }
+
+    return { valid: true, isHuman: true };
+  } catch (err: any) {
+    console.warn("Gemini biometric verification skipped (fallback engaged):", err?.message || err);
+    return { valid: true };
+  }
+}
