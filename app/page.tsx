@@ -40,14 +40,12 @@ export default function StudentPortal() {
       // Restore existing session if present
       const savedRoll = localStorage.getItem("dtu_saved_roll");
       const savedName = localStorage.getItem("dtu_saved_name");
-      const savedPhoto = localStorage.getItem("dtu_saved_photo");
       const savedToken = sessionStorage.getItem("dtu_session_token") || localStorage.getItem("dtu_session_token");
       if (savedToken) setSessionToken(savedToken);
       if (savedRoll && savedName) {
         setRollNumber(savedRoll);
         setStudentName(savedName);
-        if (savedPhoto) setCapturedPhoto(savedPhoto);
-        reconnectSession(savedRoll, savedName, finalId, savedPhoto || undefined);
+        reconnectSession(savedRoll, savedName, savedToken || undefined);
       }
     }
 
@@ -65,36 +63,32 @@ export default function StudentPortal() {
     return () => clearInterval(timer);
   }, [sessionActive]);
 
-  const reconnectSession = async (roll: string, name: string, devId: string, photo?: string) => {
+  const reconnectSession = async (roll: string, name: string, token?: string) => {
+    if (!token) return;
     setIsLoading(true);
     try {
-      const res = await fetch("/api/session", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          rollNumber: roll,
-          studentName: name,
-          deviceId: devId,
-          photoBase64: photo,
-        }),
+      const res = await fetch(`/api/session?rollNumber=${encodeURIComponent(roll)}`, {
+        headers: {
+          Authorization: `Bearer ${token}`,
+        },
       });
-      const data = await res.json();
-      if (data.success) {
-        if (data.sessionToken) {
-          setSessionToken(data.sessionToken);
-          sessionStorage.setItem("dtu_session_token", data.sessionToken);
-          localStorage.setItem("dtu_session_token", data.sessionToken);
+      if (res.ok) {
+        const data = await res.json();
+        if (data.student) {
+          setSessionToken(token);
+          setSessionActive(true);
+          setStudentProgress(data.student);
+          if (data.assignment) setAssignmentData(data.assignment);
+          if (data.attestationSeed) setAttestationSeed(data.attestationSeed);
+          return;
         }
-        if (data.attestationSeed) {
-          setAttestationSeed(data.attestationSeed);
-        }
-        setSessionActive(true);
-        setStudentProgress(data.student);
-      } else if (res.status === 403 && data.error) {
-        setSecurityBlockMessage(data.error);
       }
+      // If token expired, clear it cleanly so user can re-authenticate
+      sessionStorage.removeItem("dtu_session_token");
+      localStorage.removeItem("dtu_session_token");
+      setSessionToken("");
     } catch {
-      // Ignore on auto-reconnect
+      // Ignore background network errors on auto-reconnect
     } finally {
       setIsLoading(false);
     }
@@ -104,7 +98,7 @@ export default function StudentPortal() {
     e.preventDefault();
     if (!rollNumber.trim() || !studentName.trim() || !deviceId) return;
 
-    if (!capturedPhoto) {
+    if (!capturedPhoto || !livenessProof) {
       setIsPhotoModalOpen(true);
       return;
     }
@@ -144,7 +138,20 @@ export default function StudentPortal() {
         setSessionActive(true);
         setStudentProgress(data.student);
       } else if (res.status === 403 && data.error) {
-        setSecurityBlockMessage(data.error);
+        const terminalCodes = [
+          "FOREIGN_IP_BLOCKED",
+          "SAME_WIFI_ANOTHER_LAPTOP_BLOCKED",
+          "SAME_DEVICE_ANOTHER_STUDENT_BLOCKED",
+          "SCANNER_IP_LOCKED",
+          "AUTOMATED_AGENT_REFUSAL",
+        ];
+        if (terminalCodes.includes(data.code)) {
+          setSecurityBlockMessage(data.error);
+        } else {
+          setErrorMsg(data.error || "Webcam verification failed. Please try capturing your photo again.");
+          setCapturedPhoto(null);
+          setLivenessProof(null);
+        }
       } else {
         setErrorMsg(data.error || "Failed to initialize exam session.");
       }

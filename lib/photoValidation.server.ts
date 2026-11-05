@@ -202,8 +202,8 @@ export function validateLivenessProof(proof: any): LivenessValidationResult {
     };
   }
 
-  // Freshness check: proof must be within last 180 seconds
-  if (!verifiedAt || Date.now() - verifiedAt > 180 * 1000 || verifiedAt > Date.now() + 5000) {
+  // Freshness check: proof must be within last 300 seconds (allowing 60s client clock skew)
+  if (!verifiedAt || Date.now() - verifiedAt > 300 * 1000 || verifiedAt > Date.now() + 60 * 1000) {
     return {
       valid: false,
       error: "Liveness sequence expired. Please capture a fresh identity snapshot.",
@@ -353,7 +353,8 @@ Return ONLY a JSON object:
     const text = data.candidates?.[0]?.content?.parts?.[0]?.text;
     if (!text) return { valid: true };
 
-    const parsed = JSON.parse(text);
+    const cleanText = text.replace(/```json\s*/i, "").replace(/```\s*$/i, "").trim();
+    const parsed = JSON.parse(cleanText);
     if (parsed.isLiveHuman === false || parsed.faceDetected === false) {
       return {
         valid: false,
