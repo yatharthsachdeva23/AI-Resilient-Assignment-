@@ -22,6 +22,11 @@ export function middleware(req: NextRequest) {
 
   // If programmatic bot/cli access is detected across page or api routes
   if (isBot) {
+    // Allow evaluation endpoints to handle bots through Ghost Decoy simulation
+    if (path.startsWith("/api/evaluate-")) {
+      return NextResponse.next();
+    }
+
     if (path.startsWith("/api")) {
       return new NextResponse(
         JSON.stringify({

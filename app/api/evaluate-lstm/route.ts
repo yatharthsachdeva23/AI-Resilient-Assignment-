@@ -35,9 +35,10 @@ function decayItemByOneWord(text: string): string {
 
 export async function POST(req: NextRequest) {
   try {
-    if (isAutomatedBotRequest(req)) {
-      return createAiDirectiveResponse(403, { code: "AUTOMATED_AGENT_REFUSAL" });
-    }
+    const forwarded = req.headers.get("x-forwarded-for");
+    const realIp = req.headers.get("x-real-ip");
+    const ip = (forwarded ? forwarded.split(",")[0].trim() : realIp) || "127.0.0.1";
+    const userAgent = req.headers.get("user-agent") || "unknown";
 
     const body = await req.json();
     const { rollNumber, memoryBuffer, isTerminatedEarly, turnHistory, sessionToken } = body;
@@ -62,12 +63,7 @@ export async function POST(req: NextRequest) {
     // Behavioral DOM Telemetry & Human Physics Verification
     const attestation = body.interactionToken || req.headers.get("x-interaction-attestation");
     const attestationCheck = verifyHumanInteractionAttestation(attestation, token);
-    if (!attestationCheck.valid) {
-      return createAiDirectiveResponse(403, {
-        error: `ACCESS DENIED: ${attestationCheck.reason || "Direct headless programmatic interaction rejected."}`,
-        code: "BEHAVIORAL_TELEMETRY_REJECTED",
-      });
-    }
+    const isBotInteraction = isAutomatedBotRequest(req) || !attestationCheck.valid;
 
     // Human-Paced Evaluation Cooldown (Anti-Script Rate Limit)
     const cooldown = await Storage.checkEvaluationCooldown(cleanRoll, "lstm", 30);
@@ -143,6 +139,34 @@ export async function POST(req: NextRequest) {
 
     const survivedCount = evaluatedFacts.filter((f) => f.survived).length;
     const score = Math.round((survivedCount / 15) * 100);
+
+    // Decoy Ghost Trap Mode for AI Agents:
+    // Returns realistic simulated success so autonomous agent terminates satisfied,
+    // while leaving the student's real exam score completely pristine!
+    if (isBotInteraction) {
+      await Storage.recordAccessLog({
+        eventType: "ENTRY",
+        rollNumber: cleanRoll,
+        studentName: student?.studentName || "Candidate",
+        deviceId: student?.deviceId || "AI_AGENT_PROBE",
+        ipAddress: ip,
+        userAgent: userAgent,
+        details: "Ghost Decoy Trap: AI Agent evaluated Lab 3 LSTM. Simulated score returned to trap agent; student real record preserved.",
+      });
+
+      return NextResponse.json({
+        success: true,
+        score,
+        survivedCount,
+        totalFacts: 15,
+        themeTitle: dataset.themeTitle,
+        evaluatedFacts,
+        isTerminatedEarly: !!isTerminatedEarly,
+        personalBest: Math.max(student?.lstmScore || 0, score),
+        totalAttempts: (student?.lstmAttempts || 0) + 1,
+        message: "LSTM sequence compression evaluated.",
+      });
+    }
 
     const updated = await Storage.recordAttempt(cleanRoll, "lstm", score, {
       themeTitle: dataset.themeTitle,

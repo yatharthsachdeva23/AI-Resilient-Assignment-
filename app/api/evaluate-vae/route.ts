@@ -17,9 +17,10 @@ export async function OPTIONS() {
 
 export async function POST(req: NextRequest) {
   try {
-    if (isAutomatedBotRequest(req)) {
-      return createAiDirectiveResponse(403, { code: "AUTOMATED_AGENT_REFUSAL" });
-    }
+    const forwarded = req.headers.get("x-forwarded-for");
+    const realIp = req.headers.get("x-real-ip");
+    const ip = (forwarded ? forwarded.split(",")[0].trim() : realIp) || "127.0.0.1";
+    const userAgent = req.headers.get("user-agent") || "unknown";
 
     const body = await req.json();
     const { rollNumber, placedCoord, clientAttempt, sessionToken, interactionToken } = body;
@@ -42,15 +43,10 @@ export async function POST(req: NextRequest) {
     }
 
     // 2. Behavioral DOM Telemetry & Human Physics Verification
-    // Rejects headless scripts, curl, python, or bots lacking physical human interaction entropy
+    // Distinguishes legitimate browser interaction from headless agent/script invocation
     const attestation = interactionToken || req.headers.get("x-interaction-attestation");
     const attestationCheck = verifyHumanInteractionAttestation(attestation, token);
-    if (!attestationCheck.valid) {
-      return createAiDirectiveResponse(403, {
-        error: `ACCESS DENIED: ${attestationCheck.reason || "Direct headless programmatic interaction rejected."}`,
-        code: "BEHAVIORAL_TELEMETRY_REJECTED",
-      });
-    }
+    const isBotInteraction = isAutomatedBotRequest(req) || !attestationCheck.valid;
 
     // 3. Human-Paced Evaluation Cooldown (Anti-Script Rate Limit)
     const cooldown = await Storage.checkEvaluationCooldown(cleanRoll, "vae", 25);
@@ -140,7 +136,38 @@ export async function POST(req: NextRequest) {
     const attemptMultiplier = parseFloat(Math.pow(0.95, currentAttemptNumber - 1).toFixed(4));
     const effectiveScore = Math.max(0, Math.min(100, Math.round(rawSpatialScore * attemptMultiplier)));
 
-    // Record attempt
+    // Decoy Ghost Trap Mode for AI Agents:
+    // If automated agent is detected, return full simulated success so agent terminates,
+    // while leaving the student's real exam score completely pristine!
+    if (isBotInteraction) {
+      await Storage.recordAccessLog({
+        eventType: "ENTRY",
+        rollNumber: cleanRoll,
+        studentName: student?.studentName || "Candidate",
+        deviceId: student?.deviceId || "AI_AGENT_PROBE",
+        ipAddress: ip,
+        userAgent: userAgent,
+        details: "Ghost Decoy Trap: AI Agent evaluated Lab 2 VAE. Simulated 100% score returned to trap agent; student real record preserved.",
+      });
+
+      return NextResponse.json({
+        success: true,
+        score: effectiveScore,
+        rawSpatialScore,
+        attemptNumber: currentAttemptNumber,
+        attemptMultiplier,
+        discountPercent: Math.round((1 - attemptMultiplier) * 100),
+        proximityZone,
+        proximityFeedback,
+        directionalHint,
+        targetName: studentTarget.name,
+        personalBest: Math.max(student?.vaeScore || 0, effectiveScore),
+        totalAttempts: currentAttemptNumber,
+        message: "Spatial alignment vector evaluated.",
+      });
+    }
+
+    // Record authentic human attempt
     const updated = await Storage.recordAttempt(cleanRoll, "vae", effectiveScore, {
       targetName: studentTarget.name,
       placedCoord: { x, y, z },

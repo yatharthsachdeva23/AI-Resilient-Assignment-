@@ -55,85 +55,70 @@ export default function Lab3Lstm({
   const currentBufferLength = currentBufferText.length;
   const isBufferOverflowed = currentBufferLength > MAX_BUFFER_CHARS;
 
-  // Prune 1 non-essential word from an existing memory element to simulate LSTM forget gate decay
-  const decayItemByOneWord = (text: string): string => {
-    const trimmed = text.trim();
-    if (!trimmed) return "";
-    const words = trimmed.split(/\s+/).filter(Boolean);
-
-    if (words.length <= 1) {
-      // Memory decay exhausts the single isolated word (catastrophic forgetting)
-      return "";
-    }
-
-    // Common filler words list (prepositions, articles, auxiliary words)
-    const fillerRegex = /^(the|a|an|in|on|at|to|for|of|with|by|from|is|was|will|be|and|or|under|over|due|strictly|officially|after|secretly|unit|field|covert|primary|secure|tactical|emergency|all|our|this|that)$/i;
-    let targetIdx = words.findIndex((w) => fillerRegex.test(w));
-
-    if (targetIdx === -1) {
-      // If no obvious filler, drop the first word that doesn't contain digits or hyphens
-      targetIdx = words.findIndex((w) => !/[\d\-]/.test(w));
-    }
-    if (targetIdx === -1) targetIdx = 0;
-
-    words.splice(targetIdx, 1);
-    return words.join(" ");
-  };
-
   const handlePromptSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!currentInput.trim() || isTerminated || isEvaluating) return;
 
     const newAddition = currentInput.trim();
-
-    // Anti-Padding Guardrail: Reject repetitive dummy tokens (e.g., "a a a a" or "the the")
-    // used to artificially sacrifice stop-words and circumvent recurrent forget gates
-    if (/\b(\w+)(\s+\1){1,}/i.test(newAddition)) {
-      alert("⚠️ Security Guardrail: Repetitive dummy padding tokens are rejected by the recurrent cell. Please enter a natural, concise distilled phrase.");
-      return;
-    }
-
-    const inputWords = newAddition.split(/\s+/).filter(Boolean);
-    const shortWords = inputWords.filter((w) => w.length <= 2);
-    if (shortWords.length >= 3 && shortWords.length / inputWords.length >= 0.5) {
-      alert("⚠️ Security Guardrail: Artificial token padding detected. Stop-word sacrifice sequences cannot be used to bypass recurrent decay.");
-      return;
-    }
-
     setCurrentInput("");
 
-    // 1. Trigger Recurrent Forget Step: Every previously stored item loses 1 word!
-    const decayedOldItems = storedItems
-      .map((item) => decayItemByOneWord(item))
-      .filter((item) => item.length > 0);
+    try {
+      const activeToken =
+        sessionToken ||
+        (typeof window !== "undefined"
+          ? sessionStorage.getItem("dtu_session_token") || localStorage.getItem("dtu_session_token") || ""
+          : "");
 
-    // 2. Append new distilled point
-    const nextItems = [...decayedOldItems, newAddition];
-    const newCombinedText = nextItems.join(" | ");
+      const res = await fetch("/api/session/lstm-step", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${activeToken}`,
+        },
+        body: JSON.stringify({
+          rollNumber,
+          existingItems: storedItems,
+          newItem: newAddition,
+          turn,
+        }),
+      });
 
-    const updatedHistory = [...turnHistory, { turn, input: newAddition }];
-    setStoredItems(nextItems);
-    setTurnHistory(updatedHistory);
+      const data = await res.json();
+      if (!res.ok) {
+        alert(data.error || "Input rejected by recurrent memory cell.");
+        return;
+      }
 
-    // 3. Immediate Automatic Overflow Tripwire: Exceeding 240 chars terminates session instantly
-    if (newCombinedText.length > MAX_BUFFER_CHARS) {
-      setIsTerminated(true);
-      setTerminationReason(
-        `💥 MEMORY OVERFLOW: Active buffer reached ${newCombinedText.length} bytes (Strict Limit: ${MAX_BUFFER_CHARS} bytes). Recurrent cell collapsed! Auto-evaluating surviving information.`
-      );
-      await evaluateFinalBuffer(newCombinedText, true, updatedHistory);
-      return;
+      const nextItems: string[] = data.updatedItems || [];
+      const newCombinedText = data.combinedBufferText || nextItems.join(" | ");
+      const updatedHistory = [...turnHistory, { turn, input: newAddition }];
+
+      setStoredItems(nextItems);
+      setTurnHistory(updatedHistory);
+
+      // Check overflow
+      if (data.isOverflowed) {
+        setIsTerminated(true);
+        setTerminationReason(
+          data.overflowReason ||
+            `💥 MEMORY OVERFLOW: Active buffer reached ${newCombinedText.length} bytes (Strict Limit: ${MAX_BUFFER_CHARS} bytes). Recurrent cell collapsed!`
+        );
+        await evaluateFinalBuffer(newCombinedText, true, updatedHistory);
+        return;
+      }
+
+      // Check completion
+      if (turn >= 15) {
+        setIsTerminated(true);
+        setTerminationReason("✅ ALL 15 INTEL ITEMS ENCODED: Memory capacity preserved under limit. Auto-evaluating.");
+        await evaluateFinalBuffer(newCombinedText, false, updatedHistory);
+        return;
+      }
+
+      setTurn((t) => t + 1);
+    } catch {
+      alert("Network error connecting to recurrent memory cell service.");
     }
-
-    // 4. Automatic Completion: When item 15 is entered without overflowing
-    if (turn >= 15) {
-      setIsTerminated(true);
-      setTerminationReason("✅ ALL 15 INTEL ITEMS ENCODED: Memory capacity preserved under limit. Auto-evaluating.");
-      await evaluateFinalBuffer(newCombinedText, false, updatedHistory);
-      return;
-    }
-
-    setTurn((t) => t + 1);
   };
 
   const evaluateFinalBuffer = async (text: string, terminatedEarly: boolean, historyToSubmit?: Array<{ turn: number; input: string }>) => {
@@ -295,7 +280,7 @@ export default function Lab3Lstm({
         {storedItems.length > 1 && (
           <div className="text-[10px] text-slate-500 flex items-center justify-between pt-1">
             <span>Active Memory Blocks: {storedItems.length}</span>
-            <span className="text-amber-400/80">Each previous block decayed by 1 word this turn</span>
+            <span className="text-amber-400/80">Recurrent forget gate compression active</span>
           </div>
         )}
       </div>
