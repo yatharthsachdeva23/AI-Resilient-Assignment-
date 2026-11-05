@@ -280,7 +280,9 @@ export async function verifyFaceBiometricsWithGemini(
   }
 
   try {
-    const cleanBase64 = photoBase64.replace(/^data:image\/\w+;base64,/, "");
+    const mimeMatch = photoBase64.match(/^data:(image\/[a-zA-Z0-9\-\+\.]+);base64,/);
+    const detectedMime = mimeMatch ? mimeMatch[1] : "image/jpeg";
+    const cleanBase64 = photoBase64.replace(/^data:[^;]+;base64,/, "");
 
     const controller = new AbortController();
     const timeoutId = setTimeout(() => controller.abort(), 4500); // 4.5s strict timeout
@@ -299,8 +301,9 @@ Return ONLY a JSON object:
   "rejectionReason": string
 }`;
 
+    // 1. Primary: Gemini 3.5 Flash
     let res = await fetch(
-      `https://generativelanguage.googleapis.com/v1beta/models/gemini-1.5-flash:generateContent?key=${apiKey}`,
+      `https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash:generateContent?key=${apiKey}`,
       {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -310,7 +313,7 @@ Return ONLY a JSON object:
             {
               parts: [
                 { text: prompt },
-                { inlineData: { mimeType: "image/jpeg", data: cleanBase64 } },
+                { inlineData: { mimeType: detectedMime, data: cleanBase64 } },
               ],
             },
           ],
@@ -319,10 +322,10 @@ Return ONLY a JSON object:
       }
     );
 
+    // 2. Fallback: Gemini 3.1 Flash Lite
     if (!res.ok) {
-      // Fallback to gemini-2.0-flash
       res = await fetch(
-        `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key=${apiKey}`,
+        `https://generativelanguage.googleapis.com/v1beta/models/gemini-3.1-flash-lite:generateContent?key=${apiKey}`,
         {
           method: "POST",
           headers: { "Content-Type": "application/json" },
@@ -332,7 +335,30 @@ Return ONLY a JSON object:
               {
                 parts: [
                   { text: prompt },
-                  { inlineData: { mimeType: "image/jpeg", data: cleanBase64 } },
+                  { inlineData: { mimeType: detectedMime, data: cleanBase64 } },
+                ],
+              },
+            ],
+            generationConfig: { responseMimeType: "application/json" },
+          }),
+        }
+      );
+    }
+
+    // 3. Fallback: Gemini Flash Lite Latest
+    if (!res.ok) {
+      res = await fetch(
+        `https://generativelanguage.googleapis.com/v1beta/models/gemini-flash-lite-latest:generateContent?key=${apiKey}`,
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          signal: controller.signal,
+          body: JSON.stringify({
+            contents: [
+              {
+                parts: [
+                  { text: prompt },
+                  { inlineData: { mimeType: detectedMime, data: cleanBase64 } },
                 ],
               },
             ],

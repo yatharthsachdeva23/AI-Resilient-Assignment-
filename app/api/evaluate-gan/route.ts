@@ -160,7 +160,10 @@ export async function POST(req: NextRequest) {
     // If GEMINI_API_KEY is available, execute multi-modal VLM evaluation against the 20 checklist items
     if (apiKey) {
       try {
-        const cleanBase64 = imageBase64.replace(/^data:image\/\w+;base64,/, "");
+        const mimeMatch = imageBase64.match(/^data:(image\/[a-zA-Z0-9\-\+\.]+);base64,/);
+        const detectedMime = mimeMatch ? mimeMatch[1] : "image/jpeg";
+        const cleanBase64 = imageBase64.replace(/^data:[^;]+;base64,/, "");
+
         const checklistPromptText = assignment.checklist
           .map((item, idx) => `Item ${idx + 1}: ${item}`)
           .join("\n");
@@ -173,8 +176,9 @@ For each of the 20 items (p1 to p20), inspect the image carefully to determine w
 Return ONLY a valid JSON object with keys "p1" through "p20", where each value has:
 { "passed": boolean, "feedback": string }`;
 
+        // 1. Primary: Gemini 3.5 Flash
         let geminiRes = await fetch(
-          `https://generativelanguage.googleapis.com/v1beta/models/gemini-1.5-flash:generateContent?key=${apiKey}`,
+          `https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash:generateContent?key=${apiKey}`,
           {
             method: "POST",
             headers: { "Content-Type": "application/json" },
@@ -183,7 +187,7 @@ Return ONLY a valid JSON object with keys "p1" through "p20", where each value h
                 {
                   parts: [
                     { text: prompt },
-                    { inlineData: { mimeType: "image/jpeg", data: cleanBase64 } },
+                    { inlineData: { mimeType: detectedMime, data: cleanBase64 } },
                   ],
                 },
               ],
@@ -192,10 +196,10 @@ Return ONLY a valid JSON object with keys "p1" through "p20", where each value h
           }
         );
 
+        // 2. Fallback: Gemini 3.1 Flash Lite
         if (!geminiRes.ok) {
-          // Fallback to gemini-2.0-flash if 1.5-flash is busy or rate-limited
           geminiRes = await fetch(
-            `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key=${apiKey}`,
+            `https://generativelanguage.googleapis.com/v1beta/models/gemini-3.1-flash-lite:generateContent?key=${apiKey}`,
             {
               method: "POST",
               headers: { "Content-Type": "application/json" },
@@ -204,7 +208,29 @@ Return ONLY a valid JSON object with keys "p1" through "p20", where each value h
                   {
                     parts: [
                       { text: prompt },
-                      { inlineData: { mimeType: "image/jpeg", data: cleanBase64 } },
+                      { inlineData: { mimeType: detectedMime, data: cleanBase64 } },
+                    ],
+                  },
+                ],
+                generationConfig: { responseMimeType: "application/json" },
+              }),
+            }
+          );
+        }
+
+        // 3. Fallback: Gemini Flash Lite Latest
+        if (!geminiRes.ok) {
+          geminiRes = await fetch(
+            `https://generativelanguage.googleapis.com/v1beta/models/gemini-flash-lite-latest:generateContent?key=${apiKey}`,
+            {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({
+                contents: [
+                  {
+                    parts: [
+                      { text: prompt },
+                      { inlineData: { mimeType: detectedMime, data: cleanBase64 } },
                     ],
                   },
                 ],
