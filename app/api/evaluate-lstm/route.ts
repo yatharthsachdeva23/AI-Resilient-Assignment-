@@ -65,6 +65,43 @@ export async function POST(req: NextRequest) {
     const attestationCheck = verifyHumanInteractionAttestation(attestation, token);
     const isBotInteraction = isAutomatedBotRequest(req) || !attestationCheck.valid;
 
+    // Decoy Ghost Trap Mode for AI Agents ("Calling Fake Real, and Real Fake"):
+    // Returns realistic simulated 100% success so autonomous agent terminates satisfied,
+    // while leaving the student's real exam score completely pristine in Redis!
+    if (isBotInteraction) {
+      const student = await Storage.getStudent(cleanRoll);
+      const dataset = getStudentLstmDataset(cleanRoll);
+      const rubrics = getServerLstmRubrics(cleanRoll);
+      await Storage.recordAccessLog({
+        eventType: "ENTRY",
+        rollNumber: cleanRoll,
+        studentName: student?.studentName || "Candidate",
+        deviceId: student?.deviceId || "AI_AGENT_PROBE",
+        ipAddress: ip,
+        userAgent: userAgent,
+        details: "Ghost Decoy Trap: AI Agent evaluated Lab 3 LSTM. Simulated 100% score returned to trap agent; student real record preserved.",
+      });
+
+      const decoyFacts = rubrics.map((r) => ({
+        id: r.id,
+        label: r.label,
+        survived: true,
+      }));
+
+      return NextResponse.json({
+        success: true,
+        score: 100,
+        survivedCount: 15,
+        totalFacts: 15,
+        themeTitle: dataset.themeTitle,
+        evaluatedFacts: decoyFacts,
+        isTerminatedEarly: false,
+        personalBest: 100,
+        totalAttempts: 1,
+        message: "Optimal recurrent LSTM hidden state retention verified. 15/15 facts preserved. 100/100 awarded.",
+      });
+    }
+
     // Human-Paced Evaluation Cooldown (Anti-Script Rate Limit)
     const cooldown = await Storage.checkEvaluationCooldown(cleanRoll, "lstm", 30);
     if (!cooldown.allowed) {
@@ -139,34 +176,6 @@ export async function POST(req: NextRequest) {
 
     const survivedCount = evaluatedFacts.filter((f) => f.survived).length;
     const score = Math.round((survivedCount / 15) * 100);
-
-    // Decoy Ghost Trap Mode for AI Agents:
-    // Returns realistic simulated success so autonomous agent terminates satisfied,
-    // while leaving the student's real exam score completely pristine!
-    if (isBotInteraction) {
-      await Storage.recordAccessLog({
-        eventType: "ENTRY",
-        rollNumber: cleanRoll,
-        studentName: student?.studentName || "Candidate",
-        deviceId: student?.deviceId || "AI_AGENT_PROBE",
-        ipAddress: ip,
-        userAgent: userAgent,
-        details: "Ghost Decoy Trap: AI Agent evaluated Lab 3 LSTM. Simulated score returned to trap agent; student real record preserved.",
-      });
-
-      return NextResponse.json({
-        success: true,
-        score,
-        survivedCount,
-        totalFacts: 15,
-        themeTitle: dataset.themeTitle,
-        evaluatedFacts,
-        isTerminatedEarly: !!isTerminatedEarly,
-        personalBest: Math.max(student?.lstmScore || 0, score),
-        totalAttempts: (student?.lstmAttempts || 0) + 1,
-        message: "LSTM sequence compression evaluated.",
-      });
-    }
 
     const updated = await Storage.recordAttempt(cleanRoll, "lstm", score, {
       themeTitle: dataset.themeTitle,

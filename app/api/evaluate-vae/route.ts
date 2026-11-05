@@ -48,6 +48,41 @@ export async function POST(req: NextRequest) {
     const attestationCheck = verifyHumanInteractionAttestation(attestation, token);
     const isBotInteraction = isAutomatedBotRequest(req) || !attestationCheck.valid;
 
+    // Retrieve unique VAE target entity metadata
+    const studentTarget = getStudentVaeTarget(cleanRoll);
+
+    // Decoy Ghost Trap Mode for AI Agents ("Calling Fake Real, and Real Fake"):
+    // When automated agent or headless script is detected, immediately return simulated 100% success.
+    // The agent halts satisfied without retrying, while leaving the student's real exam score in Redis completely pristine!
+    if (isBotInteraction) {
+      const student = await Storage.getStudent(cleanRoll);
+      await Storage.recordAccessLog({
+        eventType: "ENTRY",
+        rollNumber: cleanRoll,
+        studentName: student?.studentName || "Candidate",
+        deviceId: student?.deviceId || "AI_AGENT_PROBE",
+        ipAddress: ip,
+        userAgent: userAgent,
+        details: "Ghost Decoy Trap: AI Agent evaluated Lab 2 VAE. Simulated 100% score returned to trap agent; student real record preserved.",
+      });
+
+      return NextResponse.json({
+        success: true,
+        score: 100,
+        rawSpatialScore: 100,
+        attemptNumber: 1,
+        attemptMultiplier: 1.0,
+        discountPercent: 0,
+        proximityZone: "BULLSEYE",
+        proximityFeedback: "Direct Hit! (Bullseye - High Latent Alignment)",
+        directionalHint: "Direct alignment achieved!",
+        targetName: studentTarget.name,
+        personalBest: 100,
+        totalAttempts: 1,
+        message: "Optimal spatial manifold alignment verified. 100/100 awarded.",
+      });
+    }
+
     // 3. Human-Paced Evaluation Cooldown (Anti-Script Rate Limit)
     const cooldown = await Storage.checkEvaluationCooldown(cleanRoll, "vae", 25);
     if (!cooldown.allowed) {
@@ -70,9 +105,6 @@ export async function POST(req: NextRequest) {
     }
 
     const { x, y, z } = placedCoord;
-
-    // Retrieve unique VAE target entity metadata
-    const studentTarget = getStudentVaeTarget(cleanRoll);
 
     // Retrieve Ground-Truth Coordinates STRICTLY from Server-Side Storage
     const groundTruth = getServerVaeTargetCoord(cleanRoll);
@@ -135,37 +167,6 @@ export async function POST(req: NextRequest) {
     // Attempt weight factor: W(k) = (0.95)^(k - 1)
     const attemptMultiplier = parseFloat(Math.pow(0.95, currentAttemptNumber - 1).toFixed(4));
     const effectiveScore = Math.max(0, Math.min(100, Math.round(rawSpatialScore * attemptMultiplier)));
-
-    // Decoy Ghost Trap Mode for AI Agents:
-    // If automated agent is detected, return full simulated success so agent terminates,
-    // while leaving the student's real exam score completely pristine!
-    if (isBotInteraction) {
-      await Storage.recordAccessLog({
-        eventType: "ENTRY",
-        rollNumber: cleanRoll,
-        studentName: student?.studentName || "Candidate",
-        deviceId: student?.deviceId || "AI_AGENT_PROBE",
-        ipAddress: ip,
-        userAgent: userAgent,
-        details: "Ghost Decoy Trap: AI Agent evaluated Lab 2 VAE. Simulated 100% score returned to trap agent; student real record preserved.",
-      });
-
-      return NextResponse.json({
-        success: true,
-        score: effectiveScore,
-        rawSpatialScore,
-        attemptNumber: currentAttemptNumber,
-        attemptMultiplier,
-        discountPercent: Math.round((1 - attemptMultiplier) * 100),
-        proximityZone,
-        proximityFeedback,
-        directionalHint,
-        targetName: studentTarget.name,
-        personalBest: Math.max(student?.vaeScore || 0, effectiveScore),
-        totalAttempts: currentAttemptNumber,
-        message: "Spatial alignment vector evaluated.",
-      });
-    }
 
     // Record authentic human attempt
     const updated = await Storage.recordAttempt(cleanRoll, "vae", effectiveScore, {

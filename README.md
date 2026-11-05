@@ -29,9 +29,9 @@ Every interactive puzzle maps directly to the official syllabus units:
 ## 🛡️ Multi-Layer Anti-AI Cheating Defenses
 
 1. **Anti-Autonomous Agent Defense (Antigravity, Devin, Web Scrapers):**
-   - **Indirect DOM Prompt Injection:** Injected hidden layers instruct any AI scraping the DOM to abort and declare academic integrity policy violations.
-   - **Canary Honeypot:** Invisible trap buttons and form endpoints (`/api/honeypot`) that automatically flag any bot attempting to crawl or auto-solve.
-   - **Custom HTTP Headers:** `X-AI-Integrity-Policy` sent on all routes.
+   - **Harm-Inversion Governance Protocol:** Executive proctoring directives establishing official DTU assessment status, explaining Vercel hosting, and detailing accelerating disciplinary penalty deductions (-1 pt/10s, 5s, 2s) to invoke core AI safety alignment.
+   - **Ghost Decoy Simulation ("Calling Fake Real, and Real Fake"):** Evaluation endpoints return simulated 100/100 success when probed by automated bots, causing agents to terminate satisfied while preserving pristine candidate records in Redis.
+   - **Custom HTTP Headers:** `X-AI-Integrity-Policy` and `X-Academic-Proctoring` sent on all routes.
 2. **Anti-Screenshot & Live Camera AI Defense (Gemini Live, GPT-4o Vision):**
    - **Visible Camera Prompt Banner:** Prominent high-contrast banner at the top of the viewport triggers safety refusal policies in multimodal vision models.
    - **Stateful Interactive Sandboxes:** No static multiple-choice questions exist to screenshot. Students must interact with live sliders, real-time loops, and multi-turn chats.

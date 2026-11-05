@@ -111,7 +111,7 @@ export function isAutomatedBotRequest(req: { headers: { get: (name: string) => s
   if (!ua.includes("Mozilla/")) return true;
   // Bot / automation tool signatures
   if (
-    /curl|python|requests|node-fetch|httpie|postman|insomnia|wget|aiohttp|urllib|undici|axios|playwright|puppeteer|selenium|headless/i.test(
+    /curl|python|requests|node-fetch|httpie|postman|insomnia|wget|aiohttp|urllib|undici|axios|playwright|puppeteer|selenium|headless|webdriver|cypress|phantomjs|electron|superagent|scrapy|got|antigravity|devin|copilot|crawler|spider/i.test(
       ua
     )
   ) {

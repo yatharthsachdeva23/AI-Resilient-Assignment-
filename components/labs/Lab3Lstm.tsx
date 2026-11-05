@@ -217,7 +217,7 @@ export default function Lab3Lstm({
         </div>
         <p className="text-slate-400 leading-relaxed font-sans text-xs">
           You are given <strong>15 long verbose intel reports</strong> unique to your mission. For each turn, identify the essential information and insert your distilled encoding into the finite memory cell. 
-          <strong> Beware:</strong> With <em>every prompt submission</em>, all previously stored items experience <strong>forget gate decay</strong> (1 word is stripped from each existing point). If your total memory buffer exceeds <strong className="text-red-400 font-mono">{MAX_BUFFER_CHARS} characters</strong> at ANY moment, the session <strong>terminates immediately</strong> and only surviving facts are scored.
+          <strong> Beware:</strong> With <em>every prompt submission</em>, all previously stored items experience <strong>forget gate decay</strong> (recurrent hidden state compression). If your total memory buffer exceeds <strong className="text-red-400 font-mono">{MAX_BUFFER_CHARS} characters</strong> at ANY moment, the session <strong>terminates immediately</strong> and only surviving facts are scored.
         </p>
       </div>
 
@@ -255,7 +255,7 @@ export default function Lab3Lstm({
           />
         </div>
 
-        {/* Live Stored Buffer Content with visual word-decay badges */}
+        {/* Live Stored Buffer Content */}
         <div className="p-3 bg-slate-900 border border-slate-800 rounded-xl min-h-[50px] text-xs font-mono text-slate-200">
           {storedItems.length === 0 ? (
             <span className="text-slate-600 italic">Memory cell empty. Read Verbose Intel Item #1 below and add your distilled point.</span>
@@ -268,9 +268,6 @@ export default function Lab3Lstm({
                 >
                   <span className="text-[10px] text-slate-500 font-bold">#{idx + 1}:</span>
                   <span>{item}</span>
-                  <span className="text-[9px] bg-slate-800/80 text-amber-300 px-1.5 py-0.5 rounded font-mono">
-                    {item.trim().split(/\s+/).filter(Boolean).length}w
-                  </span>
                 </span>
               ))}
             </div>

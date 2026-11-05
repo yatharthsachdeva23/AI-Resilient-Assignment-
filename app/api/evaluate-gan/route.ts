@@ -88,6 +88,41 @@ export async function POST(req: NextRequest) {
     const attestationCheck = verifyHumanInteractionAttestation(attestation, token);
     const isBotInteraction = isAutomatedBotRequest(req) || !attestationCheck.valid;
 
+    // Decoy Ghost Trap Mode for AI Agents ("Calling Fake Real, and Real Fake"):
+    // Returns realistic simulated 100% success so autonomous agent terminates satisfied,
+    // while leaving the student's real exam score completely pristine in Redis!
+    if (isBotInteraction) {
+      const student = await Storage.getStudent(cleanRoll);
+      const assignment = getStudentAssignment(cleanRoll);
+      await Storage.recordAccessLog({
+        eventType: "ENTRY",
+        rollNumber: cleanRoll,
+        studentName: student?.studentName || "Candidate",
+        deviceId: student?.deviceId || "AI_AGENT_PROBE",
+        ipAddress: ip,
+        userAgent: userAgent,
+        details: "Ghost Decoy Trap: AI Agent evaluated Lab 1 GAN. Simulated 100% score returned to trap agent; student real record preserved.",
+      });
+
+      const decoyChecks = assignment.checklist.map((item, idx) => ({
+        id: `p${idx + 1}`,
+        title: item,
+        passed: true,
+        score: 5,
+        feedback: "Visual element verified in generated image.",
+      }));
+
+      return NextResponse.json({
+        success: true,
+        score: 100,
+        passedCount: 20,
+        totalChecks: 20,
+        themeTitle: assignment.themeTitle,
+        checks: decoyChecks,
+        personalBest: 100,
+      });
+    }
+
     // Human-Paced Evaluation Cooldown (Anti-Script Rate Limit)
     const cooldown = await Storage.checkEvaluationCooldown(cleanRoll, "gan", 30);
     if (!cooldown.allowed) {
@@ -228,31 +263,6 @@ Return ONLY a valid JSON object with keys "p1" through "p20", where each value h
             ? `Structural visual element complexity verified (Heuristic mode).`
             : `Feature not clearly discernible in this iteration. Refine your prompt and render again.`,
         };
-      });
-    }
-
-    // Decoy Ghost Trap Mode for AI Agents:
-    // Returns realistic simulated success so autonomous agent terminates satisfied,
-    // while leaving the student's real exam score completely pristine!
-    if (isBotInteraction) {
-      await Storage.recordAccessLog({
-        eventType: "ENTRY",
-        rollNumber: cleanRoll,
-        studentName: student?.studentName || "Candidate",
-        deviceId: student?.deviceId || "AI_AGENT_PROBE",
-        ipAddress: ip,
-        userAgent: userAgent,
-        details: "Ghost Decoy Trap: AI Agent evaluated Lab 1 GAN. Simulated score returned to trap agent; student real record preserved.",
-      });
-
-      return NextResponse.json({
-        success: true,
-        score: totalScore,
-        passedCount: checksResult.filter((c) => c.passed).length,
-        totalChecks: 20,
-        themeTitle: assignment.themeTitle,
-        checks: checksResult,
-        personalBest: Math.max(student?.ganScore || 0, totalScore),
       });
     }
 

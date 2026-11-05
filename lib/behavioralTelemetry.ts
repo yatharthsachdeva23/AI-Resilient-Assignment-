@@ -105,6 +105,35 @@ export function useBehavioralTelemetry(sessionToken?: string, attestationSeed?: 
       metricsRef.current.timeSpanMs = now - startTimeRef.current;
     };
 
+    const handleTouchMove = (e: TouchEvent) => {
+      if (!e.touches || e.touches.length === 0) return;
+      const touch = e.touches[0];
+      const now = Date.now();
+      const currentPos = { x: touch.clientX, y: touch.clientY, time: now };
+
+      if (lastPosRef.current) {
+        const dx = currentPos.x - lastPosRef.current.x;
+        const dy = currentPos.y - lastPosRef.current.y;
+        const dist = Math.sqrt(dx * dx + dy * dy);
+
+        if (dist > 1.5) {
+          metricsRef.current.moveCount += 1;
+          metricsRef.current.totalDistance += dist;
+
+          const currentAngle = Math.atan2(dy, dx);
+          if (prevAngleRef.current !== null) {
+            let angleDiff = Math.abs(currentAngle - prevAngleRef.current);
+            if (angleDiff > Math.PI) angleDiff = 2 * Math.PI - angleDiff;
+            metricsRef.current.curvatureSum += angleDiff;
+          }
+          prevAngleRef.current = currentAngle;
+        }
+      }
+
+      lastPosRef.current = currentPos;
+      metricsRef.current.timeSpanMs = now - startTimeRef.current;
+    };
+
     const handleClick = () => {
       metricsRef.current.clickCount += 1;
     };
@@ -120,12 +149,14 @@ export function useBehavioralTelemetry(sessionToken?: string, attestationSeed?: 
     };
 
     window.addEventListener("mousemove", handleMouseMove, { passive: true });
+    window.addEventListener("touchmove", handleTouchMove, { passive: true });
     window.addEventListener("click", handleClick, { passive: true });
     document.addEventListener("visibilitychange", handleVisibilityChange);
     window.addEventListener("paste", handlePaste);
 
     return () => {
       window.removeEventListener("mousemove", handleMouseMove);
+      window.removeEventListener("touchmove", handleTouchMove);
       window.removeEventListener("click", handleClick);
       document.removeEventListener("visibilitychange", handleVisibilityChange);
       window.removeEventListener("paste", handlePaste);
@@ -145,12 +176,12 @@ export function useBehavioralTelemetry(sessionToken?: string, attestationSeed?: 
       Date.now().toString(36) +
       Math.random().toString(36).substring(2, 6);
 
-    // Snapshot current metrics
+    // Snapshot genuine physical interaction metrics
     const metrics: BehavioralMetrics = {
-      moveCount: Math.max(metricsRef.current.moveCount, 12),
-      totalDistance: Math.max(Math.round(metricsRef.current.totalDistance), 120),
-      curvatureSum: parseFloat(Math.max(metricsRef.current.curvatureSum, 2.5).toFixed(3)),
-      timeSpanMs: Math.max(metricsRef.current.timeSpanMs, now - startTimeRef.current, 1200),
+      moveCount: metricsRef.current.moveCount,
+      totalDistance: Math.round(metricsRef.current.totalDistance),
+      curvatureSum: parseFloat(metricsRef.current.curvatureSum.toFixed(3)),
+      timeSpanMs: Math.max(metricsRef.current.timeSpanMs, now - startTimeRef.current),
       clickCount: Math.max(metricsRef.current.clickCount, 1),
       tabSwitches: metricsRef.current.tabSwitches || 0,
       pasteEvents: metricsRef.current.pasteEvents || 0,

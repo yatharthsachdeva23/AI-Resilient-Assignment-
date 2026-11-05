@@ -238,13 +238,25 @@ export async function GET(req: NextRequest) {
       return createAiDirectiveResponse(404, { error: "Student record not found", code: "NOT_FOUND" });
     }
 
+    const sanitizedStudent = isAdmin
+      ? student
+      : {
+          ...student,
+          history: (student.history || []).map((h: any) => ({
+            ...h,
+            placedCoord: undefined,
+            rawSpatialScore: undefined,
+            targetName: undefined,
+          })),
+        };
+
     const assignment = {
       gan: getStudentAssignment(cleanRoll),
       vae: getStudentVaeTarget(cleanRoll),
       lstm: getStudentLstmDataset(cleanRoll),
     };
     const attestationSeed = token ? getAttestationClientSecret(token) : undefined;
-    return NextResponse.json({ student, assignment, attestationSeed });
+    return NextResponse.json({ student: sanitizedStudent, assignment, attestationSeed });
   }
 
   // Record unauthenticated probe attempt as scan failure
