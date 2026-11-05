@@ -169,11 +169,21 @@ export async function POST(req: NextRequest) {
           .map((item, idx) => `Item ${idx + 1}: ${item}`)
           .join("\n");
 
-        const prompt = `You are a strict DTU Generative AI course evaluator for IT429.
-Analyze this student-generated image against these 20 required visual elements:
+        const prompt = `You are a precision computer vision discriminator for an advanced Generative AI examination (DTU IT429).
+Carefully and rigorously inspect the provided student-generated image against these 20 required visual elements:
 ${checklistPromptText}
 
-For each of the 20 items (p1 to p20), inspect the image carefully to determine whether it is clearly depicted.
+CRITICAL EVALUATION PROTOCOLS:
+1. EXACT COUNTING & ENUMERATION: When an item specifies an exact count (e.g. exactly 3 tanks, exactly 4 flags, exactly 2 people):
+   - You MUST scan the image systematically from the foreground into the deep background along perspective lines, without skipping small or distant instances.
+   - Count every single instance visible.
+   - If the observed count differs from the required count (either fewer OR more instances rendered), the check MUST fail.
+   - In the feedback, you MUST state the exact count observed and compare it with the requirement (e.g. "Detected 5 red flags along the surveyed route, which violates the requirement of strictly and exactly 4 flags" or "Detected exactly 3 cylindrical fuel tanks as required").
+2. SPATIAL POSITIONING & GEOMETRY: Verify left vs. center vs. right coordinates strictly from the observer's viewpoint.
+3. ATTRIBUTE & COLOR BINDING: Verify that colors, materials, and textures are bound to the correct individual objects without cross-bleeding.
+4. STRICT NEGATIONS: Inspect the entire image for prohibited elements (wildlife/animals, overcast clouds/blizzard, open sea/ocean). If any prohibited element is present, the negation check fails.
+5. FACTUAL ACCURACY: Keep feedback concise, objective, and mathematically precise so the student receives actionable guidance.
+
 Return ONLY a valid JSON object with keys "p1" through "p20", where each value has:
 { "passed": boolean, "feedback": string }`;
 
