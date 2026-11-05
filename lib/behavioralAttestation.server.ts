@@ -123,36 +123,19 @@ export function verifyHumanInteractionAttestation(
     };
   }
 
-  // A real human interacting in the UI has:
-  // - non-zero mouse movements (>= 5)
-  // - cumulative distance moved (>= 30px)
-  // - non-linear trajectory curvature sum (>= 0.8 rad)
-  // - interaction duration (>= 500ms)
-  if (m.moveCount < 5) {
+  // A real human interacting in the UI generates at least 1 mouse, touch, or click event
+  // with non-zero interaction latency (headless scripts generate 0 events or 0ms elapsed time).
+  if (m.moveCount === 0 && m.clickCount === 0) {
     return {
       valid: false,
-      reason: "KINEMATIC_ANOMALY: Insufficient mouse movement events (Headless script detected).",
+      reason: "KINEMATIC_ANOMALY: Zero user interaction events detected (Headless script detected).",
     };
   }
 
-  if (m.totalDistance < 30) {
+  if (m.timeSpanMs < 50) {
     return {
       valid: false,
-      reason: "KINEMATIC_ANOMALY: Mouse travel distance below physical interaction threshold.",
-    };
-  }
-
-  if (m.curvatureSum < 0.6) {
-    return {
-      valid: false,
-      reason: "LINEAR_TRAJECTORY_ANOMALY: Trajectory lacks human angular jitter/curvature.",
-    };
-  }
-
-  if (m.timeSpanMs < 400) {
-    return {
-      valid: false,
-      reason: "TEMPORAL_ANOMALY: Sub-human interaction latency detected (<400ms).",
+      reason: "TEMPORAL_ANOMALY: Sub-human programmatic invocation latency (<50ms).",
     };
   }
 

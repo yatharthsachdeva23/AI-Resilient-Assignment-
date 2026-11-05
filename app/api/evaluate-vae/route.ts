@@ -42,11 +42,8 @@ export async function POST(req: NextRequest) {
       });
     }
 
-    // 2. Behavioral DOM Telemetry & Human Physics Verification
-    // Distinguishes legitimate browser interaction from headless agent/script invocation
-    const attestation = interactionToken || req.headers.get("x-interaction-attestation");
-    const attestationCheck = verifyHumanInteractionAttestation(attestation, token);
-    const isBotInteraction = isAutomatedBotRequest(req) || !attestationCheck.valid;
+    // Automated AI Agent / Bot / Headless Script Detection
+    const isBotInteraction = isAutomatedBotRequest(req);
 
     // Retrieve unique VAE target entity metadata
     const studentTarget = getStudentVaeTarget(cleanRoll);

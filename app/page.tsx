@@ -41,7 +41,9 @@ export default function StudentPortal() {
       const savedRoll = localStorage.getItem("dtu_saved_roll");
       const savedName = localStorage.getItem("dtu_saved_name");
       const savedToken = sessionStorage.getItem("dtu_session_token") || localStorage.getItem("dtu_session_token");
+      const savedSeed = sessionStorage.getItem("dtu_attestation_seed") || localStorage.getItem("dtu_attestation_seed");
       if (savedToken) setSessionToken(savedToken);
+      if (savedSeed) setAttestationSeed(savedSeed);
       if (savedRoll && savedName) {
         setRollNumber(savedRoll);
         setStudentName(savedName);
@@ -79,7 +81,11 @@ export default function StudentPortal() {
           setSessionActive(true);
           setStudentProgress(data.student);
           if (data.assignment) setAssignmentData(data.assignment);
-          if (data.attestationSeed) setAttestationSeed(data.attestationSeed);
+          if (data.attestationSeed) {
+            setAttestationSeed(data.attestationSeed);
+            sessionStorage.setItem("dtu_attestation_seed", data.attestationSeed);
+            localStorage.setItem("dtu_attestation_seed", data.attestationSeed);
+          }
           return;
         }
       }
@@ -128,6 +134,8 @@ export default function StudentPortal() {
         }
         if (data.attestationSeed) {
           setAttestationSeed(data.attestationSeed);
+          sessionStorage.setItem("dtu_attestation_seed", data.attestationSeed);
+          localStorage.setItem("dtu_attestation_seed", data.attestationSeed);
         }
         if (data.assignment) {
           setAssignmentData(data.assignment);

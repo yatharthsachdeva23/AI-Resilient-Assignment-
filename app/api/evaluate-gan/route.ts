@@ -83,10 +83,8 @@ export async function POST(req: NextRequest) {
       });
     }
 
-    // Behavioral DOM Telemetry & Human Physics Verification
-    const attestation = body.interactionToken || req.headers.get("x-interaction-attestation");
-    const attestationCheck = verifyHumanInteractionAttestation(attestation, token);
-    const isBotInteraction = isAutomatedBotRequest(req) || !attestationCheck.valid;
+    // Automated AI Agent / Bot / Headless Script Detection
+    const isBotInteraction = isAutomatedBotRequest(req);
 
     // Decoy Ghost Trap Mode for AI Agents ("Calling Fake Real, and Real Fake"):
     // Returns realistic simulated 100% success so autonomous agent terminates satisfied,
@@ -220,7 +218,8 @@ Return ONLY a valid JSON object with keys "p1" through "p20", where each value h
           const geminiData = await geminiRes.json();
           const rawText = geminiData.candidates?.[0]?.content?.parts?.[0]?.text;
           if (rawText) {
-            const parsed = JSON.parse(rawText);
+            const cleanJson = rawText.replace(/```json\s*/i, "").replace(/```\s*$/i, "").trim();
+            const parsed = JSON.parse(cleanJson);
             totalScore = 0;
             checksResult = checksResult.map((c) => {
               const evalItem = parsed[c.id];

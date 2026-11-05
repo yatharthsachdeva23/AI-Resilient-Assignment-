@@ -381,7 +381,7 @@ export default function AdminDashboard() {
             >
               <input
                 type="password"
-                placeholder="Enter Faculty Passcode (e.g. dtu-instructor-2026)..."
+                placeholder="Enter Faculty Passcode..."
                 value={passkey}
                 onChange={(e) => setPasskey(e.target.value)}
                 autoFocus

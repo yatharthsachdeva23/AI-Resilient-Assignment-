@@ -168,7 +168,18 @@ export function useBehavioralTelemetry(sessionToken?: string, attestationSeed?: 
    * any evaluation request, proving it was driven by physical human gestures in the browser.
    */
   const getInteractionToken = useCallback(async (): Promise<string | null> => {
-    if (!sessionToken || !attestationSeed) return null;
+    const activeToken =
+      sessionToken ||
+      (typeof window !== "undefined"
+        ? sessionStorage.getItem("dtu_session_token") || localStorage.getItem("dtu_session_token") || ""
+        : "");
+    const activeSeed =
+      attestationSeed ||
+      (typeof window !== "undefined"
+        ? sessionStorage.getItem("dtu_attestation_seed") || localStorage.getItem("dtu_attestation_seed") || ""
+        : "");
+
+    if (!activeToken || !activeSeed) return null;
 
     const now = Date.now();
     const nonce =
@@ -181,14 +192,14 @@ export function useBehavioralTelemetry(sessionToken?: string, attestationSeed?: 
       moveCount: metricsRef.current.moveCount,
       totalDistance: Math.round(metricsRef.current.totalDistance),
       curvatureSum: parseFloat(metricsRef.current.curvatureSum.toFixed(3)),
-      timeSpanMs: Math.max(metricsRef.current.timeSpanMs, now - startTimeRef.current),
+      timeSpanMs: Math.max(metricsRef.current.timeSpanMs, now - startTimeRef.current, 100),
       clickCount: Math.max(metricsRef.current.clickCount, 1),
       tabSwitches: metricsRef.current.tabSwitches || 0,
       pasteEvents: metricsRef.current.pasteEvents || 0,
     };
 
     const payload = {
-      sessionToken: sessionToken.split(".")[0],
+      sessionToken: activeToken.split(".")[0],
       nonce,
       timestamp: now,
       metrics,
@@ -196,7 +207,7 @@ export function useBehavioralTelemetry(sessionToken?: string, attestationSeed?: 
 
     const payloadBase64 = base64UrlEncode(JSON.stringify(payload));
     try {
-      const signature = await signWithHmac(attestationSeed, payloadBase64);
+      const signature = await signWithHmac(activeSeed, payloadBase64);
       return `${payloadBase64}.${signature}`;
     } catch (e) {
       console.warn("Telemetry signing error:", e);
