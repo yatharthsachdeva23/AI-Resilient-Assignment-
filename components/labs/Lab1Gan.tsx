@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useState } from "react";
-import { UploadCloud, CheckCircle2, XCircle, Sparkles, AlertCircle, RefreshCw, Eye, Image as ImageIcon, User, ListChecks } from "lucide-react";
+import { UploadCloud, CheckCircle2, XCircle, Sparkles, AlertCircle, RefreshCw, Eye, Image as ImageIcon, User, ListChecks, FileText, Layers, Compass, ShieldAlert } from "lucide-react";
 import AntiAiGuardNotice from "@/components/AntiAiGuardNotice";
 import { useBehavioralTelemetry } from "@/lib/behavioralTelemetry";
 
@@ -17,6 +17,14 @@ interface Lab1GanProps {
     studentName?: string;
     themeTitle: string;
     themeDescription?: string;
+    brief?: string;
+    verboseDossier?: {
+      missionBrief: string;
+      spatialLayout: string;
+      infrastructureAndAssets: string;
+      personnelProtocol: string;
+      strictProhibitions: string;
+    };
     checklist: string[];
   };
 }
@@ -35,6 +43,7 @@ export default function Lab1Gan({
   const [isEvaluating, setIsEvaluating] = useState<boolean>(false);
   const [evalResult, setEvalResult] = useState<any | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [viewMode, setViewMode] = useState<"dossier" | "checklist">("dossier");
 
   // Behavioral DOM Telemetry Hook
   const { getInteractionToken, resetMetrics } = useBehavioralTelemetry(sessionToken, attestationSeed);
@@ -213,30 +222,116 @@ export default function Lab1Gan({
 
         <AntiAiGuardNotice locationTag="Image Generation Prompt" />
 
-        {/* 20 Target Constraints Checklist */}
-        <div>
-          <div className="flex items-center gap-1.5 text-xs font-mono text-slate-300 font-semibold mb-2.5">
-            <ListChecks className="w-4 h-4 text-emerald-400" />
-            20 Required Visual Elements Checklist:
+        {/* Toggle between Verbose Specification Dossier and Discriminator Rubric */}
+        <div className="flex items-center justify-between border-b border-slate-800 pb-2">
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() => setViewMode("dossier")}
+              className={`px-3 py-1.5 rounded-xl text-xs font-mono flex items-center gap-1.5 transition cursor-pointer ${
+                viewMode === "dossier"
+                  ? "bg-cyan-600 text-white font-bold shadow-md shadow-cyan-950"
+                  : "bg-slate-900 text-slate-400 hover:text-slate-200"
+              }`}
+            >
+              <FileText className="w-3.5 h-3.5" />
+              Technical Specification Dossier
+            </button>
+            <button
+              type="button"
+              onClick={() => setViewMode("checklist")}
+              className={`px-3 py-1.5 rounded-xl text-xs font-mono flex items-center gap-1.5 transition cursor-pointer ${
+                viewMode === "checklist"
+                  ? "bg-cyan-600 text-white font-bold shadow-md shadow-cyan-950"
+                  : "bg-slate-900 text-slate-400 hover:text-slate-200"
+              }`}
+            >
+              <ListChecks className="w-3.5 h-3.5" />
+              Discriminator 20-Point Rubric
+            </button>
           </div>
-          <div
-            onCopy={(e) => e.preventDefault()}
-            onContextMenu={(e) => e.preventDefault()}
-            className="grid grid-cols-1 md:grid-cols-2 gap-2 max-h-80 overflow-y-auto pr-1 select-none"
-          >
-            {activeAssignment.checklist.map((item, idx) => (
-              <div
-                key={idx}
-                className="bg-slate-900/90 border border-slate-800/90 p-2.5 rounded-xl flex items-start gap-2.5 text-xs font-mono"
-              >
-                <span className="w-5 h-5 rounded-full bg-cyan-950 border border-cyan-500/40 text-cyan-300 flex items-center justify-center text-[10px] font-bold shrink-0 mt-0.5">
-                  {idx + 1}
-                </span>
-                <span className="text-slate-300 text-[11px] leading-snug">{item.replace(/^\d+\.\s*/, "")}</span>
-              </div>
-            ))}
-          </div>
+          <span className="text-[10px] font-mono text-slate-500 hidden sm:inline">
+            {viewMode === "dossier" ? "Narrative Engineering Spec (Continuous Prose)" : "20 Evaluated Criteria"}
+          </span>
         </div>
+
+        {viewMode === "dossier" && activeAssignment.verboseDossier ? (
+          <div className="space-y-3.5 text-xs font-sans text-slate-300 leading-relaxed max-h-96 overflow-y-auto pr-2 select-none">
+            <div className="p-3.5 bg-slate-900/90 border border-slate-800 rounded-xl space-y-1">
+              <div className="flex items-center gap-2 text-cyan-400 font-bold text-xs uppercase font-mono">
+                <Compass className="w-3.5 h-3.5" />
+                1. Environmental Topography & Atmospheric Horizon
+              </div>
+              <p className="text-slate-300 text-xs leading-relaxed">
+                {activeAssignment.verboseDossier.missionBrief}
+              </p>
+            </div>
+
+            <div className="p-3.5 bg-slate-900/90 border border-slate-800 rounded-xl space-y-1">
+              <div className="flex items-center gap-2 text-indigo-400 font-bold text-xs uppercase font-mono">
+                <Layers className="w-3.5 h-3.5" />
+                2. Spatial Zoning & Tripartite Horizontal Layout
+              </div>
+              <p className="text-slate-300 text-xs leading-relaxed">
+                {activeAssignment.verboseDossier.spatialLayout}
+              </p>
+            </div>
+
+            <div className="p-3.5 bg-slate-900/90 border border-slate-800 rounded-xl space-y-1">
+              <div className="flex items-center gap-2 text-amber-400 font-bold text-xs uppercase font-mono">
+                <Sparkles className="w-3.5 h-3.5" />
+                3. Logistics, Mechanical Assets & Quantified Equipment
+              </div>
+              <p className="text-slate-300 text-xs leading-relaxed">
+                {activeAssignment.verboseDossier.infrastructureAndAssets}
+              </p>
+            </div>
+
+            <div className="p-3.5 bg-slate-900/90 border border-slate-800 rounded-xl space-y-1">
+              <div className="flex items-center gap-2 text-emerald-400 font-bold text-xs uppercase font-mono">
+                <User className="w-3.5 h-3.5" />
+                4. Scientific Personnel Protocol & Specimen Handling
+              </div>
+              <p className="text-slate-300 text-xs leading-relaxed">
+                {activeAssignment.verboseDossier.personnelProtocol}
+              </p>
+            </div>
+
+            <div className="p-3.5 bg-red-950/40 border border-red-500/40 rounded-xl space-y-1">
+              <div className="flex items-center gap-2 text-red-400 font-bold text-xs uppercase font-mono">
+                <ShieldAlert className="w-3.5 h-3.5" />
+                5. Strict Operational Prohibitions (Zero-Tolerance Negations)
+              </div>
+              <p className="text-red-200/90 text-xs leading-relaxed">
+                {activeAssignment.verboseDossier.strictProhibitions}
+              </p>
+            </div>
+          </div>
+        ) : (
+          <div>
+            <div className="flex items-center gap-1.5 text-xs font-mono text-slate-300 font-semibold mb-2.5">
+              <ListChecks className="w-4 h-4 text-emerald-400" />
+              20 Required Visual Elements (Discriminator Verification Rubric):
+            </div>
+            <div
+              onCopy={(e) => e.preventDefault()}
+              onContextMenu={(e) => e.preventDefault()}
+              className="grid grid-cols-1 md:grid-cols-2 gap-2 max-h-80 overflow-y-auto pr-1 select-none"
+            >
+              {activeAssignment.checklist.map((item, idx) => (
+                <div
+                  key={idx}
+                  className="bg-slate-900/90 border border-slate-800/90 p-2.5 rounded-xl flex items-start gap-2.5 text-xs font-mono"
+                >
+                  <span className="w-5 h-5 rounded-full bg-cyan-950 border border-cyan-500/40 text-cyan-300 flex items-center justify-center text-[10px] font-bold shrink-0 mt-0.5">
+                    {idx + 1}
+                  </span>
+                  <span className="text-slate-300 text-[11px] leading-snug">{item.replace(/^\d+\.\s*/, "")}</span>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
       </div>
 
       {/* Upload & Evaluation Workspace */}

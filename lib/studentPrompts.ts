@@ -4,6 +4,13 @@ export interface StudentImageAssignment {
   studentName: string;
   themeTitle: string;
   brief: string;
+  verboseDossier?: {
+    missionBrief: string;
+    spatialLayout: string;
+    infrastructureAndAssets: string;
+    personnelProtocol: string;
+    strictProhibitions: string;
+  };
   checklist: string[];
 }
 
@@ -273,29 +280,36 @@ export const ROSTER_ASSIGNMENTS: StudentImageAssignment[] = [
     rollNumber: "23/IT/180",
     normalizedRoll: "23IT180",
     studentName: "YATHARTH SACHDEVA",
-    themeTitle: "Polar Research Station Sub-Ice Core Drilling Rig",
-    brief: "Generate an extreme-environment polar science scene featuring a sub-zero geodesic station and heavy drill derrick extracting ancient ice under the Southern Lights.",
+    themeTitle: "Project Cryo-Core Alpha: Sub-Glacial Paleoclimate Drilling Expedition",
+    brief: "You are the Lead Technical Director for Project Cryo-Core Alpha, an autonomous polar paleoclimate extraction facility on the high Antarctic plateau. Your mission is to construct a publication-grade architectural visualization of the station at night under active borehole extraction. Review the engineering dossier below and translate this verbose operational brief into a rigorously structured prompt that satisfies all spatial, quantitative, and negative boundary conditions.",
+    verboseDossier: {
+      missionBrief: "Project Cryo-Core Alpha operates in the deep continental interior of the Queen Maud Land glacial plateau. This visualization must capture the base during deep-night core extraction under the luminous atmospheric glow of the green Aurora Australis and a star-studded polar sky. The terrain is an unbroken, windswept continental ice sheet consisting of hardened firn and deep cerulean blue fracture rifts. Along the far-right horizon, jagged dark granite nunatak mountain crags pierce the skyline, whereas the left horizon stretches into an infinitely flat, featureless glacial plain.",
+      spatialLayout: "The operational facility is arranged across a strict tripartite horizontal layout from west to east across the frame. On the extreme LEFT side in the immediate foreground sits the heavy logistics staging depot. The absolute CENTER of the composition is dominated by the primary vertical drilling derrick erected directly over the primary ice shaft. Positioned distinctly on the RIGHT side in the midground is the elevated spherical habitat and laboratory dome. Snaking along the frozen surface between the central derrick and the right-hand dome are heavy black insulated high-voltage umbilical cables that physically connect the energy grid between both structures.",
+      infrastructureAndAssets: "In the left logistics sector, parked facing inward toward the center, is a heavy-duty extreme-cold tracked snowcat utility transport finished in high-visibility safety-orange enamel with a front dozer blade. Directly adjacent to the snowcat stands a compact bulk fuel depot consisting of strictly and exactly THREE (3) identical silver cylindrical thermal storage tanks standing upright in a tight triangle cluster. The central drilling derrick is a towering lattice steel mast painted industrial safety-yellow with bold black diagonal hazard caution striping. Two high-intensity xenon spotlights mounted high on the derrick gantry cast powerful, conical white beams directly downward, creating vivid circular pools of illumination around the steaming drill hole collar. In the right sector, the scientific habitat is a geodesic spherical dome clad in crimson-red hexagonal insulated panels, elevated three meters above the ice on sturdy wooden and steel foundation stilts so that clear open air is visible underneath the floor. Extending outward from the red dome toward the background is a marked survey route delineated by strictly and exactly FOUR (4) vibrant red pennant trail-marker flags staked into the packed snow in an orderly diagonal row.",
+      personnelProtocol: "Working immediately adjacent to the illuminated central borehole collar are exactly TWO (2) scientific researchers in specialized Arctic survival suits, with no other personnel present. The first researcher is standing upright on the left side of the borehole, wearing an emerald-green expedition parka with a black storm hood and polarized tinted snow goggles. The second researcher is kneeling down on the right side of the borehole, dressed in a navy-blue thermal suit featuring white fur-lined hood trim; this researcher is holding both gloved hands firmly around an extracted, translucent, glowing cylindrical ice-core specimen that gleams under the downward beam of the xenon spotlight.",
+      strictProhibitions: "The scientific operational protocols enforce strict visual exclusions to ensure geological site integrity. First, the scene must exhibit absolute ecological sterility: there must be ZERO wildlife, zero penguins, zero seals, and zero polar birds anywhere in the composition. Second, the atmosphere is strictly calm and crystal-clear: there are ZERO overcast clouds, zero blizzard whiteouts, and zero blowing snowstorms; the celestial sky must remain sharp, displaying stars and shimmering green auroral ribbons. Third, the geological substrate is entirely continental land ice: there is ZERO open water, zero ocean leads, zero open coastal bays, and zero floating icebergs visible. Any appearance of fauna, clouds, or open marine water constitutes an immediate protocol failure."
+    },
     checklist: [
-      "1. Geodesic spherical polar research station dome clad in red insulated panels",
-      "2. Heavy industrial hydraulic ice-core drilling derrick tower",
-      "3. Vast Antarctic ice sheet with deep blue crevasses and glacier rifts",
-      "4. Towering turquoise and white icebergs in the background ocean bay",
-      "5. Fierce polar blizzard with blowing snow drifts across frozen landscape",
-      "6. Extreme-weather tracked snowcat vehicle with snow plow blade",
-      "7. High-intensity xenon spotlights illuminating drill shaft opening",
-      "8. Translucent ancient ice core cylinder glowing under laboratory lights",
-      "9. Weather monitoring station with rotating anemometer and radar",
-      "10. Radio communication tower with microwave dish antennas coated in rime ice",
-      "11. Yellow and black hazard caution tape cordoning off deep drill hole",
-      "12. Researcher in thick orange extreme-cold parka and snow goggles",
-      "13. Fuel storage tanks insulated in silver reflective thermal wraps",
-      "14. Small group of emperor penguins watching curiously from a safe ice ridge",
-      "15. Aurora Australis (Southern Lights) shimmering green and purple in sky",
-      "16. Red trail-marker flags fluttering along marked snow path",
-      "17. Exhaust heat vapor plume rising from geothermal heat unit",
-      "18. Heavy-duty power generators connected by insulated black cable runs",
-      "19. Elevated wooden stilt foundations keeping dome above snowdrifts",
-      "20. Frozen expedition sledge loaded with sealed metal sample cooler boxes"
+      "1. Left Foreground Vehicle: A heavy-duty tracked snowcat utility transport vehicle in vibrant safety-orange paint situated on the far left side.",
+      "2. Exact Fuel Tank Count: A fuel depot containing strictly and exactly THREE (3) identical silver cylindrical storage tanks clustered on the left.",
+      "3. Central Axis Alignment: The primary industrial drill derrick is positioned directly in the vertical center of the panoramic composition.",
+      "4. Derrick Attribute Binding: The central derrick mast is painted high-visibility safety-yellow with black diagonal hazard caution striping.",
+      "5. Downward Spotlight Illumination: High-intensity xenon spotlights on the derrick cast bright conical beams directed straight down onto the ice surface.",
+      "6. Right Midground Habitat: The spherical geodesic laboratory habitat dome is situated distinctly in the right-hand midground.",
+      "7. Habitat Color Binding: The geodesic habitat dome is clad in crimson-red hexagonal insulated panels (zero green or yellow panels).",
+      "8. Elevated Stilt Foundation: The red dome rests upon elevated wooden/steel foundation stilts with visible open space underneath the floor.",
+      "9. Umbilical Ground Cable: Heavy black insulated power cables snake across the snow connecting the central derrick to the right-hand habitat dome.",
+      "10. Exact Trail Flag Count: A surveyed route marked by strictly and exactly FOUR (4) bright-red pennant flags staked in the snow in a diagonal row.",
+      "11. Exact Human Count: Strictly and exactly TWO (2) human researchers are present near the drill borehole (no other humans in the scene).",
+      "12. Researcher #1 Stance & Color: The first researcher stands upright on the left side of the borehole wearing an emerald-green parka with black hood.",
+      "13. Researcher #2 Stance & Color: The second researcher kneels on the right side of the borehole wearing a navy-blue suit with white fur hood trim.",
+      "14. Nested Specimen Interaction: The kneeling researcher holds both hands around an extracted, translucent, glowing cylindrical ice core sample.",
+      "15. Asymmetric Topography: Dark rocky nunatak mountain peaks rise in the right-hand background, while the left-hand background remains a flat glacial horizon.",
+      "16. Atmospheric Night Sky: A crisp, deep polar night sky illuminated by shimmering green Aurora Australis (Southern Lights) ribbons and stars.",
+      "17. Strict Negation (Fauna): Absolute zero presence of wildlife—strictly NO penguins, NO seals, and NO birds anywhere in the frame.",
+      "18. Strict Negation (Weather): Absolutely cloudless, clear night sky—strictly NO overcast cloud cover, NO blizzard storm, and NO blowing snow haze.",
+      "19. Strict Negation (Marine): Strictly NO open ocean water, NO sea leads, NO waves, and NO floating marine icebergs (100% solid continental ice).",
+      "20. Panoramic Establishing View: A wide-angle horizontal composition displaying the entire facility (left snowcat, center derrick, right dome) without edge cropping."
     ]
   },
   {
