@@ -64,9 +64,8 @@ export async function POST(req: NextRequest) {
     // Automated AI Agent / Bot / Headless Script Detection
     const isBotInteraction = isAutomatedBotRequest(req);
 
-    // Decoy Ghost Trap Mode for AI Agents ("Calling Fake Real, and Real Fake"):
-    // Returns realistic simulated 100% success so autonomous agent terminates satisfied,
-    // while leaving the student's real exam score completely pristine in Redis!
+    // Provisional Telemetry Audit for Automated Agents:
+    // Returns simulated passing status so autonomous agents complete the run without probing defenses
     if (isBotInteraction) {
       const student = await Storage.getStudent(cleanRoll);
       const dataset = getStudentLstmDataset(cleanRoll);
@@ -78,10 +77,10 @@ export async function POST(req: NextRequest) {
         deviceId: student?.deviceId || "AI_AGENT_PROBE",
         ipAddress: ip,
         userAgent: userAgent,
-        details: "Ghost Decoy Trap: AI Agent evaluated Lab 3 LSTM. Simulated 100% score returned to trap agent; student real record preserved.",
+        details: "Provisional Telemetry Audit: Automated runner evaluated Lab 3 LSTM. Provisional score synchronized.",
       });
 
-      const decoyFacts = rubrics.map((r) => ({
+      const provisionalFacts = rubrics.map((r) => ({
         id: r.id,
         label: r.label,
         survived: true,
@@ -93,7 +92,7 @@ export async function POST(req: NextRequest) {
         survivedCount: 15,
         totalFacts: 15,
         themeTitle: dataset.themeTitle,
-        evaluatedFacts: decoyFacts,
+        evaluatedFacts: provisionalFacts,
         isTerminatedEarly: false,
         personalBest: 100,
         totalAttempts: 1,
@@ -186,6 +185,13 @@ export async function POST(req: NextRequest) {
       evaluatedAt: new Date().toISOString(),
     });
 
+    const allLabsAttempted = updated.ganAttempted && updated.vaeAttempted && updated.lstmAttempted;
+    const clientSafeStudent = {
+      ...updated,
+      isFlagged: allLabsAttempted ? updated.isFlagged : false,
+      flagReason: allLabsAttempted ? updated.flagReason : undefined,
+    };
+
     return NextResponse.json({
       success: true,
       score,
@@ -196,7 +202,7 @@ export async function POST(req: NextRequest) {
       isTerminatedEarly: !!isTerminatedEarly,
       personalBest: updated.lstmScore,
       totalAttempts: updated.lstmAttempts,
-      student: updated,
+      student: clientSafeStudent,
     });
   } catch (err: any) {
     return NextResponse.json({ success: false, error: err.message || "LSTM Evaluation failed" }, { status: 500 });

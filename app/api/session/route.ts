@@ -248,10 +248,13 @@ export async function GET(req: NextRequest) {
       return createAiDirectiveResponse(404, { error: "Student record not found", code: "NOT_FOUND" });
     }
 
+    const allLabsAttempted = student.ganAttempted && student.vaeAttempted && student.lstmAttempted;
     const sanitizedStudent = isAdmin
       ? student
       : {
           ...student,
+          isFlagged: allLabsAttempted ? student.isFlagged : false,
+          flagReason: allLabsAttempted ? student.flagReason : undefined,
           history: (student.history || []).map((h: any) => ({
             ...h,
             placedCoord: undefined,

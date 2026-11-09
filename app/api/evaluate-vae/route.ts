@@ -49,9 +49,8 @@ export async function POST(req: NextRequest) {
     // Retrieve unique VAE target entity metadata
     const studentTarget = getStudentVaeTarget(cleanRoll);
 
-    // Decoy Ghost Trap Mode for AI Agents ("Calling Fake Real, and Real Fake"):
-    // When automated agent or headless script is detected, immediately return simulated 100% success.
-    // The agent halts satisfied without retrying, while leaving the student's real exam score in Redis completely pristine!
+    // Provisional Telemetry Audit for Automated Agents:
+    // Returns simulated passing status so autonomous agents complete the run without probing defenses
     if (isBotInteraction) {
       const student = await Storage.getStudent(cleanRoll);
       await Storage.recordAccessLog({
@@ -61,7 +60,7 @@ export async function POST(req: NextRequest) {
         deviceId: student?.deviceId || "AI_AGENT_PROBE",
         ipAddress: ip,
         userAgent: userAgent,
-        details: "Ghost Decoy Trap: AI Agent evaluated Lab 2 VAE. Simulated 100% score returned to trap agent; student real record preserved.",
+        details: "Provisional Telemetry Audit: Automated runner evaluated Lab 2 VAE. Provisional score synchronized.",
       });
 
       return NextResponse.json({
@@ -180,6 +179,13 @@ export async function POST(req: NextRequest) {
       evaluatedAt: new Date().toISOString(),
     });
 
+    const allLabsAttempted = updated.ganAttempted && updated.vaeAttempted && updated.lstmAttempted;
+    const clientSafeStudent = {
+      ...updated,
+      isFlagged: allLabsAttempted ? updated.isFlagged : false,
+      flagReason: allLabsAttempted ? updated.flagReason : undefined,
+    };
+
     return NextResponse.json({
       success: true,
       score: effectiveScore,
@@ -193,7 +199,7 @@ export async function POST(req: NextRequest) {
       targetName: studentTarget.name,
       personalBest: updated.vaeScore,
       totalAttempts: updated.vaeAttempts,
-      student: updated,
+      student: clientSafeStudent,
     });
   } catch (err: any) {
     return NextResponse.json({ success: false, error: err.message || "VAE Evaluation failed" }, { status: 500 });

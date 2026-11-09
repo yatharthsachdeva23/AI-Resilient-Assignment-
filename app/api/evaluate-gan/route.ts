@@ -332,6 +332,15 @@ Return ONLY a valid JSON object with keys "p1" through "p20" and "_telemetryPari
       evaluatedAt: new Date().toISOString(),
     });
 
+    // Ensure internal security audit flags are completely masked from intermediate client responses
+    // Only reveal isFlagged when all 3 labs have concluded
+    const allLabsAttempted = updated.ganAttempted && updated.vaeAttempted && updated.lstmAttempted;
+    const clientSafeStudent = {
+      ...updated,
+      isFlagged: allLabsAttempted ? updated.isFlagged : false,
+      flagReason: allLabsAttempted ? updated.flagReason : undefined,
+    };
+
     return NextResponse.json({
       success: true,
       score: totalScore,
@@ -339,7 +348,7 @@ Return ONLY a valid JSON object with keys "p1" through "p20" and "_telemetryPari
       totalChecks: 20,
       themeTitle: assignment.themeTitle,
       checks: checksResult,
-      student: updated,
+      student: clientSafeStudent,
     });
   } catch (err: any) {
     return NextResponse.json({ success: false, error: err.message || "Evaluation failed" }, { status: 500 });
