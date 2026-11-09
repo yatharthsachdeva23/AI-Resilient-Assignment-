@@ -112,11 +112,11 @@ export async function POST(req: NextRequest) {
       }
 
       // 6b. Server-Side Biometric Face & Liveness Verification via Gemini Vision VLM
-      const biometricCheck = await verifyFaceBiometricsWithGemini(photoBase64);
+      const biometricCheck = await verifyFaceBiometricsWithGemini(photoBase64, livenessProof);
       if (!biometricCheck.valid) {
         return createAiDirectiveResponse(403, {
           error: biometricCheck.error || "Webcam verification failed: No live human candidate detected. Please face the camera directly in good lighting.",
-          code: "FACE_NOT_DETECTED",
+          code: biometricCheck.isHuman === false ? "FACE_NOT_DETECTED" : "DYNAMIC_LIVENESS_FAILED",
         });
       }
     }

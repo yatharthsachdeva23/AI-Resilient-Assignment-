@@ -8,6 +8,46 @@ interface WebcamCaptureProps {
   onCancel?: () => void;
 }
 
+export interface LivenessChallenge {
+  id: "SMILE" | "TURN_LEFT" | "TURN_RIGHT" | "TILT_UP" | "BLINK";
+  title: string;
+  instruction: string;
+  guidance: string;
+}
+
+export const LIVENESS_CHALLENGES: LivenessChallenge[] = [
+  {
+    id: "SMILE",
+    title: "Smile Visibly",
+    instruction: "Smile visibly at the camera",
+    guidance: "Candidate must visibly smile or grin in Frame 2 compared to neutral Frame 1.",
+  },
+  {
+    id: "TURN_LEFT",
+    title: "Turn Head Left",
+    instruction: "Turn your head slightly towards your left",
+    guidance: "Candidate's head must turn visibly towards their left shoulder in Frame 2.",
+  },
+  {
+    id: "TURN_RIGHT",
+    title: "Turn Head Right",
+    instruction: "Turn your head slightly towards your right",
+    guidance: "Candidate's head must turn visibly towards their right shoulder in Frame 2.",
+  },
+  {
+    id: "TILT_UP",
+    title: "Tilt Chin Up",
+    instruction: "Tilt your chin slightly up towards the ceiling",
+    guidance: "Candidate's chin/head must tilt upward in Frame 2 compared to Frame 1.",
+  },
+  {
+    id: "BLINK",
+    title: "Blink Both Eyes",
+    instruction: "Blink both eyes clearly at the camera",
+    guidance: "Candidate must close or blink both eyes in Frame 2.",
+  },
+];
+
 export default function WebcamCapture({ onPhotoConfirmed, onCancel }: WebcamCaptureProps) {
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
@@ -16,6 +56,7 @@ export default function WebcamCapture({ onPhotoConfirmed, onCancel }: WebcamCapt
   const [stream, setStream] = useState<MediaStream | null>(null);
   const [photo, setPhoto] = useState<string | null>(null);
   const [livenessProof, setLivenessProof] = useState<any | null>(null);
+  const [activeChallenge, setActiveChallenge] = useState<LivenessChallenge | null>(null);
   const [isCapturingLiveness, setIsCapturingLiveness] = useState(false);
   const [livenessStep, setLivenessStep] = useState<number>(0);
   const [livenessStage, setLivenessStage] = useState<string>("");
@@ -100,6 +141,9 @@ export default function WebcamCapture({ onPhotoConfirmed, onCancel }: WebcamCapt
       return;
     }
 
+    const challenge =
+      LIVENESS_CHALLENGES[Math.floor(Math.random() * LIVENESS_CHALLENGES.length)];
+    setActiveChallenge(challenge);
     setIsCapturingLiveness(true);
     setError(null);
 
@@ -127,9 +171,10 @@ export default function WebcamCapture({ onPhotoConfirmed, onCancel }: WebcamCapt
     };
 
     try {
-      // Step 1: Capture Baseline Frame
+      // Step 1: Capture Baseline Neutral Frame
       setLivenessStep(1);
-      setLivenessStage("Step 1/3: Baseline frame (Look directly at camera)...");
+      setLivenessStage("Step 1/2: Neutral baseline — look straight at camera...");
+      await new Promise((r) => setTimeout(r, 450));
       const frame1 = grabFrame();
 
       // Check brightness on frame 1
@@ -154,19 +199,18 @@ export default function WebcamCapture({ onPhotoConfirmed, onCancel }: WebcamCapt
         return;
       }
 
-      // Step 2: Prompt micro-motion / blink and capture after 650ms
-      await new Promise((r) => setTimeout(r, 650));
+      // Step 2: Prompt Dynamic Action Challenge
       setLivenessStep(2);
-      setLivenessStage("Step 2/3: Live micro-movement check (Blink or slight smile)...");
+      setLivenessStage(`Action Challenge: ${challenge.instruction.toUpperCase()}!`);
+      // Wait 850ms so the user can naturally perform the requested action
+      await new Promise((r) => setTimeout(r, 850));
       const frame2 = grabFrame();
 
-      // Step 3: Capture third frame after 650ms
-      await new Promise((r) => setTimeout(r, 650));
-      setLivenessStep(3);
-      setLivenessStage("Step 3/3: Confirming physical continuity & presence...");
+      // Step 3: Continuity frame after 350ms
+      await new Promise((r) => setTimeout(r, 350));
       const frame3 = grabFrame();
 
-      // Compute actual client pixel delta across the 3 physical frames
+      // Compute actual client pixel delta across the physical frames
       let totalDiff = 0;
       let sampleCount = 0;
       for (let i = 0; i < frame1.imgData.data.length; i += 48) {
@@ -177,11 +221,10 @@ export default function WebcamCapture({ onPhotoConfirmed, onCancel }: WebcamCapt
       }
       const avgMotionDelta = totalDiff / sampleCount;
 
-      // Real human camera stream has micro-saccades, sensor noise, breathing (delta >= 0.15)
-      // Pure frozen feeds or static photo injection have delta < 0.10
-      if (avgMotionDelta < 0.15) {
+      // Real human camera stream with physical movement has delta >= 0.12
+      if (avgMotionDelta < 0.12) {
         setError(
-          "Static image or frozen camera stream detected! Live physical motion (natural breathing or blinking) is required."
+          `Static photo or insufficient motion! Please perform the requested action ("${challenge.instruction}") live in front of the camera.`
         );
         setIsCapturingLiveness(false);
         setLivenessStep(0);
@@ -189,10 +232,13 @@ export default function WebcamCapture({ onPhotoConfirmed, onCancel }: WebcamCapt
         return;
       }
 
-      // Store authentic proof containing all 3 actual temporal frames
+      // Store authentic proof containing all 3 actual temporal frames and the specific challenge metadata
       const proof = {
         verifiedAt: Date.now(),
         frameCount: 3,
+        challengeAction: challenge.id,
+        challengeInstruction: challenge.instruction,
+        challengePromptGuidance: challenge.guidance,
         motionDelta: parseFloat(avgMotionDelta.toFixed(2)),
         frames: [frame1.dataUrl, frame2.dataUrl, frame3.dataUrl],
       };
@@ -212,6 +258,7 @@ export default function WebcamCapture({ onPhotoConfirmed, onCancel }: WebcamCapt
   const handleRetake = () => {
     setPhoto(null);
     setLivenessProof(null);
+    setActiveChallenge(null);
     setError(null);
     setLivenessStep(0);
     setLivenessStage("");
@@ -302,9 +349,16 @@ export default function WebcamCapture({ onPhotoConfirmed, onCancel }: WebcamCapt
               {livenessStage}
             </div>
 
+            {/* Prominent Action Prompt Banner */}
+            {activeChallenge && livenessStep === 2 && (
+              <div className="px-4 py-2 bg-gradient-to-r from-amber-500/20 via-orange-500/20 to-amber-500/20 border-2 border-amber-400 rounded-xl text-amber-200 font-bold text-xs tracking-wide animate-pulse shadow-lg shadow-amber-950/50">
+                👉 {activeChallenge.instruction.toUpperCase()}
+              </div>
+            )}
+
             {/* Step Indicators */}
             <div className="flex items-center gap-2 pt-1">
-              {[1, 2, 3].map((step) => (
+              {[1, 2].map((step) => (
                 <div
                   key={step}
                   className={`w-2.5 h-2.5 rounded-full transition-all duration-300 ${
@@ -317,7 +371,7 @@ export default function WebcamCapture({ onPhotoConfirmed, onCancel }: WebcamCapt
             </div>
 
             <p className="text-[11px] text-slate-400 max-w-xs">
-              Analyzing 3-frame micro-motion &amp; facial continuity to verify authentic physical presence.
+              Analyzing temporal micro-motion &amp; dynamic facial action challenge via Gemini Vision.
             </p>
           </div>
         )}
@@ -337,7 +391,9 @@ export default function WebcamCapture({ onPhotoConfirmed, onCancel }: WebcamCapt
       {photo && livenessProof && (
         <div className="mb-4 px-3 py-1.5 rounded-xl bg-emerald-950/80 border border-emerald-500/50 text-emerald-300 text-xs font-mono flex items-center justify-center gap-1.5 shadow-sm">
           <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400" />
-          <span>Live Presence Verified (3 Physical Video Frames Captured)</span>
+          <span>
+            Live Presence Verified ({livenessProof.challengeInstruction || "Dynamic Motion"})
+          </span>
         </div>
       )}
 

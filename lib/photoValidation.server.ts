@@ -272,7 +272,8 @@ export function validateLivenessProof(proof: any): LivenessValidationResult {
  * 3. Gracefully falls back to entropy/variance checks if GEMINI_API_KEY is not set or network times out.
  */
 export async function verifyFaceBiometricsWithGemini(
-  photoBase64: string
+  photoBase64: string,
+  livenessProof?: any
 ): Promise<{ valid: boolean; error?: string; isHuman?: boolean; reason?: string }> {
   const apiKey = process.env.GEMINI_API_KEY;
   if (!apiKey) {
@@ -284,10 +285,49 @@ export async function verifyFaceBiometricsWithGemini(
     const detectedMime = mimeMatch ? mimeMatch[1] : "image/jpeg";
     const cleanBase64 = photoBase64.replace(/^data:[^;]+;base64,/, "");
 
-    const controller = new AbortController();
-    const timeoutId = setTimeout(() => controller.abort(), 4500); // 4.5s strict timeout
+    // Extract dynamic multi-frame sequence if present
+    const frame1 = livenessProof?.frames?.[0] || photoBase64;
+    const frame2 = livenessProof?.frames?.[1] || null;
 
-    const prompt = `You are an automated biometric exam proctoring system for Delhi Technological University (DTU).
+    const mime1 = frame1.match(/^data:(image\/[a-zA-Z0-9\-\+\.]+);base64,/)?.[1] || detectedMime;
+    const clean1 = frame1.replace(/^data:[^;]+;base64,/, "");
+
+    let mime2 = detectedMime;
+    let clean2: string | null = null;
+    if (frame2) {
+      mime2 = frame2.match(/^data:(image\/[a-zA-Z0-9\-\+\.]+);base64,/)?.[1] || detectedMime;
+      clean2 = frame2.replace(/^data:[^;]+;base64,/, "");
+    }
+
+    const actionText = livenessProof?.challengeInstruction || livenessProof?.challengeAction || "facial micro-movement and blinking";
+    const actionGuidance = livenessProof?.challengePromptGuidance || "Verify the candidate visibly executed physical motion or facial change.";
+
+    const controller = new AbortController();
+    const timeoutId = setTimeout(() => controller.abort(), 6500); // 6.5s strict timeout
+
+    const prompt = clean2
+      ? `You are an automated biometric anti-spoofing security engine for Delhi Technological University (DTU).
+Analyze these two consecutive webcam frames captured live from an examinee during identity check-in.
+
+The candidate was issued this real-time dynamic action challenge:
+"${actionText}"
+Evaluation Criteria:
+${actionGuidance}
+
+Strictly verify:
+1. Is an authentic live human face visible in both frames (NOT a printed photo held up to the camera, NOT a phone screen replay, NOT an inanimate object, and NOT an AI avatar/deepfake)?
+2. In Frame 1, is the candidate looking towards the camera in a baseline state?
+3. In Frame 2, did the candidate genuinely and visibly execute the requested dynamic physical action ("${actionText}")?
+4. Reject if the frames are identical (zero movement), if the action was completely ignored or absent, if someone is holding a static photo/screen up to the lens, or if the face is obscured/missing.
+
+Return ONLY a JSON object:
+{
+  "isLiveHuman": boolean,
+  "actionExecuted": boolean,
+  "confidence": number,
+  "rejectionReason": string
+}`
+      : `You are an automated biometric exam proctoring system for Delhi Technological University (DTU).
 Analyze this live webcam capture submitted by an examinee during student check-in.
 Verify the following criteria:
 1. Is a real, living human face present and clearly visible in the camera frame?
@@ -296,10 +336,20 @@ Verify the following criteria:
 Return ONLY a JSON object:
 {
   "isLiveHuman": boolean,
-  "faceDetected": boolean,
+  "actionExecuted": boolean,
   "confidence": number,
   "rejectionReason": string
 }`;
+
+    const parts: any[] = [{ text: prompt }];
+    if (clean2) {
+      parts.push({ text: "Frame 1 (Baseline neutral expression):" });
+      parts.push({ inlineData: { mimeType: mime1, data: clean1 } });
+      parts.push({ text: `Frame 2 (Live dynamic response to action challenge: "${actionText}"):` });
+      parts.push({ inlineData: { mimeType: mime2, data: clean2 } });
+    } else {
+      parts.push({ inlineData: { mimeType: detectedMime, data: cleanBase64 } });
+    }
 
     // 1. Primary: Gemini 3.5 Flash
     let res = await fetch(
@@ -309,14 +359,7 @@ Return ONLY a JSON object:
         headers: { "Content-Type": "application/json" },
         signal: controller.signal,
         body: JSON.stringify({
-          contents: [
-            {
-              parts: [
-                { text: prompt },
-                { inlineData: { mimeType: detectedMime, data: cleanBase64 } },
-              ],
-            },
-          ],
+          contents: [{ parts }],
           generationConfig: { responseMimeType: "application/json" },
         }),
       }
@@ -331,14 +374,7 @@ Return ONLY a JSON object:
           headers: { "Content-Type": "application/json" },
           signal: controller.signal,
           body: JSON.stringify({
-            contents: [
-              {
-                parts: [
-                  { text: prompt },
-                  { inlineData: { mimeType: detectedMime, data: cleanBase64 } },
-                ],
-              },
-            ],
+            contents: [{ parts }],
             generationConfig: { responseMimeType: "application/json" },
           }),
         }
@@ -354,14 +390,7 @@ Return ONLY a JSON object:
           headers: { "Content-Type": "application/json" },
           signal: controller.signal,
           body: JSON.stringify({
-            contents: [
-              {
-                parts: [
-                  { text: prompt },
-                  { inlineData: { mimeType: detectedMime, data: cleanBase64 } },
-                ],
-              },
-            ],
+            contents: [{ parts }],
             generationConfig: { responseMimeType: "application/json" },
           }),
         }
@@ -388,6 +417,17 @@ Return ONLY a JSON object:
         error:
           parsed.rejectionReason ||
           "Webcam verification failed: No live human candidate detected in camera feed. Please position your face clearly in good lighting.",
+        reason: parsed.rejectionReason,
+      };
+    }
+
+    if (clean2 && parsed.actionExecuted === false) {
+      return {
+        valid: false,
+        isHuman: parsed.isLiveHuman ?? true,
+        error:
+          parsed.rejectionReason ||
+          `Webcam verification failed: Dynamic motion challenge ("${actionText}") was not detected. Please follow the prompt and execute the physical motion live.`,
         reason: parsed.rejectionReason,
       };
     }
