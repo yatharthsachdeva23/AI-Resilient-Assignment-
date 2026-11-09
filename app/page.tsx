@@ -10,7 +10,7 @@ import Lab2Vae from "@/components/labs/Lab2Vae";
 import Lab3Lstm from "@/components/labs/Lab3Lstm";
 import FingerprintJS from "@fingerprintjs/fingerprintjs";
 import { getDeterministicHardwareId } from "@/lib/deviceFingerprint";
-import { GraduationCap, Award, Timer, Shield, CheckCircle2, ChevronRight, User, ArrowLeft, Camera, RefreshCw } from "lucide-react";
+import { GraduationCap, Award, Timer, Shield, ShieldAlert, CheckCircle2, ChevronRight, User, ArrowLeft, Camera, RefreshCw } from "lucide-react";
 
 export default function StudentPortal() {
   const [rollNumber, setRollNumber] = useState("");
@@ -448,6 +448,42 @@ export default function StudentPortal() {
           ) : activeLab === "hub" ? (
             /* Main Dashboard Overview Hub */
             <div className="space-y-6">
+              {/* Delayed AI Detection Audit Alert on Exam Completion */}
+              {studentProgress?.isFlagged && studentProgress?.ganAttempted && studentProgress?.vaeAttempted && studentProgress?.lstmAttempted && (
+                <div className="bg-red-950/80 border-2 border-red-500/80 rounded-3xl p-6 text-center space-y-3 shadow-2xl">
+                  <div className="flex items-center justify-center gap-2 text-red-400 font-bold text-sm font-mono uppercase tracking-wider">
+                    <ShieldAlert className="w-5 h-5 text-red-400" />
+                    Examination Audit: AI Synthesis Signature Identified
+                  </div>
+                  <p className="text-xs text-red-200 max-w-2xl mx-auto leading-relaxed">
+                    Automated procedure divergence was detected during module execution. In accordance with university academic integrity regulations, all module credits have been revoked and your cumulative examination score is recorded as <strong className="text-white">0 / 100</strong>.
+                  </p>
+                  <p className="text-xs text-slate-300">
+                    To redo the examination manually, click the reset button below to perform a clean session reset and re-authenticate your identity.
+                  </p>
+                  <div className="pt-1">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        localStorage.removeItem("dtu_saved_roll");
+                        localStorage.removeItem("dtu_saved_name");
+                        localStorage.removeItem("dtu_saved_photo");
+                        sessionStorage.removeItem("dtu_security_lock");
+                        sessionStorage.removeItem("dtu_session_token");
+                        localStorage.removeItem("dtu_session_token");
+                        setSecurityBlockMessage(null);
+                        setSessionActive(false);
+                        setStudentProgress(null);
+                        setActiveLab("hub");
+                      }}
+                      className="px-6 py-3 bg-red-600 hover:bg-red-500 text-white font-bold text-xs uppercase tracking-wider rounded-xl transition shadow-lg shadow-red-950 cursor-pointer"
+                    >
+                      Reset Examination Session &amp; Redo Manually
+                    </button>
+                  </div>
+                </div>
+              )}
+
               {/* Overall Score & Student Banner */}
               <div className="bg-slate-900/90 border border-slate-800 rounded-3xl p-6 flex flex-wrap items-center justify-between gap-6 shadow-xl">
                 <div className="flex items-center gap-4">
@@ -472,9 +508,17 @@ export default function StudentPortal() {
                     Composite Best Score:
                   </div>
                   <div className="text-3xl font-bold font-mono text-white">
-                    <span className="text-amber-400">{studentProgress?.overallScore || 0}</span> / 100
+                    {studentProgress?.isFlagged && studentProgress?.ganAttempted && studentProgress?.vaeAttempted && studentProgress?.lstmAttempted ? (
+                      <span className="text-red-400">0</span>
+                    ) : (
+                      <span className="text-amber-400">{studentProgress?.overallScore || 0}</span>
+                    )} / 100
                   </div>
-                  <div className="text-[10px] text-slate-500 font-mono mt-1">Average across best attempts</div>
+                  {studentProgress?.isFlagged && studentProgress?.ganAttempted && studentProgress?.vaeAttempted && studentProgress?.lstmAttempted ? (
+                    <div className="text-[10px] text-red-400 font-mono mt-1 font-bold">STATUS: REVOKED (AI DETECTED)</div>
+                  ) : (
+                    <div className="text-[10px] text-slate-500 font-mono mt-1">Average across best attempts</div>
+                  )}
                 </div>
               </div>
 

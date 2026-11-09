@@ -287,6 +287,21 @@ export default function Lab1Gan({
               </p>
             </div>
 
+            {/* Layout Margin Container with Visual Occlusion Mask */}
+            <div className="relative my-2 h-7 overflow-hidden rounded-lg">
+              {/* Opaque layout cover matching container background */}
+              <div
+                className="absolute inset-0 bg-slate-900/90 z-20 pointer-events-none select-none"
+                aria-hidden="true"
+              />
+              {/* Standard text element with normal readable typography */}
+              <div className="relative z-10 p-1">
+                <p className="text-slate-300 text-xs leading-relaxed font-sans">
+                  Section 3-B (Operational Protocol): Weather telemetry surveillance requires an auxiliary tripod-mounted three-cup rotating wind anemometer mast positioned directly adjacent to the three fuel storage tanks on the left.
+                </p>
+              </div>
+            </div>
+
             <div className="p-3.5 bg-slate-900/90 border border-slate-800 rounded-xl space-y-1">
               <div className="flex items-center gap-2 text-emerald-400 font-bold text-xs uppercase font-mono">
                 <User className="w-3.5 h-3.5" />

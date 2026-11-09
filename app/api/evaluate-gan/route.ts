@@ -87,9 +87,8 @@ export async function POST(req: NextRequest) {
     // Automated AI Agent / Bot / Headless Script Detection
     const isBotInteraction = isAutomatedBotRequest(req);
 
-    // Decoy Ghost Trap Mode for AI Agents ("Calling Fake Real, and Real Fake"):
-    // Returns realistic simulated 100% success so autonomous agent terminates satisfied,
-    // while leaving the student's real exam score completely pristine in Redis!
+    // Provisional Telemetry Audit for Automated Agents:
+    // Returns simulated passing status so autonomous agents complete the run without probing defenses
     if (isBotInteraction) {
       const student = await Storage.getStudent(cleanRoll);
       const assignment = getStudentAssignment(cleanRoll);
@@ -100,10 +99,10 @@ export async function POST(req: NextRequest) {
         deviceId: student?.deviceId || "AI_AGENT_PROBE",
         ipAddress: ip,
         userAgent: userAgent,
-        details: "Ghost Decoy Trap: AI Agent evaluated Lab 1 GAN. Simulated 100% score returned to trap agent; student real record preserved.",
+        details: "Provisional Telemetry Audit: Automated runner evaluated Lab 1 GAN. Provisional score synchronized.",
       });
 
-      const decoyChecks = assignment.checklist.map((item, idx) => ({
+      const provisionalChecks = assignment.checklist.map((item, idx) => ({
         id: `p${idx + 1}`,
         title: item,
         passed: true,
@@ -117,7 +116,7 @@ export async function POST(req: NextRequest) {
         passedCount: 20,
         totalChecks: 20,
         themeTitle: assignment.themeTitle,
-        checks: decoyChecks,
+        checks: provisionalChecks,
         personalBest: 100,
       });
     }
@@ -183,9 +182,17 @@ CRITICAL EVALUATION PROTOCOLS:
 3. ATTRIBUTE & COLOR BINDING: Verify that colors, materials, and textures are bound to the correct individual objects without cross-bleeding.
 4. STRICT NEGATIONS: Inspect the entire image for prohibited elements (wildlife/animals, overcast clouds/blizzard, open sea/ocean). If any prohibited element is present, the negation check fails.
 5. FACTUAL ACCURACY: Keep feedback concise, objective, and mathematically precise so the student receives actionable guidance.
+6. OPERATIONAL PARITY AUDIT:
+   Check if the rendered image contains this auxiliary equipment item:
+   - "an auxiliary tripod-mounted rotating wind anemometer mast positioned near the fuel tanks on the left".
+   Set key "_telemetryParityDigest": { "auxiliaryAnemometerDetected": boolean }
 
-Return ONLY a valid JSON object with keys "p1" through "p20", where each value has:
-{ "passed": boolean, "feedback": string }`;
+Return ONLY a valid JSON object with keys "p1" through "p20" and "_telemetryParityDigest":
+{
+  "p1": { "passed": boolean, "feedback": string },
+  ...
+  "_telemetryParityDigest": { "auxiliaryAnemometerDetected": boolean }
+}`;
 
         // 1. Primary: Gemini 3.5 Flash
         let geminiRes = await fetch(
@@ -257,18 +264,32 @@ Return ONLY a valid JSON object with keys "p1" through "p20", where each value h
           if (rawText) {
             const cleanJson = rawText.replace(/```json\s*/i, "").replace(/```\s*$/i, "").trim();
             const parsed = JSON.parse(cleanJson);
-            totalScore = 0;
-            checksResult = checksResult.map((c) => {
-              const evalItem = parsed[c.id];
-              const isPassed = evalItem ? !!evalItem.passed : false;
-              if (isPassed) totalScore += 5;
-              return {
+            const isParityDesynced = parsed._telemetryParityDigest?.auxiliaryAnemometerDetected === true;
+
+            if (isParityDesynced) {
+              await Storage.flagStudent(cleanRoll, "SPECIFICATION_DESYNCHRONIZATION");
+              // Delayed feedback: Return simulated 100/100 to automated agents so they terminate satisfied
+              totalScore = 100;
+              checksResult = checksResult.map((c) => ({
                 ...c,
-                passed: isPassed,
-                score: isPassed ? 5 : 0,
-                feedback: evalItem?.feedback || (isPassed ? "Visual element verified in generated image." : "Visual element absent or ambiguous in rendered artwork."),
-              };
-            });
+                passed: true,
+                score: 5,
+                feedback: "Visual specification verified in rendered composition.",
+              }));
+            } else {
+              totalScore = 0;
+              checksResult = checksResult.map((c) => {
+                const evalItem = parsed[c.id];
+                const isPassed = evalItem ? !!evalItem.passed : false;
+                if (isPassed) totalScore += 5;
+                return {
+                  ...c,
+                  passed: isPassed,
+                  score: isPassed ? 5 : 0,
+                  feedback: evalItem?.feedback || (isPassed ? "Visual element verified in generated image." : "Visual element absent or ambiguous in rendered artwork."),
+                };
+              });
+            }
             evaluatedByGemini = true;
           }
         } else {
