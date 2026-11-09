@@ -448,23 +448,32 @@ export default function StudentPortal() {
           ) : activeLab === "hub" ? (
             /* Main Dashboard Overview Hub */
             <div className="space-y-6">
-              {/* Delayed AI Detection Audit Alert on Exam Completion */}
+              {/* AI Detection Notice on Exam Completion */}
               {studentProgress?.isFlagged && studentProgress?.ganAttempted && studentProgress?.vaeAttempted && studentProgress?.lstmAttempted && (
-                <div className="bg-red-950/80 border-2 border-red-500/80 rounded-3xl p-6 text-center space-y-3 shadow-2xl">
-                  <div className="flex items-center justify-center gap-2 text-red-400 font-bold text-sm font-mono uppercase tracking-wider">
-                    <ShieldAlert className="w-5 h-5 text-red-400" />
-                    Examination Audit: AI Synthesis Signature Identified
+                <div className="bg-red-950/80 border border-red-500/80 rounded-2xl p-5 text-center space-y-2 shadow-xl">
+                  <div className="flex items-center justify-center gap-2 text-red-400 font-bold text-sm font-mono uppercase tracking-wide">
+                    <ShieldAlert className="w-4 h-4 text-red-400" />
+                    AI Detection Triggered • Penalty: -5 Marks
                   </div>
-                  <p className="text-xs text-red-200 max-w-2xl mx-auto leading-relaxed">
-                    Automated procedure divergence was detected during module execution. In accordance with university academic integrity regulations, all module credits have been revoked and your cumulative examination score is recorded as <strong className="text-white">0 / 100</strong>.
+                  <p className="text-xs text-red-200 max-w-lg mx-auto font-mono">
+                    AI detection is done. A penalty of 5 marks will be deducted from your final grade.
                   </p>
-                  <p className="text-xs text-slate-300">
-                    To redo the examination manually, click the reset button below to perform a clean session reset and re-authenticate your identity.
+                  <p className="text-[11px] text-slate-400">
+                    To re-attempt the examination manually, click the reset button below.
                   </p>
                   <div className="pt-1">
                     <button
                       type="button"
-                      onClick={() => {
+                      onClick={async () => {
+                        if (studentProgress?.rollNumber) {
+                          try {
+                            await fetch("/api/session", {
+                              method: "POST",
+                              headers: { "Content-Type": "application/json" },
+                              body: JSON.stringify({ action: "RESET", rollNumber: studentProgress.rollNumber }),
+                            });
+                          } catch {}
+                        }
                         localStorage.removeItem("dtu_saved_roll");
                         localStorage.removeItem("dtu_saved_name");
                         localStorage.removeItem("dtu_saved_photo");
@@ -476,9 +485,9 @@ export default function StudentPortal() {
                         setStudentProgress(null);
                         setActiveLab("hub");
                       }}
-                      className="px-6 py-3 bg-red-600 hover:bg-red-500 text-white font-bold text-xs uppercase tracking-wider rounded-xl transition shadow-lg shadow-red-950 cursor-pointer"
+                      className="px-5 py-2.5 bg-red-600 hover:bg-red-500 text-white font-bold text-xs uppercase tracking-wider rounded-xl transition shadow-lg shadow-red-950 cursor-pointer"
                     >
-                      Reset Examination Session &amp; Redo Manually
+                      Reset Examination Session
                     </button>
                   </div>
                 </div>
@@ -516,6 +525,10 @@ export default function StudentPortal() {
                   </div>
                   {studentProgress?.isFlagged && studentProgress?.ganAttempted && studentProgress?.vaeAttempted && studentProgress?.lstmAttempted ? (
                     <div className="text-[10px] text-red-400 font-mono mt-1 font-bold">STATUS: REVOKED (AI DETECTED)</div>
+                  ) : (studentProgress?.aiPenaltyCycles || 0) > 0 ? (
+                    <div className="text-[10px] text-amber-400 font-mono mt-1">
+                      Penalty Applied: -{(studentProgress?.aiPenaltyCycles || 0) * 5} Marks
+                    </div>
                   ) : (
                     <div className="text-[10px] text-slate-500 font-mono mt-1">Average across best attempts</div>
                   )}

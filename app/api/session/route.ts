@@ -54,6 +54,16 @@ export async function POST(req: NextRequest) {
       });
     }
 
+    // Reset examination session handler (invoked when candidate clicks Reset button)
+    if (body.action === "RESET") {
+      const cleanRoll = (body.rollNumber || "").trim().toUpperCase();
+      if (!cleanRoll) {
+        return NextResponse.json({ success: false, error: "Roll number required for reset." }, { status: 400 });
+      }
+      const updated = await Storage.resetStudentSessionForRetry(cleanRoll);
+      return NextResponse.json({ success: true, student: updated });
+    }
+
     const { rollNumber, studentName, deviceId, photoBase64 } = body;
 
     if (!rollNumber || !studentName || !deviceId) {

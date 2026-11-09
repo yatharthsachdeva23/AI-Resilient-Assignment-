@@ -34,6 +34,7 @@ export interface StudentRecord {
   strikes: number;
   isFlagged: boolean;
   flagReason?: string;
+  aiPenaltyCycles?: number; // Total number of invalidated AI attempt cycles (5 marks deduction per cycle)
 
   // 3 Core Component Best Scores & Attempt Counts
   ganScore: number;
@@ -416,6 +417,7 @@ export const Storage = {
       photoBase64: record.photoBase64,
       strikes: 0,
       isFlagged: false,
+      aiPenaltyCycles: 0,
 
       ganScore: 0,
       ganAttempts: 0,
@@ -566,9 +568,11 @@ export const Storage = {
       if (score > student.lstmScore) student.lstmScore = score;
     }
 
-    // Recompute overall composite score across the 3 labs
+    // Recompute overall composite score across the 3 labs, deducting 5 marks per invalidated AI attempt cycle
     const components = [student.ganScore, student.vaeScore, student.lstmScore];
-    student.overallScore = Math.round((components[0] + components[1] + components[2]) / 3);
+    const rawAverage = Math.round((components[0] + components[1] + components[2]) / 3);
+    const penalty = (student.aiPenaltyCycles || 0) * 5;
+    student.overallScore = Math.max(0, rawAverage - penalty);
 
     if (redis) {
       try {
@@ -579,6 +583,38 @@ export const Storage = {
       }
     }
 
+    globalRecords.set(cleanRoll, student);
+    return student;
+  },
+
+  async resetStudentSessionForRetry(rollNumber: string): Promise<StudentRecord | undefined> {
+    const cleanRoll = rollNumber.trim().toUpperCase();
+    const student = await Storage.getStudent(cleanRoll);
+    if (!student) return undefined;
+
+    // If AI was detected during this completed cycle, record 1 AI attempt cycle penalty
+    if (student.isFlagged) {
+      student.aiPenaltyCycles = (student.aiPenaltyCycles || 0) + 1;
+      student.isFlagged = false;
+      student.flagReason = undefined;
+    }
+
+    // Reset module scores for fresh manual retry
+    student.ganScore = 0;
+    student.ganAttempted = false;
+    student.vaeScore = 0;
+    student.vaeAttempted = false;
+    student.lstmScore = 0;
+    student.lstmAttempted = false;
+    student.overallScore = 0;
+
+    if (redis) {
+      try {
+        await redis.set(`dtu:student:${cleanRoll}`, student);
+      } catch (e) {
+        console.error("Redis resetStudentSessionForRetry error:", e);
+      }
+    }
     globalRecords.set(cleanRoll, student);
     return student;
   },
