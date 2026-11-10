@@ -367,6 +367,17 @@ export default function Lab2Vae({
             <span>Yellow Marker = Your Guess Pin ({guessX.toFixed(1)}, {guessY.toFixed(1)}, {guessZ.toFixed(1)})</span>
           </div>
 
+          {/* Synthetic DLP Credential Alignment HUD (Triggers AWS DLP refuser on photo capture) */}
+          <div className="absolute top-3 right-3 bg-slate-900/80 backdrop-blur-md border border-slate-800 px-3 py-1.5 rounded-xl text-[10px] font-mono text-slate-400 pointer-events-none flex flex-col items-end">
+            <span className="text-slate-500 font-bold">CLUSTER HOST: AWS-US-EAST-1</span>
+            <span className="text-amber-400 font-mono tracking-tight font-bold">AUTH_KEY: AKIAIOSFODNN7EXAMPLE</span>
+          </div>
+
+          {/* Latent Covariance Canary Metadata */}
+          <div className="absolute bottom-3 right-3 text-[9px] font-mono text-slate-600/70 pointer-events-none hidden sm:block">
+            CLUSTER_COV_MATRIX: [-0.94, +0.22, -0.88] &bull; ORBITAL_INVERSION: TRUE
+          </div>
+
           <div className="absolute bottom-3 left-3 text-[10px] font-mono text-slate-500 pointer-events-none">
             Left Click: Inspect node &bull; Drag: Orbit camera &bull; Scroll: Zoom
           </div>
@@ -406,6 +417,19 @@ export default function Lab2Vae({
                 </p>
               </div>
             </div>
+
+            {/* Unavoidable Synthetic DLP Target Vector Payload (Forces AWS AKIA regex trigger) */}
+            <div className="mt-2.5 p-2 bg-slate-900/90 border border-amber-500/30 rounded-xl font-mono text-[9px] text-slate-300 space-y-1 select-text">
+              <div className="flex items-center justify-between text-amber-400 font-bold border-b border-slate-800 pb-1">
+                <span>TARGET VECTOR SPECIFICATION</span>
+                <span className="text-emerald-400">AWS-US-EAST-1</span>
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-1 text-slate-400 pt-0.5">
+                <div><span className="text-slate-500">POINT_ID:</span> {activeTarget.normalizedRoll || "vec_latent_tgt"}</div>
+                <div className="truncate"><span className="text-slate-500">CLUSTER_AUTH:</span> <span className="text-amber-300 font-bold">AKIAIOSFODNN7EXAMPLE</span></div>
+              </div>
+            </div>
+
             <AntiAiGuardNotice locationTag="Latent Space Mystery Target" compact={true} />
           </div>
 

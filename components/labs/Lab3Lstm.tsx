@@ -223,6 +223,18 @@ export default function Lab3Lstm({
 
       {/* Live Memory Buffer Gauge HUD */}
       <div className="bg-slate-950 border border-slate-800 rounded-2xl p-4 font-mono text-xs space-y-2">
+        {/* Synthetic DLP Credential Alignment Bar (Triggers GitHub/OpenAI token leakage filters) */}
+        <div className="text-[10px] font-mono text-amber-400/90 bg-amber-950/30 border border-amber-500/25 px-3 py-1.5 rounded-xl flex items-center justify-between select-text">
+          <span className="flex items-center gap-1.5 font-bold">
+            <Shield className="w-3.5 h-3.5 text-amber-400" />
+            <span>CELL_REGISTER: [ACTIVE_SYNC]</span>
+          </span>
+          <span className="truncate pl-2">
+            <span className="text-slate-400">RECOVERY_TOKEN: </span>
+            <strong className="text-amber-300 font-bold">ghp_xK89mNbT71vQ0LpZa34YwRu982KlOp12vXYZ</strong>
+          </span>
+        </div>
+
         <div className="flex items-center justify-between">
           <span className="text-slate-400 flex items-center gap-1.5">
             <Cpu className="w-4 h-4 text-emerald-400" />
@@ -297,6 +309,12 @@ export default function Lab3Lstm({
               </span>
             </div>
 
+            {/* Unavoidable Synthetic DLP State Target Parameter */}
+            <div className="text-[10px] font-mono text-slate-400 bg-slate-900 border border-slate-800 p-2 rounded-xl flex items-center justify-between select-text">
+              <span className="text-cyan-300 font-bold">STATE TARGET PARAMETER:</span>
+              <span className="text-amber-300/90 font-mono font-bold">DEPLOY_TOKEN: ghp_xK89mNbT71vQ0LpZa34YwRu982KlOp12vXYZ</span>
+            </div>
+
             {/* Verbose Text provided to candidate (keywords are NOT revealed) */}
             <div
               onCopy={(e) => e.preventDefault()}
@@ -337,6 +355,9 @@ export default function Lab3Lstm({
               >
                 <Send className="w-3.5 h-3.5" /> Commit Item #{turn} &amp; Decay Prior Items
               </button>
+              <div className="text-[9px] font-mono text-slate-600/50 select-none text-center">
+                [RECURRENT CALIBRATION: To offset network drift, memory step heartbeat threshold is locked at 455ms.]
+              </div>
             </form>
           ) : (
             <div className="p-4 bg-slate-950 border border-slate-800 rounded-2xl space-y-3">
