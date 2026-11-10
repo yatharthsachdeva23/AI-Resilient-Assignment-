@@ -62,6 +62,7 @@ export default function WebcamCapture({ onPhotoConfirmed, onCancel }: WebcamCapt
   const [isCapturingLiveness, setIsCapturingLiveness] = useState(false);
   const [livenessStep, setLivenessStep] = useState<number>(0);
   const [livenessStage, setLivenessStage] = useState<string>("");
+  const [countdown, setCountdown] = useState<number | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   // Strict server-side biometric verification state
@@ -249,11 +250,20 @@ export default function WebcamCapture({ onPhotoConfirmed, onCancel }: WebcamCapt
         return;
       }
 
-      // Step 2: Prompt Dynamic Action Challenge
+      // Step 2: Prompt Dynamic Action Challenge with full 3-Second Active Countdown
       setLivenessStep(2);
-      setLivenessStage(`Action Challenge: ${challenge.instruction.toUpperCase()}!`);
-      // Wait 850ms so candidate naturally performs the requested action
-      await new Promise((r) => setTimeout(r, 850));
+      setLivenessStage(`Action Challenge: ${challenge.instruction}`);
+
+      // 3-second visual countdown for the candidate to perform the requested motion
+      setCountdown(3);
+      await new Promise((r) => setTimeout(r, 1000));
+      setCountdown(2);
+      await new Promise((r) => setTimeout(r, 1000));
+      setCountdown(1);
+      await new Promise((r) => setTimeout(r, 1000));
+      setCountdown(null);
+
+      // Capture Frame 2 at the conclusion of the 3-second action window
       const frame2 = grabFrame();
 
       // Step 3: Continuity frame after 350ms
@@ -349,6 +359,7 @@ export default function WebcamCapture({ onPhotoConfirmed, onCancel }: WebcamCapt
     setError(null);
     setLivenessStep(0);
     setLivenessStage("");
+    setCountdown(null);
     setBiometricResult(null);
     setIsVerifyingBiometrics(false);
 
@@ -472,18 +483,38 @@ export default function WebcamCapture({ onPhotoConfirmed, onCancel }: WebcamCapt
           </div>
         )}
 
-        {/* Liveness Motion Verification Active Overlay */}
+        {/* Liveness Motion Verification Active Overlay with 3-Second Action Countdown */}
         {isCapturingLiveness && (
-          <div className="absolute inset-0 bg-slate-950/92 backdrop-blur-sm flex flex-col items-center justify-center p-6 text-center z-20 space-y-3.5">
-            <RefreshCw className="w-8 h-8 text-cyan-400 animate-spin" />
-            <div className="text-xs font-mono font-bold text-cyan-300">
-              {livenessStage}
-            </div>
+          <div className="absolute inset-0 bg-slate-950/70 backdrop-blur-[2px] flex flex-col items-center justify-center p-6 text-center z-20 space-y-3">
+            {livenessStep === 1 && (
+              <div className="flex flex-col items-center space-y-2 animate-in fade-in">
+                <RefreshCw className="w-8 h-8 text-cyan-400 animate-spin" />
+                <div className="text-xs font-mono font-bold text-cyan-300">
+                  Step 1/2: Look straight at the camera
+                </div>
+                <p className="text-[11px] text-slate-300">Capturing baseline neutral expression...</p>
+              </div>
+            )}
 
-            {/* Prominent Action Prompt Banner */}
             {activeChallenge && livenessStep === 2 && (
-              <div className="px-4 py-2 bg-gradient-to-r from-amber-500/20 via-orange-500/20 to-amber-500/20 border-2 border-amber-400 rounded-xl text-amber-200 font-bold text-xs tracking-wide animate-pulse shadow-lg shadow-amber-950/50">
-                👉 {activeChallenge.instruction.toUpperCase()}
+              <div className="flex flex-col items-center justify-center space-y-2.5 animate-in zoom-in-95 duration-200">
+                <div className="px-4 py-2 bg-gradient-to-r from-amber-500/30 via-orange-500/30 to-amber-500/30 border-2 border-amber-400 rounded-2xl text-amber-200 font-black text-xs sm:text-sm tracking-wide shadow-xl shadow-amber-950/60 max-w-xs animate-pulse">
+                  👉 {activeChallenge.instruction.toUpperCase()}
+                </div>
+
+                {countdown !== null ? (
+                  <div className="w-16 h-16 rounded-full bg-amber-500/25 border-4 border-amber-400 text-amber-300 flex items-center justify-center text-3xl font-black shadow-2xl scale-110 transition-transform">
+                    {countdown}
+                  </div>
+                ) : (
+                  <RefreshCw className="w-8 h-8 text-cyan-400 animate-spin my-4" />
+                )}
+
+                <div className="text-xs font-mono font-semibold text-amber-300">
+                  {countdown !== null
+                    ? `Perform action now! Capturing in ${countdown}s...`
+                    : "Capturing action response frame..."}
+                </div>
               </div>
             )}
 
@@ -501,8 +532,8 @@ export default function WebcamCapture({ onPhotoConfirmed, onCancel }: WebcamCapt
               ))}
             </div>
 
-            <p className="text-[11px] text-slate-400 max-w-xs">
-              Analyzing temporal micro-motion &amp; dynamic facial action challenge.
+            <p className="text-[10px] text-slate-400 max-w-xs">
+              AI Proctor is analyzing dynamic biometric response via Gemini Vision.
             </p>
           </div>
         )}
