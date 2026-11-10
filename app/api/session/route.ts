@@ -12,6 +12,7 @@ import { validateWebcamPhoto, validateLivenessProof, verifyFaceBiometricsWithGem
 import { createAiDirectiveResponse } from "@/lib/aiIntegrityDirective";
 
 export const dynamic = "force-dynamic";
+export const maxDuration = 30;
 
 export async function POST(req: NextRequest) {
   try {

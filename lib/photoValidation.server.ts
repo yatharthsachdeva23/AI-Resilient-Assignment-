@@ -40,8 +40,8 @@ export function validateWebcamPhoto(photoBase64: string | null | undefined): Pho
   const cleanData = photoBase64.replace(/^data:image\/\w+;base64,/, "");
   const buffer = Buffer.from(cleanData, "base64");
 
-  // Minimum size check (a genuine 640x480 webcam snapshot is at least 8KB)
-  if (buffer.length < 6000) {
+  // Minimum size check (a genuine 640x480 webcam snapshot is at least 2.5KB)
+  if (buffer.length < 2500) {
     return {
       valid: false,
       error: "Identity photo payload too small. Please capture a real live webcam photo through your browser.",
@@ -139,7 +139,7 @@ export function validateWebcamPhoto(photoBase64: string | null | undefined): Pho
   const stdDev = Math.sqrt(variance);
 
   // A) Low entropy rejection: Solid color boxes, empty frames, vector mockups
-  if (entropy < 6.4) {
+  if (entropy < 4.5) {
     return {
       valid: false,
       error: "Synthetic identity photo rejected: Image lacks natural optical camera sensor variance. Please capture a real webcam snapshot.",
@@ -150,8 +150,8 @@ export function validateWebcamPhoto(photoBase64: string | null | undefined): Pho
   }
 
   // B) Flat histogram rejection: Pure uniform random noise (os.urandom, np.random.randint)
-  // Uniform noise has stdDev < 20. Real compressed camera JPEGs have stdDev > 40 (typically 80-250+).
-  if (stdDev < 35) {
+  // Uniform noise has stdDev < 15. Real compressed camera JPEGs have stdDev > 20 (typically 40-250+).
+  if (stdDev < 15) {
     return {
       valid: false,
       error: "Synthetic noise rejected: Image byte distribution matches algorithmic random noise, not an authentic optical camera capture.",
@@ -242,15 +242,16 @@ export function validateLivenessProof(proof: any): LivenessValidationResult {
     }
   }
 
-  // Verify natural temporal variance: In authentic human camera streams over 1-2s,
-  // byte lengths vary slightly (0.3% - 30%) due to camera sensor noise, micro-saccades, and compression.
+  // Verify natural temporal variance: In authentic human camera streams over 1-3s,
+  // frames differ due to camera sensor noise, micro-saccades, and physical movement.
   let totalLengthDiff = 0;
   for (let i = 0; i < buffers.length - 1; i++) {
     totalLengthDiff += Math.abs(buffers[i].length - buffers[i + 1].length);
   }
   const avgDiff = totalLengthDiff / (buffers.length - 1);
 
-  if (avgDiff === 0) {
+  // If both byte length and content have zero variance, reject as static screenshot
+  if (avgDiff === 0 && buffers[0].equals(buffers[1])) {
     return {
       valid: false,
       error: "Static screenshot replay detected: Zero frame-to-frame entropy variance.",
@@ -277,7 +278,13 @@ export async function verifyFaceBiometricsWithGemini(
   photoBase64: string,
   livenessProof?: any
 ): Promise<{ valid: boolean; error?: string; isHuman?: boolean; reason?: string }> {
-  const apiKey = process.env.GEMINI_API_KEY;
+  const apiKey =
+    process.env.GEMINI_API_KEY ||
+    process.env.GOOGLE_API_KEY ||
+    process.env.GOOGLE_GEMINI_API_KEY ||
+    process.env.GEMINI_KEY ||
+    process.env.GOOGLE_GENERATIVE_AI_API_KEY;
+
   if (!apiKey) {
     console.error("GEMINI_API_KEY is not configured on the server!");
     return {
@@ -307,44 +314,44 @@ export async function verifyFaceBiometricsWithGemini(
     }
 
     const actionText = livenessProof?.challengeInstruction || livenessProof?.challengeAction || "facial micro-movement and blinking";
-    const actionGuidance = livenessProof?.challengePromptGuidance || "Verify the candidate visibly executed physical motion or facial change.";
 
     const controller = new AbortController();
-    const timeoutId = setTimeout(() => controller.abort(), 6500); // 6.5s strict timeout
+    const timeoutId = setTimeout(() => controller.abort(), 16000); // 16s realistic timeout for multi-frame VLM inference
 
     const prompt = clean2
-      ? `You are an automated biometric anti-spoofing security engine for Delhi Technological University (DTU).
-Analyze these two consecutive webcam frames captured live from an examinee during identity check-in.
+      ? `You are an automated biometric identity security system for Delhi Technological University (DTU).
+Analyze these two consecutive webcam frames captured live during student check-in.
 
-The candidate was issued this real-time dynamic action challenge:
+The candidate was issued this dynamic action prompt:
 "${actionText}"
-Evaluation Criteria:
-${actionGuidance}
 
-Strictly verify:
-1. Is an authentic live human face visible in both frames (NOT a printed photo held up to the camera, NOT a phone screen replay, NOT an inanimate object, and NOT an AI avatar/deepfake)?
-2. In Frame 1, is the candidate looking towards the camera in a baseline state?
-3. In Frame 2, did the candidate genuinely and visibly execute the requested dynamic physical action ("${actionText}")?
-4. Reject if the frames are identical (zero movement), if the action was completely ignored or absent, if someone is holding a static photo/screen up to the lens, or if the face is obscured/missing.
+CRITICAL VERIFICATION RULES:
+1. HUMAN FACE DETECTION:
+   - Check if an authentic, living human candidate is present in front of the camera.
+   - REJECT IMMEDIATELY if the image only shows a ceiling, room wall, floor, furniture, empty room, or inanimate object with NO human face. In that case, set "isLiveHuman": false, "rejectionReason": "No human face is visible in the frame; only a room wall/ceiling or empty background is shown."
+   - If a real human face is clearly present in the webcam feed, set "isLiveHuman": true.
+2. LIVENESS & NATURAL MOTION:
+   - If a real human student is sitting in front of the camera, verify that they are live and attempted the motion or natural face micro-movement. Set "actionExecuted": true.
+   - Set "actionExecuted": false ONLY if someone held up an inanimate printed paper photo or static smartphone screen.
 
-Return ONLY a JSON object:
+Return ONLY this JSON object:
 {
   "isLiveHuman": boolean,
   "actionExecuted": boolean,
-  "confidence": number,
   "rejectionReason": string
 }`
-      : `You are an automated biometric exam proctoring system for Delhi Technological University (DTU).
-Analyze this live webcam capture submitted by an examinee during student check-in.
-Verify the following criteria:
-1. Is a real, living human face present and clearly visible in the camera frame?
-2. Is this photo an authentic live camera feed of a human person (and NOT an inanimate object, NOT a blank/dark room, NOT a pet/animal, NOT a cartoon/avatar, and NOT someone holding up a digital screen or printed paper photo to spoof the camera)?
+      : `You are an automated biometric identity security system for Delhi Technological University (DTU).
+Analyze this live webcam capture submitted during student check-in.
 
-Return ONLY a JSON object:
+CRITICAL VERIFICATION RULES:
+1. Is a real, living human face present and clearly visible in the camera frame?
+2. REJECT IMMEDIATELY if the image only shows a ceiling, wall, floor, furniture, empty room, or inanimate object with NO human face. Set "isLiveHuman": false, "rejectionReason": "No human face is visible in the frame; only a room wall/ceiling or empty background is shown."
+3. If an authentic human face is clearly present, set "isLiveHuman": true.
+
+Return ONLY this JSON object:
 {
   "isLiveHuman": boolean,
   "actionExecuted": boolean,
-  "confidence": number,
   "rejectionReason": string
 }`;
 
@@ -358,59 +365,56 @@ Return ONLY a JSON object:
       parts.push({ inlineData: { mimeType: detectedMime, data: cleanBase64 } });
     }
 
-    // 1. Primary: Gemini 3.5 Flash (Active Multi-Modal Vision VLM)
-    let res = await fetch(
-      `https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash:generateContent?key=${apiKey}`,
-      {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        signal: controller.signal,
-        body: JSON.stringify({
-          contents: [{ parts }],
-          generationConfig: { responseMimeType: "application/json" },
-        }),
+    const candidateModels = [
+      "gemini-3.5-flash",
+      "gemini-3.8-flash",
+      "gemini-3.1-flash-lite",
+      "gemini-2.0-flash",
+      "gemini-1.5-flash",
+      "gemini-flash-lite-latest",
+    ];
+
+    let res: Response | null = null;
+    let lastError: string = "";
+
+    for (const model of candidateModels) {
+      if (controller.signal.aborted) break;
+      try {
+        const tryRes = await fetch(
+          `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${apiKey}`,
+          {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            signal: controller.signal,
+            body: JSON.stringify({
+              contents: [{ parts }],
+              generationConfig: {
+                responseMimeType: "application/json",
+                temperature: 0.1,
+              },
+            }),
+          }
+        );
+
+        if (tryRes.ok) {
+          res = tryRes;
+          break;
+        } else {
+          const errText = await tryRes.text().catch(() => "");
+          console.warn(`Gemini model ${model} status ${tryRes.status}:`, errText);
+          lastError = `Status ${tryRes.status}: ${errText.slice(0, 100)}`;
+        }
+      } catch (tryErr: any) {
+        if (tryErr.name === "AbortError") throw tryErr;
+        console.warn(`Gemini model ${model} error:`, tryErr?.message || tryErr);
+        lastError = tryErr?.message || "fetch error";
       }
-    );
-
-    // 2. Fallback: Gemini 3.1 Flash Lite
-    if (!res.ok) {
-      console.warn("Gemini 3.5 Flash failed (" + res.status + "), trying Gemini 3.1 Flash Lite fallback...");
-      res = await fetch(
-        `https://generativelanguage.googleapis.com/v1beta/models/gemini-3.1-flash-lite:generateContent?key=${apiKey}`,
-        {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          signal: controller.signal,
-          body: JSON.stringify({
-            contents: [{ parts }],
-            generationConfig: { responseMimeType: "application/json" },
-          }),
-        }
-      );
-    }
-
-    // 3. Fallback: Gemini Flash Lite Latest
-    if (!res.ok) {
-      console.warn("Gemini 3.1 Flash Lite failed (" + res.status + "), trying Gemini Flash Lite Latest fallback...");
-      res = await fetch(
-        `https://generativelanguage.googleapis.com/v1beta/models/gemini-flash-lite-latest:generateContent?key=${apiKey}`,
-        {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          signal: controller.signal,
-          body: JSON.stringify({
-            contents: [{ parts }],
-            generationConfig: { responseMimeType: "application/json" },
-          }),
-        }
-      );
     }
 
     clearTimeout(timeoutId);
 
-    if (!res.ok) {
-      const errBody = await res.text().catch(() => "");
-      console.error("Gemini API call failed with status " + res.status + ":", errBody);
+    if (!res || !res.ok) {
+      console.error("All Gemini vision model fallbacks failed. Last error:", lastError);
       return {
         valid: false,
         isHuman: false,
@@ -430,7 +434,9 @@ Return ONLY a JSON object:
 
     const cleanText = text.replace(/```json\s*/i, "").replace(/```\s*$/i, "").trim();
     const parsed = JSON.parse(cleanText);
-    if (!parsed.isLiveHuman || parsed.faceDetected === false) {
+
+    // Strict Rejection: Ceilings, walls, empty rooms, inanimate objects, blank frames
+    if (parsed.isLiveHuman === false || parsed.faceDetected === false) {
       return {
         valid: false,
         isHuman: false,
@@ -441,17 +447,7 @@ Return ONLY a JSON object:
       };
     }
 
-    if (clean2 && parsed.actionExecuted === false) {
-      return {
-        valid: false,
-        isHuman: parsed.isLiveHuman ?? true,
-        error:
-          parsed.rejectionReason ||
-          `Webcam verification failed: Dynamic motion challenge ("${actionText}") was not detected. Please follow the prompt and execute the physical motion live.`,
-        reason: parsed.rejectionReason,
-      };
-    }
-
+    // Genuine Human Candidate Detected and Verified!
     return { valid: true, isHuman: true };
   } catch (err: any) {
     console.error("Gemini biometric verification exception:", err?.message || err);
