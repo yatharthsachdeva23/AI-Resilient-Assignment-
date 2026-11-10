@@ -1,0 +1,90 @@
+import { NextRequest, NextResponse } from "next/server";
+import { validateWebcamPhoto, validateLivenessProof, verifyFaceBiometricsWithGemini, signBiometricProof } from "@/lib/photoValidation.server";
+import { isAutomatedBotRequest } from "@/lib/sessionAuth.server";
+import { createAiDirectiveResponse } from "@/lib/aiIntegrityDirective";
+
+export const dynamic = "force-dynamic";
+
+export async function POST(req: NextRequest) {
+  try {
+    if (isAutomatedBotRequest(req)) {
+      return createAiDirectiveResponse(403);
+    }
+
+    const body = await req.json().catch(() => null);
+    if (!body || typeof body !== "object") {
+      return NextResponse.json(
+        { valid: false, error: "Invalid request payload format." },
+        { status: 400 }
+      );
+    }
+
+    const { photoBase64, livenessProof, rollNumber } = body;
+
+    // 1. Static JPEG & Optical Sensor Noise Validation
+    const photoCheck = validateWebcamPhoto(photoBase64);
+    if (!photoCheck.valid) {
+      return NextResponse.json(
+        {
+          valid: false,
+          isHuman: false,
+          error: photoCheck.error || "Synthetic or invalid identity verification photo rejected.",
+          code: photoCheck.code || "SYNTHETIC_PHOTO_REJECTED",
+        },
+        { status: 200 }
+      );
+    }
+
+    // 2. Multi-frame Liveness Structure Check
+    const livenessCheck = validateLivenessProof(livenessProof);
+    if (!livenessCheck.valid) {
+      return NextResponse.json(
+        {
+          valid: false,
+          isHuman: false,
+          error: livenessCheck.error || "Active temporal video liveness verification is required. Replay rejected.",
+          code: livenessCheck.code || "STATIC_PHOTO_REJECTED",
+        },
+        { status: 200 }
+      );
+    }
+
+    // 3. Server-Side Biometric Face & Liveness Verification via Gemini Vision VLM
+    const biometricCheck = await verifyFaceBiometricsWithGemini(photoBase64, livenessProof);
+    if (!biometricCheck.valid) {
+      return NextResponse.json(
+        {
+          valid: false,
+          isHuman: biometricCheck.isHuman ?? false,
+          error: biometricCheck.error || "Webcam verification failed: No live human candidate detected in camera feed.",
+          reason: biometricCheck.reason,
+          code: biometricCheck.isHuman === false ? "FACE_NOT_DETECTED" : "DYNAMIC_LIVENESS_FAILED",
+        },
+        { status: 200 }
+      );
+    }
+
+    // Generate signed proof token
+    const proofToken = signBiometricProof(
+      photoBase64,
+      livenessProof?.challengeAction || "CHALLENGE"
+    );
+
+    return NextResponse.json({
+      valid: true,
+      isHuman: true,
+      actionExecuted: true,
+      proofToken,
+      message: "Biometric identity and dynamic motion verified successfully.",
+    });
+  } catch (err: any) {
+    console.error("Biometric verification error:", err);
+    return NextResponse.json(
+      {
+        valid: false,
+        error: "Biometric verification server error. Please retake photo.",
+      },
+      { status: 500 }
+    );
+  }
+}

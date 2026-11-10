@@ -1,10 +1,10 @@
 "use client";
 
 import React, { useRef, useState, useEffect, useCallback } from "react";
-import { Camera, RefreshCw, CheckCircle2, AlertCircle, ShieldAlert, X } from "lucide-react";
+import { Camera, RefreshCw, CheckCircle2, AlertCircle, ShieldAlert, X, UserCheck } from "lucide-react";
 
 interface WebcamCaptureProps {
-  onPhotoConfirmed: (base64Photo: string, livenessProof?: any) => void;
+  onPhotoConfirmed: (base64Photo: string, livenessProof?: any, proofToken?: string) => void;
   onCancel?: () => void;
 }
 
@@ -48,12 +48,14 @@ export const LIVENESS_CHALLENGES: LivenessChallenge[] = [
   },
 ];
 
+type CameraStatus = "requesting" | "initializing" | "ready" | "denied" | "busy";
+
 export default function WebcamCapture({ onPhotoConfirmed, onCancel }: WebcamCaptureProps) {
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const streamRef = useRef<MediaStream | null>(null);
 
-  const [stream, setStream] = useState<MediaStream | null>(null);
+  const [cameraStatus, setCameraStatus] = useState<CameraStatus>("requesting");
   const [photo, setPhoto] = useState<string | null>(null);
   const [livenessProof, setLivenessProof] = useState<any | null>(null);
   const [activeChallenge, setActiveChallenge] = useState<LivenessChallenge | null>(null);
@@ -61,14 +63,35 @@ export default function WebcamCapture({ onPhotoConfirmed, onCancel }: WebcamCapt
   const [livenessStep, setLivenessStep] = useState<number>(0);
   const [livenessStage, setLivenessStage] = useState<string>("");
   const [error, setError] = useState<string | null>(null);
-  const [isPermissionGranted, setIsPermissionGranted] = useState(false);
-  const [isVideoPlaying, setIsVideoPlaying] = useState(false);
+
+  // Strict server-side biometric verification state
+  const [isVerifyingBiometrics, setIsVerifyingBiometrics] = useState(false);
+  const [biometricResult, setBiometricResult] = useState<{
+    valid: boolean;
+    isHuman?: boolean;
+    error?: string;
+    proofToken?: string;
+  } | null>(null);
 
   // Initialize and attach camera stream
   const initCamera = useCallback(async () => {
     setError(null);
-    setIsPermissionGranted(false);
-    setIsVideoPlaying(false);
+    setCameraStatus("requesting");
+
+    // Check if current stream is still active
+    if (
+      streamRef.current &&
+      streamRef.current.active &&
+      streamRef.current.getVideoTracks().some((t) => t.readyState === "live")
+    ) {
+      if (videoRef.current) {
+        const video = videoRef.current;
+        video.srcObject = streamRef.current;
+        video.play().catch(() => {});
+        setCameraStatus("ready");
+        return;
+      }
+    }
 
     try {
       if (streamRef.current) {
@@ -76,38 +99,64 @@ export default function WebcamCapture({ onPhotoConfirmed, onCancel }: WebcamCapt
         streamRef.current = null;
       }
 
-      const s = await navigator.mediaDevices.getUserMedia({
-        video: {
-          width: { ideal: 640 },
-          height: { ideal: 480 },
-          facingMode: "user",
-        },
-        audio: false,
-      });
+      let s: MediaStream;
+      try {
+        // First try standard 640x480 constraints
+        s = await navigator.mediaDevices.getUserMedia({
+          video: {
+            width: { ideal: 640, min: 320 },
+            height: { ideal: 480, min: 240 },
+            facingMode: "user",
+          },
+          audio: false,
+        });
+      } catch {
+        // Fallback to unconstrained video if resolution negotiation stalls
+        s = await navigator.mediaDevices.getUserMedia({
+          video: true,
+          audio: false,
+        });
+      }
 
       streamRef.current = s;
-      setStream(s);
-      setIsPermissionGranted(true);
+      setCameraStatus("initializing");
 
       if (videoRef.current) {
         const video = videoRef.current;
         video.srcObject = s;
-        const markPlaying = () => setIsVideoPlaying(true);
-        video.onplaying = markPlaying;
-        video.onloadeddata = markPlaying;
-        video.oncanplay = markPlaying;
+        video.setAttribute("autoplay", "");
+        video.setAttribute("muted", "");
+        video.setAttribute("playsinline", "");
+
+        const markReady = () => setCameraStatus("ready");
+        video.onplaying = markReady;
+        video.onloadeddata = markReady;
+        video.oncanplay = markReady;
         video.onloadedmetadata = () => {
-          video.play().then(markPlaying).catch(() => {});
+          video.play().then(markReady).catch(() => {});
         };
-        video.play().then(markPlaying).catch(() => {});
+        video.play().then(markReady).catch(() => {});
+
+        if (video.readyState >= 2) {
+          setCameraStatus("ready");
+        }
       }
     } catch (err: any) {
       console.error("Webcam access error:", err);
-      setIsPermissionGranted(false);
-      setIsVideoPlaying(false);
-      setError(
-        "Camera permission denied or camera unavailable. Please click 'Allow' in your browser address bar to grant camera access."
-      );
+      if (err.name === "NotAllowedError" || err.name === "PermissionDeniedError") {
+        setCameraStatus("denied");
+        setError(
+          "Camera permission was denied. Please click the camera/lock icon in your browser address bar, set Camera to 'Allow', and click 'Retry Camera'."
+        );
+      } else if (err.name === "NotReadableError" || err.name === "TrackStartError") {
+        setCameraStatus("busy");
+        setError(
+          "Camera hardware is currently in use by another tab or restarting. Please close other applications using your webcam and click 'Retry Camera'."
+        );
+      } else {
+        setCameraStatus("busy");
+        setError("Unable to connect to camera. Please click 'Retry Camera'.");
+      }
     }
   }, []);
 
@@ -122,18 +171,18 @@ export default function WebcamCapture({ onPhotoConfirmed, onCancel }: WebcamCapt
     };
   }, [initCamera]);
 
-  // When switching back from photo view to live camera, make sure video continues playing
+  // When switching back from photo view to live camera
   useEffect(() => {
     if (!photo && streamRef.current && videoRef.current) {
       if (!videoRef.current.srcObject) {
         videoRef.current.srcObject = streamRef.current;
       }
-      videoRef.current.play().catch(() => {});
+      videoRef.current.play().then(() => setCameraStatus("ready")).catch(() => {});
     }
   }, [photo]);
 
   const handleCapture = async () => {
-    if (!videoRef.current || !isVideoPlaying || isCapturingLiveness) return;
+    if (!videoRef.current || cameraStatus !== "ready" || isCapturingLiveness || isVerifyingBiometrics) return;
     const video = videoRef.current;
 
     if (video.videoWidth === 0 || video.videoHeight === 0 || video.readyState < 2) {
@@ -145,6 +194,7 @@ export default function WebcamCapture({ onPhotoConfirmed, onCancel }: WebcamCapt
       LIVENESS_CHALLENGES[Math.floor(Math.random() * LIVENESS_CHALLENGES.length)];
     setActiveChallenge(challenge);
     setIsCapturingLiveness(true);
+    setBiometricResult(null);
     setError(null);
 
     const canvas = canvasRef.current || document.createElement("canvas");
@@ -202,7 +252,7 @@ export default function WebcamCapture({ onPhotoConfirmed, onCancel }: WebcamCapt
       // Step 2: Prompt Dynamic Action Challenge
       setLivenessStep(2);
       setLivenessStage(`Action Challenge: ${challenge.instruction.toUpperCase()}!`);
-      // Wait 850ms so the user can naturally perform the requested action
+      // Wait 850ms so candidate naturally performs the requested action
       await new Promise((r) => setTimeout(r, 850));
       const frame2 = grabFrame();
 
@@ -210,7 +260,7 @@ export default function WebcamCapture({ onPhotoConfirmed, onCancel }: WebcamCapt
       await new Promise((r) => setTimeout(r, 350));
       const frame3 = grabFrame();
 
-      // Compute actual client pixel delta across the physical frames
+      // Compute client pixel delta across the physical frames
       let totalDiff = 0;
       let sampleCount = 0;
       for (let i = 0; i < frame1.imgData.data.length; i += 48) {
@@ -221,18 +271,7 @@ export default function WebcamCapture({ onPhotoConfirmed, onCancel }: WebcamCapt
       }
       const avgMotionDelta = totalDiff / sampleCount;
 
-      // Real human camera stream with physical movement has delta >= 0.12
-      if (avgMotionDelta < 0.12) {
-        setError(
-          `Static photo or insufficient motion! Please perform the requested action ("${challenge.instruction}") live in front of the camera.`
-        );
-        setIsCapturingLiveness(false);
-        setLivenessStep(0);
-        setLivenessStage("");
-        return;
-      }
-
-      // Store authentic proof containing all 3 actual temporal frames and the specific challenge metadata
+      // Authentic proof containing all 3 temporal frames and the challenge metadata
       const proof = {
         verifiedAt: Date.now(),
         frameCount: 3,
@@ -245,13 +284,61 @@ export default function WebcamCapture({ onPhotoConfirmed, onCancel }: WebcamCapt
 
       setPhoto(frame1.dataUrl);
       setLivenessProof(proof);
-    } catch (e: any) {
-      console.error("Liveness capture error:", e);
-      setError("Camera capture failed. Please try again.");
-    } finally {
       setIsCapturingLiveness(false);
       setLivenessStep(0);
       setLivenessStage("");
+
+      // IMMEDIATELY VERIFY VIA SERVER & GEMINI VISION VLM
+      setIsVerifyingBiometrics(true);
+      setError(null);
+
+      try {
+        const verifyRes = await fetch("/api/verify-face", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            photoBase64: frame1.dataUrl,
+            livenessProof: proof,
+          }),
+        });
+
+        const verifyData = await verifyRes.json();
+        setIsVerifyingBiometrics(false);
+
+        if (!verifyData.valid) {
+          // IMMEDIATE REJECTION: No false positive confirmation!
+          setBiometricResult({
+            valid: false,
+            isHuman: verifyData.isHuman,
+            error: verifyData.error || "Webcam verification failed: No human face detected.",
+          });
+          setError(
+            verifyData.error ||
+              "Webcam verification failed: No live human candidate detected. Please position your face clearly in the camera frame."
+          );
+        } else {
+          // STRICT SUCCESS: Confirmed genuine human presence and challenge execution
+          setBiometricResult({
+            valid: true,
+            isHuman: true,
+            proofToken: verifyData.proofToken,
+          });
+          setError(null);
+        }
+      } catch (err: any) {
+        console.error("Verification endpoint error:", err);
+        setIsVerifyingBiometrics(false);
+        setBiometricResult({
+          valid: false,
+          error: "Network error during biometric verification. Please retake photo.",
+        });
+        setError("Network error during biometric verification. Please click 'Retake Photo'.");
+      }
+    } catch (e: any) {
+      console.error("Liveness capture error:", e);
+      setIsCapturingLiveness(false);
+      setIsVerifyingBiometrics(false);
+      setError("Camera capture failed. Please try again.");
     }
   };
 
@@ -262,16 +349,31 @@ export default function WebcamCapture({ onPhotoConfirmed, onCancel }: WebcamCapt
     setError(null);
     setLivenessStep(0);
     setLivenessStage("");
-    initCamera();
+    setBiometricResult(null);
+    setIsVerifyingBiometrics(false);
+
+    // Reuse existing stream if still active
+    if (
+      streamRef.current &&
+      streamRef.current.active &&
+      streamRef.current.getVideoTracks().some((t) => t.readyState === "live")
+    ) {
+      if (videoRef.current) {
+        videoRef.current.srcObject = streamRef.current;
+        videoRef.current.play().then(() => setCameraStatus("ready")).catch(() => {});
+      }
+    } else {
+      initCamera();
+    }
   };
 
   const handleConfirm = () => {
-    if (photo && livenessProof) {
+    if (photo && livenessProof && biometricResult?.valid) {
       if (streamRef.current) {
         streamRef.current.getTracks().forEach((track) => track.stop());
         streamRef.current = null;
       }
-      onPhotoConfirmed(photo, livenessProof);
+      onPhotoConfirmed(photo, livenessProof, biometricResult.proofToken);
     }
   };
 
@@ -305,16 +407,30 @@ export default function WebcamCapture({ onPhotoConfirmed, onCancel }: WebcamCapt
         Position your face clearly in the frame. This photo will be attached to your official DTU examination record.
       </p>
 
+      {/* Prominent Error Notice */}
       {error ? (
-        <div className="p-3.5 bg-red-950/60 border border-red-500/50 rounded-xl text-xs text-red-300 font-mono flex items-start gap-2 mb-4 text-left">
+        <div className="p-3.5 bg-red-950/80 border border-red-500/60 rounded-xl text-xs text-red-200 font-mono flex items-start gap-2.5 mb-4 text-left shadow-lg">
           <AlertCircle className="w-4 h-4 text-red-400 shrink-0 mt-0.5" />
-          <span>{error}</span>
+          <div className="space-y-0.5">
+            <strong className="block text-red-300 font-semibold uppercase text-[11px] tracking-wide">
+              {biometricResult && !biometricResult.valid ? "Biometric Verification Rejected" : "Camera Alert"}
+            </strong>
+            <span className="leading-relaxed">{error}</span>
+          </div>
         </div>
       ) : null}
 
       {/* Main Viewport Container */}
-      <div className="relative w-full aspect-[4/3] bg-black rounded-2xl overflow-hidden border border-slate-800 mb-4 shadow-inner flex items-center justify-center">
-        {/* The video element remains ALWAYS mounted in the DOM to prevent stream detachment on retake */}
+      <div
+        className={`relative w-full aspect-[4/3] bg-black rounded-2xl overflow-hidden border mb-4 shadow-inner flex items-center justify-center transition-all ${
+          biometricResult?.valid
+            ? "border-emerald-500/70 ring-2 ring-emerald-500/30"
+            : biometricResult && !biometricResult.valid
+            ? "border-red-500/80 ring-2 ring-red-500/30"
+            : "border-slate-800"
+        }`}
+      >
+        {/* The video element remains ALWAYS mounted in the DOM to prevent stream detachment */}
         <video
           ref={videoRef}
           autoPlay
@@ -323,15 +439,17 @@ export default function WebcamCapture({ onPhotoConfirmed, onCancel }: WebcamCapt
           className={`w-full h-full object-cover scale-x-[-1] ${photo ? "hidden" : "block"}`}
         />
 
-        {/* Live Video Loading Spinner */}
-        {!isVideoPlaying && !photo && !error && (
+        {/* Live Video Loading Spinner (Fast & Informative) */}
+        {cameraStatus !== "ready" && !photo && !error && (
           <div className="absolute inset-0 bg-slate-950/90 flex flex-col items-center justify-center p-6 text-center z-10 space-y-3">
             <RefreshCw className="w-8 h-8 text-cyan-400 animate-spin" />
-            <div className="text-xs font-mono text-slate-300">
-              Requesting camera permission...
+            <div className="text-xs font-mono font-medium text-slate-300">
+              {cameraStatus === "requesting"
+                ? "Connecting to camera..."
+                : "Starting live camera stream..."}
             </div>
             <p className="text-[11px] text-slate-500 max-w-xs">
-              Please click <strong>&quot;Allow&quot;</strong> on the camera prompt in your browser address bar.
+              If prompted by your browser, please click <strong>&quot;Allow&quot;</strong> in the address bar.
             </p>
           </div>
         )}
@@ -339,6 +457,19 @@ export default function WebcamCapture({ onPhotoConfirmed, onCancel }: WebcamCapt
         {/* Frozen Preview of Captured Photo */}
         {photo && (
           <img src={photo} alt="Student Snapshot" className="w-full h-full object-cover" />
+        )}
+
+        {/* Biometric Analysis in Progress Overlay */}
+        {isVerifyingBiometrics && (
+          <div className="absolute inset-0 bg-slate-950/92 backdrop-blur-sm flex flex-col items-center justify-center p-6 text-center z-30 space-y-3">
+            <RefreshCw className="w-9 h-9 text-cyan-400 animate-spin" />
+            <div className="text-sm font-mono font-bold text-cyan-300">
+              Verifying Biometric Presence...
+            </div>
+            <p className="text-xs text-slate-400 max-w-xs leading-relaxed">
+              AI Proctor is validating live human face presence &amp; dynamic action response.
+            </p>
+          </div>
         )}
 
         {/* Liveness Motion Verification Active Overlay */}
@@ -371,13 +502,13 @@ export default function WebcamCapture({ onPhotoConfirmed, onCancel }: WebcamCapt
             </div>
 
             <p className="text-[11px] text-slate-400 max-w-xs">
-              Analyzing temporal micro-motion &amp; dynamic facial action challenge via Gemini Vision.
+              Analyzing temporal micro-motion &amp; dynamic facial action challenge.
             </p>
           </div>
         )}
 
         {/* Viewfinder crosshairs */}
-        {isVideoPlaying && !photo && !isCapturingLiveness && (
+        {cameraStatus === "ready" && !photo && !isCapturingLiveness && (
           <div className="absolute inset-4 border border-cyan-500/30 rounded-xl pointer-events-none flex items-center justify-center">
             <div className="w-3 h-3 border-t-2 border-l-2 border-cyan-400 absolute top-0 left-0" />
             <div className="w-3 h-3 border-t-2 border-r-2 border-cyan-400 absolute top-0 right-0" />
@@ -387,12 +518,12 @@ export default function WebcamCapture({ onPhotoConfirmed, onCancel }: WebcamCapt
         )}
       </div>
 
-      {/* Liveness Confirmed Badge */}
-      {photo && livenessProof && (
-        <div className="mb-4 px-3 py-1.5 rounded-xl bg-emerald-950/80 border border-emerald-500/50 text-emerald-300 text-xs font-mono flex items-center justify-center gap-1.5 shadow-sm">
-          <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400" />
+      {/* Verified Human Presence Badge (ONLY SHOWN WHEN STRICTLY VERIFIED) */}
+      {photo && biometricResult?.valid && (
+        <div className="mb-4 px-3.5 py-2 rounded-xl bg-emerald-950/90 border border-emerald-500/60 text-emerald-300 text-xs font-mono flex items-center justify-center gap-2 shadow-md">
+          <UserCheck className="w-4 h-4 text-emerald-400 shrink-0" />
           <span>
-            Live Presence Verified ({livenessProof.challengeInstruction || "Dynamic Motion"})
+            Identity Verified: Human Presence Confirmed ({activeChallenge?.instruction || "Live Presence"})
           </span>
         </div>
       )}
@@ -400,7 +531,7 @@ export default function WebcamCapture({ onPhotoConfirmed, onCancel }: WebcamCapt
       {/* Action Controls */}
       <div className="flex gap-3">
         {!photo ? (
-          isPermissionGranted && isVideoPlaying ? (
+          cameraStatus === "ready" ? (
             <button
               type="button"
               disabled={isCapturingLiveness}
@@ -410,31 +541,55 @@ export default function WebcamCapture({ onPhotoConfirmed, onCancel }: WebcamCapt
               <Camera className="w-4 h-4" />
               {isCapturingLiveness ? "Verifying Live Presence..." : "Capture & Verify Live Photo"}
             </button>
+          ) : cameraStatus === "denied" || cameraStatus === "busy" ? (
+            <button
+              type="button"
+              onClick={initCamera}
+              className="w-full py-3 bg-red-950/80 hover:bg-red-900 border border-red-500/50 rounded-xl text-xs font-mono text-red-200 flex items-center justify-center gap-2 transition cursor-pointer"
+            >
+              <RefreshCw className="w-4 h-4 text-red-400" />
+              <span>Retry Camera Connection</span>
+            </button>
           ) : (
             <div className="w-full py-3 bg-slate-950 border border-slate-800 rounded-xl text-xs font-mono text-slate-400 flex items-center justify-center gap-2">
-              <ShieldAlert className="w-4 h-4 text-amber-400" />
-              <span>Allow camera access in browser to enable capture</span>
+              <RefreshCw className="w-4 h-4 text-cyan-400 animate-spin" />
+              <span>Initializing camera stream...</span>
             </div>
           )
         ) : (
-          <>
+          /* When photo is taken */
+          biometricResult?.valid ? (
+            /* VERIFIED: User can now confirm */
+            <>
+              <button
+                type="button"
+                onClick={handleRetake}
+                className="flex-1 py-2.5 bg-slate-800 hover:bg-slate-700 text-slate-300 font-semibold text-xs rounded-xl transition flex items-center justify-center gap-1.5 cursor-pointer border border-slate-700"
+              >
+                <RefreshCw className="w-3.5 h-3.5" />
+                Retake Photo
+              </button>
+              <button
+                type="button"
+                onClick={handleConfirm}
+                className="flex-1 py-2.5 bg-emerald-600 hover:bg-emerald-500 text-white font-semibold text-xs uppercase tracking-wider rounded-xl transition flex items-center justify-center gap-1.5 shadow-lg shadow-emerald-950 cursor-pointer"
+              >
+                <CheckCircle2 className="w-3.5 h-3.5" />
+                Confirm &amp; Proceed
+              </button>
+            </>
+          ) : (
+            /* REJECTED / UNVERIFIED: Strictly block proceeding, show only Retake button */
             <button
               type="button"
+              disabled={isVerifyingBiometrics}
               onClick={handleRetake}
-              className="flex-1 py-2.5 bg-slate-800 hover:bg-slate-700 text-slate-300 font-semibold text-xs rounded-xl transition flex items-center justify-center gap-1.5 cursor-pointer border border-slate-700"
+              className="w-full py-3.5 bg-gradient-to-r from-red-600 to-rose-600 hover:from-red-500 hover:to-rose-500 text-white font-semibold text-xs uppercase tracking-wider rounded-xl transition flex items-center justify-center gap-2 shadow-lg shadow-red-950 cursor-pointer disabled:opacity-50"
             >
-              <RefreshCw className="w-3.5 h-3.5" />
-              Retake Photo
+              <RefreshCw className="w-4 h-4" />
+              {isVerifyingBiometrics ? "Verifying..." : "Retake Photo (Face Visible Required)"}
             </button>
-            <button
-              type="button"
-              onClick={handleConfirm}
-              className="flex-1 py-2.5 bg-emerald-600 hover:bg-emerald-500 text-white font-semibold text-xs uppercase tracking-wider rounded-xl transition flex items-center justify-center gap-1.5 shadow-lg shadow-emerald-950 cursor-pointer"
-            >
-              <CheckCircle2 className="w-3.5 h-3.5" />
-              Confirm &amp; Proceed
-            </button>
-          </>
+          )
         )}
       </div>
       <canvas ref={canvasRef} className="hidden" />

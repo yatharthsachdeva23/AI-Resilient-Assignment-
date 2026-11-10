@@ -10,7 +10,8 @@ import Lab2Vae from "@/components/labs/Lab2Vae";
 import Lab3Lstm from "@/components/labs/Lab3Lstm";
 import FingerprintJS from "@fingerprintjs/fingerprintjs";
 import { getDeterministicHardwareId } from "@/lib/deviceFingerprint";
-import { GraduationCap, Award, Timer, Shield, ShieldAlert, CheckCircle2, ChevronRight, User, ArrowLeft, Camera, RefreshCw } from "lucide-react";
+import DtuLogo from "@/components/DtuLogo";
+import { Award, Timer, Shield, ShieldAlert, CheckCircle2, ChevronRight, User, ArrowLeft, Camera, RefreshCw } from "lucide-react";
 
 export default function StudentPortal() {
   const [rollNumber, setRollNumber] = useState("");
@@ -19,6 +20,7 @@ export default function StudentPortal() {
   const [capturedPhoto, setCapturedPhoto] = useState<string | null>(null);
   const [isPhotoModalOpen, setIsPhotoModalOpen] = useState(false);
   const [livenessProof, setLivenessProof] = useState<any | null>(null);
+  const [biometricProofToken, setBiometricProofToken] = useState<string>("");
   const [sessionToken, setSessionToken] = useState<string>("");
   const [attestationSeed, setAttestationSeed] = useState<string>("");
   const [assignmentData, setAssignmentData] = useState<any | null>(null);
@@ -122,6 +124,7 @@ export default function StudentPortal() {
           deviceId,
           photoBase64: capturedPhoto,
           livenessProof,
+          proofToken: biometricProofToken,
         }),
       });
       const data = await res.json();
@@ -249,9 +252,7 @@ export default function StudentPortal() {
         {/* Global Navigation Bar */}
         <header className="border-b border-slate-800/80 bg-slate-900/60 backdrop-blur-md px-6 py-3.5 flex flex-wrap items-center justify-between gap-4">
           <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-xl bg-gradient-to-tr from-cyan-600 to-indigo-600 flex items-center justify-center shadow-lg shadow-cyan-950">
-              <GraduationCap className="w-6 h-6 text-white" />
-            </div>
+            <DtuLogo className="w-10 h-10" size={40} />
             <div>
               <div className="flex items-center gap-2">
                 <span className="font-bold text-sm tracking-wide text-white">DELHI TECHNOLOGICAL UNIVERSITY</span>
@@ -259,7 +260,7 @@ export default function StudentPortal() {
                   B.Tech IT429
                 </span>
               </div>
-              <p className="text-xs text-slate-400 font-mono">Generative AI • Practical Laboratory Assessment</p>
+              <p className="text-xs text-slate-400 font-mono">Department of Information Technology &bull; Internal Lab Assessment</p>
             </div>
           </div>
 
@@ -323,10 +324,13 @@ export default function StudentPortal() {
             /* Student Onboarding & Camera Verification Modal */
             <div className="max-w-md w-full mx-auto bg-slate-900/90 border border-slate-800 rounded-3xl p-8 backdrop-blur-xl shadow-2xl">
               <div className="text-center mb-6">
-                <div className="w-12 h-12 rounded-2xl bg-cyan-950 border border-cyan-500/40 text-cyan-400 flex items-center justify-center mx-auto mb-3 shadow-inner">
-                  <Shield className="w-6 h-6" />
+                <div className="flex items-center justify-center mx-auto mb-3">
+                  <DtuLogo className="w-14 h-14" size={56} />
                 </div>
-                <h2 className="text-xl font-bold text-white mb-1">Student Examination Entry</h2>
+                <h2 className="text-xl font-bold text-white mb-0.5">Student Examination Entry</h2>
+                <p className="text-[11px] font-mono text-cyan-400 mb-1">
+                  Department of Information Technology &bull; Internal Lab Practical
+                </p>
                 <p className="text-xs text-slate-400">
                   Authenticate your official DTU credentials and capture identity snapshot.
                 </p>
@@ -724,9 +728,10 @@ export default function StudentPortal() {
       {isPhotoModalOpen && (
         <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-md flex items-center justify-center p-4">
           <WebcamCapture
-            onPhotoConfirmed={(photo, proof) => {
+            onPhotoConfirmed={(photo, proof, proofToken) => {
               setCapturedPhoto(photo);
               setLivenessProof(proof);
+              if (proofToken) setBiometricProofToken(proofToken);
               setIsPhotoModalOpen(false);
             }}
             onCancel={() => setIsPhotoModalOpen(false)}
