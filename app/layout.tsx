@@ -8,6 +8,11 @@ export const revalidate = 0;
 export const metadata: Metadata = {
   title: "IT429: Generative AI Practical Assessment | Delhi Technological University",
   description: "Official internal departmental continuous laboratory assessment platform for B.Tech IT429 Generative AI, Department of Information Technology, Delhi Technological University (DTU).",
+  icons: {
+    icon: "/dtu-logo.png",
+    shortcut: "/dtu-logo.png",
+    apple: "/dtu-logo.png",
+  },
   robots: {
     index: false,
     follow: false,

@@ -252,7 +252,7 @@ export default function StudentPortal() {
         {/* Global Navigation Bar */}
         <header className="border-b border-slate-800/80 bg-slate-900/60 backdrop-blur-md px-6 py-3.5 flex flex-wrap items-center justify-between gap-4">
           <div className="flex items-center gap-3">
-            <DtuLogo className="w-10 h-10" size={40} />
+            <DtuLogo className="w-11 h-11" size={44} />
             <div>
               <div className="flex items-center gap-2">
                 <span className="font-bold text-sm tracking-wide text-white">DELHI TECHNOLOGICAL UNIVERSITY</span>
@@ -325,7 +325,7 @@ export default function StudentPortal() {
             <div className="max-w-md w-full mx-auto bg-slate-900/90 border border-slate-800 rounded-3xl p-8 backdrop-blur-xl shadow-2xl">
               <div className="text-center mb-6">
                 <div className="flex items-center justify-center mx-auto mb-3">
-                  <DtuLogo className="w-14 h-14" size={56} />
+                  <DtuLogo className="w-16 h-16" size={64} />
                 </div>
                 <h2 className="text-xl font-bold text-white mb-0.5">Student Examination Entry</h2>
                 <p className="text-[11px] font-mono text-cyan-400 mb-1">
