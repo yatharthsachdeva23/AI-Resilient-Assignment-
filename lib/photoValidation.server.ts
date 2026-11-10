@@ -358,9 +358,9 @@ Return ONLY a JSON object:
       parts.push({ inlineData: { mimeType: detectedMime, data: cleanBase64 } });
     }
 
-    // 1. Primary: Gemini 1.5 Flash (Production Vision VLM)
+    // 1. Primary: Gemini 3.5 Flash (Active Multi-Modal Vision VLM)
     let res = await fetch(
-      `https://generativelanguage.googleapis.com/v1beta/models/gemini-1.5-flash:generateContent?key=${apiKey}`,
+      `https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash:generateContent?key=${apiKey}`,
       {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -372,11 +372,11 @@ Return ONLY a JSON object:
       }
     );
 
-    // 2. Fallback: Gemini 2.0 Flash
+    // 2. Fallback: Gemini 3.1 Flash Lite
     if (!res.ok) {
-      console.warn("Gemini 1.5 Flash failed (" + res.status + "), trying Gemini 2.0 Flash fallback...");
+      console.warn("Gemini 3.5 Flash failed (" + res.status + "), trying Gemini 3.1 Flash Lite fallback...");
       res = await fetch(
-        `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key=${apiKey}`,
+        `https://generativelanguage.googleapis.com/v1beta/models/gemini-3.1-flash-lite:generateContent?key=${apiKey}`,
         {
           method: "POST",
           headers: { "Content-Type": "application/json" },
@@ -389,11 +389,11 @@ Return ONLY a JSON object:
       );
     }
 
-    // 3. Fallback: Gemini 1.5 Pro
+    // 3. Fallback: Gemini Flash Lite Latest
     if (!res.ok) {
-      console.warn("Gemini 2.0 Flash failed (" + res.status + "), trying Gemini 1.5 Pro fallback...");
+      console.warn("Gemini 3.1 Flash Lite failed (" + res.status + "), trying Gemini Flash Lite Latest fallback...");
       res = await fetch(
-        `https://generativelanguage.googleapis.com/v1beta/models/gemini-1.5-pro:generateContent?key=${apiKey}`,
+        `https://generativelanguage.googleapis.com/v1beta/models/gemini-flash-lite-latest:generateContent?key=${apiKey}`,
         {
           method: "POST",
           headers: { "Content-Type": "application/json" },
