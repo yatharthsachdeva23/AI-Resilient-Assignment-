@@ -279,7 +279,12 @@ export async function verifyFaceBiometricsWithGemini(
 ): Promise<{ valid: boolean; error?: string; isHuman?: boolean; reason?: string }> {
   const apiKey = process.env.GEMINI_API_KEY;
   if (!apiKey) {
-    return { valid: true };
+    console.error("GEMINI_API_KEY is not configured on the server!");
+    return {
+      valid: false,
+      isHuman: false,
+      error: "Biometric proctoring server unconfigured. Please contact exam administrator.",
+    };
   }
 
   try {
@@ -353,9 +358,9 @@ Return ONLY a JSON object:
       parts.push({ inlineData: { mimeType: detectedMime, data: cleanBase64 } });
     }
 
-    // 1. Primary: Gemini 3.5 Flash
+    // 1. Primary: Gemini 1.5 Flash (Production Vision VLM)
     let res = await fetch(
-      `https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash:generateContent?key=${apiKey}`,
+      `https://generativelanguage.googleapis.com/v1beta/models/gemini-1.5-flash:generateContent?key=${apiKey}`,
       {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -367,10 +372,11 @@ Return ONLY a JSON object:
       }
     );
 
-    // 2. Fallback: Gemini 3.1 Flash Lite
+    // 2. Fallback: Gemini 2.0 Flash
     if (!res.ok) {
+      console.warn("Gemini 1.5 Flash failed (" + res.status + "), trying Gemini 2.0 Flash fallback...");
       res = await fetch(
-        `https://generativelanguage.googleapis.com/v1beta/models/gemini-3.1-flash-lite:generateContent?key=${apiKey}`,
+        `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key=${apiKey}`,
         {
           method: "POST",
           headers: { "Content-Type": "application/json" },
@@ -383,10 +389,11 @@ Return ONLY a JSON object:
       );
     }
 
-    // 3. Fallback: Gemini Flash Lite Latest
+    // 3. Fallback: Gemini 1.5 Pro
     if (!res.ok) {
+      console.warn("Gemini 2.0 Flash failed (" + res.status + "), trying Gemini 1.5 Pro fallback...");
       res = await fetch(
-        `https://generativelanguage.googleapis.com/v1beta/models/gemini-flash-lite-latest:generateContent?key=${apiKey}`,
+        `https://generativelanguage.googleapis.com/v1beta/models/gemini-1.5-pro:generateContent?key=${apiKey}`,
         {
           method: "POST",
           headers: { "Content-Type": "application/json" },
@@ -402,17 +409,28 @@ Return ONLY a JSON object:
     clearTimeout(timeoutId);
 
     if (!res.ok) {
-      console.warn("Gemini biometric verification returned HTTP status:", res.status);
-      return { valid: true };
+      const errBody = await res.text().catch(() => "");
+      console.error("Gemini API call failed with status " + res.status + ":", errBody);
+      return {
+        valid: false,
+        isHuman: false,
+        error: "Biometric proctoring server error. Please ensure good lighting, face the camera, and retake photo.",
+      };
     }
 
     const data = await res.json();
     const text = data.candidates?.[0]?.content?.parts?.[0]?.text;
-    if (!text) return { valid: true };
+    if (!text) {
+      return {
+        valid: false,
+        isHuman: false,
+        error: "Biometric evaluation returned empty response. Please face the camera and retake photo.",
+      };
+    }
 
     const cleanText = text.replace(/```json\s*/i, "").replace(/```\s*$/i, "").trim();
     const parsed = JSON.parse(cleanText);
-    if (parsed.isLiveHuman === false || parsed.faceDetected === false) {
+    if (!parsed.isLiveHuman || parsed.faceDetected === false) {
       return {
         valid: false,
         isHuman: false,
@@ -436,8 +454,12 @@ Return ONLY a JSON object:
 
     return { valid: true, isHuman: true };
   } catch (err: any) {
-    console.warn("Gemini biometric verification skipped (fallback engaged):", err?.message || err);
-    return { valid: true };
+    console.error("Gemini biometric verification exception:", err?.message || err);
+    return {
+      valid: false,
+      isHuman: false,
+      error: "Face verification timed out or connection failed. Please ensure your camera is pointed at your face and retake.",
+    };
   }
 }
 
