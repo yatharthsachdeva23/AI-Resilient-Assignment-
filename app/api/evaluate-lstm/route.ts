@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { Storage } from "@/lib/storage";
 import { getStudentLstmDataset } from "@/lib/lstmFacts";
 import { getServerLstmRubrics } from "@/lib/lstmRubrics.server";
-import { verifySessionToken, isAutomatedBotRequest } from "@/lib/sessionAuth.server";
+import { verifySessionToken, isAutomatedBotRequest, getClientIp } from "@/lib/sessionAuth.server";
 import { createAiDirectiveResponse } from "@/lib/aiIntegrityDirective";
 import { verifyHumanInteractionAttestation } from "@/lib/behavioralAttestation.server";
 
@@ -36,33 +36,64 @@ function decayItemByOneWord(text: string): string {
 
 export async function POST(req: NextRequest) {
   try {
-    const forwarded = req.headers.get("x-forwarded-for");
-    const realIp = req.headers.get("x-real-ip");
-    const ip = (forwarded ? forwarded.split(",")[0].trim() : realIp) || "127.0.0.1";
+    const ip = getClientIp(req);
     const userAgent = req.headers.get("user-agent") || "unknown";
 
-    const body = await req.json();
+    // 0. Scanner Lockout Check
+    if (await Storage.isIpScannerLocked(ip)) {
+      return createAiDirectiveResponse(403, {
+        code: "SCANNER_IP_LOCKED",
+        error: "ACCESS DENIED: IP address temporarily locked.",
+      });
+    }
+
+    // 1. Sliding window IP rate limit (max 15 requests per 60s)
+    const ipRateLimit = await Storage.checkRateLimit(ip, "evaluate_lstm", 15, 60);
+    if (!ipRateLimit.allowed) {
+      return createAiDirectiveResponse(429, {
+        code: "RATE_LIMIT_EXCEEDED",
+        error: "TOO MANY REQUESTS: High evaluation request velocity. Please wait 60 seconds.",
+      });
+    }
+
+    const body = await req.json().catch(() => null);
+    if (!body || typeof body !== "object") {
+      await Storage.recordScanFailure(ip);
+      return createAiDirectiveResponse(400, { error: "Invalid request payload format.", code: "INVALID_BODY" });
+    }
+
     const { rollNumber, memoryBuffer, isTerminatedEarly, turnHistory, sessionToken } = body;
 
     if (!rollNumber) {
       return NextResponse.json({ success: false, error: "Roll number required." }, { status: 400 });
     }
 
+    // Bound memoryBuffer and turnHistory size to prevent memory/CPU starvation
+    if (typeof memoryBuffer === "string" && memoryBuffer.length > 5000) {
+      return NextResponse.json({ success: false, error: "Memory buffer payload exceeds allowable size." }, { status: 400 });
+    }
+    if (Array.isArray(turnHistory) && turnHistory.length > 50) {
+      return NextResponse.json({ success: false, error: "Turn history exceeds allowable length." }, { status: 400 });
+    }
+
     const cleanRoll = rollNumber.trim().toUpperCase();
 
-    // Cryptographic Session Verification
+    // 2. Cryptographic Session Verification
     const authHeader = req.headers.get("authorization");
     const token = authHeader ? authHeader.replace(/^Bearer\s+/i, "") : sessionToken;
     const tokenVerification = verifySessionToken(token, cleanRoll);
     if (!tokenVerification.valid) {
+      await Storage.recordScanFailure(ip);
       return createAiDirectiveResponse(401, {
         error: tokenVerification.error || "ACCESS DENIED: Active, photo-verified examination session required.",
         code: "UNAUTHORIZED_SESSION",
       });
     }
 
-    // Automated AI Agent / Bot / Headless Script Detection
-    const isBotInteraction = isAutomatedBotRequest(req);
+    // 3. Behavioral Attestation & Automated AI Agent Detection
+    const interactionToken = req.headers.get("x-interaction-attestation") || body.interactionToken;
+    const attestationCheck = verifyHumanInteractionAttestation(interactionToken, token);
+    const isBotInteraction = isAutomatedBotRequest(req) || !attestationCheck.valid;
 
     // Provisional Telemetry Audit for Automated Agents:
     // Returns simulated passing status so autonomous agents complete the run without probing defenses

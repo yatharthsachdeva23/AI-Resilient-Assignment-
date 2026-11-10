@@ -3,7 +3,7 @@ import { Storage } from "@/lib/storage";
 import { getStudentPuzzleParams } from "@/lib/seeding";
 import { checkIsIndianIp } from "@/lib/ipCheck";
 import { isRollAllowed, isStudentNameMatch } from "@/lib/studentRoster";
-import { createSessionToken, verifySessionToken, isAutomatedBotRequest } from "@/lib/sessionAuth.server";
+import { createSessionToken, verifySessionToken, isAutomatedBotRequest, getClientIp, verifyAdminPasskey } from "@/lib/sessionAuth.server";
 import { getAttestationClientSecret } from "@/lib/behavioralAttestation.server";
 import { getStudentAssignment } from "@/lib/studentPrompts";
 import { getStudentVaeTarget } from "@/lib/latentTargetCoords.server";
@@ -16,9 +16,7 @@ export const maxDuration = 30;
 
 export async function POST(req: NextRequest) {
   try {
-    const forwarded = req.headers.get("x-forwarded-for");
-    const realIp = req.headers.get("x-real-ip");
-    const ip = (forwarded ? forwarded.split(",")[0].trim() : realIp) || "127.0.0.1";
+    const ip = getClientIp(req);
     const userAgent = req.headers.get("user-agent") || "unknown";
 
     // 0. Aggressive Scanner Lockout Check
@@ -61,6 +59,22 @@ export async function POST(req: NextRequest) {
       if (!cleanRoll) {
         return NextResponse.json({ success: false, error: "Roll number required for reset." }, { status: 400 });
       }
+
+      // Authorization check: Resetting a candidate session requires an active session token or faculty passkey
+      const authHeader = req.headers.get("authorization");
+      const token = authHeader ? authHeader.replace(/^Bearer\s+/i, "") : body.sessionToken;
+      const adminKey = req.headers.get("x-admin-key") || body.adminKey;
+      const isAdmin = verifyAdminPasskey(adminKey);
+      const tokenCheck = verifySessionToken(token, cleanRoll);
+
+      if (!isAdmin && !tokenCheck.valid) {
+        await Storage.recordScanFailure(ip);
+        return createAiDirectiveResponse(403, {
+          error: "ACCESS DENIED: Unauthorized session reset attempt. Active examination session token or faculty authorization is required.",
+          code: "UNAUTHORIZED_RESET_ATTEMPT",
+        });
+      }
+
       const updated = await Storage.resetStudentSessionForRetry(cleanRoll);
       return NextResponse.json({ success: true, student: updated });
     }
@@ -219,9 +233,7 @@ export async function POST(req: NextRequest) {
 }
 
 export async function GET(req: NextRequest) {
-  const forwarded = req.headers.get("x-forwarded-for");
-  const realIp = req.headers.get("x-real-ip");
-  const ip = (forwarded ? forwarded.split(",")[0].trim() : realIp) || "127.0.0.1";
+  const ip = getClientIp(req);
 
   // Check scanner lock
   if (await Storage.isIpScannerLocked(ip)) {
@@ -243,7 +255,8 @@ export async function GET(req: NextRequest) {
   const cleanRoll = roll.trim().toUpperCase();
   const authHeader = req.headers.get("authorization");
   const token = authHeader ? authHeader.replace(/^Bearer\s+/i, "") : searchParams.get("token");
-  const isAdmin = req.headers.get("x-admin-key") === "dtu-instructor-2026" || searchParams.get("key") === "dtu-instructor-2026";
+  const rawAdminKey = req.headers.get("x-admin-key") || searchParams.get("key");
+  const isAdmin = verifyAdminPasskey(rawAdminKey);
   const tokenCheck = verifySessionToken(token, cleanRoll);
 
   // Return student details ONLY to authenticated session holders or faculty admin

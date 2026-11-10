@@ -471,10 +471,22 @@ export default function StudentPortal() {
                       onClick={async () => {
                         if (studentProgress?.rollNumber) {
                           try {
+                            const activeToken =
+                              sessionToken ||
+                              (typeof window !== "undefined"
+                                ? sessionStorage.getItem("dtu_session_token") || localStorage.getItem("dtu_session_token") || ""
+                                : "");
                             await fetch("/api/session", {
                               method: "POST",
-                              headers: { "Content-Type": "application/json" },
-                              body: JSON.stringify({ action: "RESET", rollNumber: studentProgress.rollNumber }),
+                              headers: {
+                                "Content-Type": "application/json",
+                                ...(activeToken ? { Authorization: `Bearer ${activeToken}` } : {}),
+                              },
+                              body: JSON.stringify({
+                                action: "RESET",
+                                rollNumber: studentProgress.rollNumber,
+                                sessionToken: activeToken,
+                              }),
                             });
                           } catch {}
                         }

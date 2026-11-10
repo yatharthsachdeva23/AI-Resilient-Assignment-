@@ -62,8 +62,8 @@ export const config = {
   matcher: [
     /*
      * Match all request paths except for:
-     * - favicon.ico, images, and static assets in public/
+     * - _next/static, _next/image, favicon.ico, and static assets in public/
      */
-    "/((?!_next/image|favicon.ico).*)",
+    "/((?!_next/static|_next/image|favicon.ico|dtu-logo.png|.*\\.(?:svg|png|jpg|jpeg|gif|webp)$).*)",
   ],
 };

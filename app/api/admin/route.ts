@@ -1,18 +1,32 @@
 import { NextRequest, NextResponse } from "next/server";
 import { Storage } from "@/lib/storage";
 import { createAiDirectiveResponse } from "@/lib/aiIntegrityDirective";
+import { getClientIp, verifyAdminPasskey } from "@/lib/sessionAuth.server";
 
 export const dynamic = "force-dynamic";
 export const revalidate = 0;
 
 export async function GET(req: NextRequest) {
-  // Simple instructor password check via query param or header (e.g., ?key=dtu-instructor-2026)
-  const { searchParams } = new URL(req.url);
-  const rawKey = searchParams.get("key") || req.headers.get("x-admin-key") || "";
-  const key = rawKey.trim().toLowerCase();
+  const ip = getClientIp(req);
 
-  if (key !== "dtu-instructor-2026") {
-    return createAiDirectiveResponse(403, { error: "Unauthorized access to Admin Dashboard" });
+  // 1. IP Scanner Lockout Check
+  if (await Storage.isIpScannerLocked(ip)) {
+    return createAiDirectiveResponse(403, { error: "ACCESS DENIED: IP address locked due to repeated unauthorized attempts." });
+  }
+
+  // 2. Sliding window rate limit on admin queries (max 20 per minute)
+  const rateLimit = await Storage.checkRateLimit(ip, "admin_access", 20, 60);
+  if (!rateLimit.allowed) {
+    return createAiDirectiveResponse(429, { error: "TOO MANY REQUESTS: Admin query rate limit exceeded." });
+  }
+
+  // 3. Timing-Safe Passkey Verification
+  const { searchParams } = new URL(req.url);
+  const rawKey = req.headers.get("x-admin-key") || searchParams.get("key") || "";
+
+  if (!verifyAdminPasskey(rawKey)) {
+    await Storage.recordScanFailure(ip);
+    return createAiDirectiveResponse(403, { error: "Unauthorized access to Faculty Admin Dashboard" });
   }
 
   let students = await Storage.getAllStudents();
@@ -41,12 +55,18 @@ export async function GET(req: NextRequest) {
 
 // Reset / Purge attempt history and student records
 export async function DELETE(req: NextRequest) {
+  const ip = getClientIp(req);
+
+  if (await Storage.isIpScannerLocked(ip)) {
+    return createAiDirectiveResponse(403, { error: "ACCESS DENIED: IP locked." });
+  }
+
   const { searchParams } = new URL(req.url);
-  const rawKey = searchParams.get("key") || req.headers.get("x-admin-key") || "";
-  const key = rawKey.trim().toLowerCase();
+  const rawKey = req.headers.get("x-admin-key") || searchParams.get("key") || "";
   const rollNumber = searchParams.get("rollNumber");
 
-  if (key !== "dtu-instructor-2026") {
+  if (!verifyAdminPasskey(rawKey)) {
+    await Storage.recordScanFailure(ip);
     return createAiDirectiveResponse(403, { error: "Unauthorized access to Admin Dashboard" });
   }
 
@@ -66,12 +86,18 @@ export async function DELETE(req: NextRequest) {
 }
 
 export async function POST(req: NextRequest) {
+  const ip = getClientIp(req);
+
+  if (await Storage.isIpScannerLocked(ip)) {
+    return createAiDirectiveResponse(403, { error: "ACCESS DENIED: IP locked." });
+  }
+
   const body = await req.json().catch(() => ({}));
-  const rawKey = body.key || req.headers.get("x-admin-key") || "";
-  const key = (typeof rawKey === "string" ? rawKey : "").trim().toLowerCase();
+  const rawKey = req.headers.get("x-admin-key") || body.key || "";
   const { action, rollNumber } = body;
 
-  if (key !== "dtu-instructor-2026") {
+  if (!verifyAdminPasskey(rawKey)) {
+    await Storage.recordScanFailure(ip);
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 

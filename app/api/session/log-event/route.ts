@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { Storage } from "@/lib/storage";
-import { isAutomatedBotRequest } from "@/lib/sessionAuth.server";
+import { isAutomatedBotRequest, getClientIp } from "@/lib/sessionAuth.server";
 import { createAiDirectiveResponse } from "@/lib/aiIntegrityDirective";
 
 export const dynamic = "force-dynamic";
@@ -15,6 +15,17 @@ export async function OPTIONS() {
 
 export async function POST(req: NextRequest) {
   try {
+    const ip = getClientIp(req);
+
+    if (await Storage.isIpScannerLocked(ip)) {
+      return createAiDirectiveResponse(403);
+    }
+
+    const rateLimit = await Storage.checkRateLimit(ip, "log_event", 30, 60);
+    if (!rateLimit.allowed) {
+      return createAiDirectiveResponse(429);
+    }
+
     if (isAutomatedBotRequest(req)) {
       return createAiDirectiveResponse(403);
     }
@@ -30,10 +41,6 @@ export async function POST(req: NextRequest) {
     }
 
     const { eventType, rollNumber, studentName, deviceId, details } = body;
-
-    const forwarded = req.headers.get("x-forwarded-for");
-    const realIp = req.headers.get("x-real-ip");
-    const ip = (forwarded ? forwarded.split(",")[0].trim() : realIp) || "127.0.0.1";
     const userAgent = req.headers.get("user-agent") || "unknown";
 
     if (rollNumber) {

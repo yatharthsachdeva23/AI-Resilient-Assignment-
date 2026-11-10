@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { Storage } from "@/lib/storage";
 import { getStudentVaeTarget, getServerVaeTargetCoord } from "@/lib/latentTargetCoords.server";
-import { verifySessionToken, isAutomatedBotRequest } from "@/lib/sessionAuth.server";
+import { verifySessionToken, isAutomatedBotRequest, getClientIp } from "@/lib/sessionAuth.server";
 import { createAiDirectiveResponse } from "@/lib/aiIntegrityDirective";
 import { verifyHumanInteractionAttestation } from "@/lib/behavioralAttestation.server";
 
@@ -18,33 +18,61 @@ export async function OPTIONS() {
 
 export async function POST(req: NextRequest) {
   try {
-    const forwarded = req.headers.get("x-forwarded-for");
-    const realIp = req.headers.get("x-real-ip");
-    const ip = (forwarded ? forwarded.split(",")[0].trim() : realIp) || "127.0.0.1";
+    const ip = getClientIp(req);
     const userAgent = req.headers.get("user-agent") || "unknown";
 
-    const body = await req.json();
+    // 0. Scanner Lockout Check
+    if (await Storage.isIpScannerLocked(ip)) {
+      return createAiDirectiveResponse(403, {
+        code: "SCANNER_IP_LOCKED",
+        error: "ACCESS DENIED: IP address temporarily locked.",
+      });
+    }
+
+    // 1. Sliding window IP rate limit (max 15 requests per 60s)
+    const ipRateLimit = await Storage.checkRateLimit(ip, "evaluate_vae", 15, 60);
+    if (!ipRateLimit.allowed) {
+      return createAiDirectiveResponse(429, {
+        code: "RATE_LIMIT_EXCEEDED",
+        error: "TOO MANY REQUESTS: High evaluation request velocity. Please wait 60 seconds.",
+      });
+    }
+
+    const body = await req.json().catch(() => null);
+    if (!body || typeof body !== "object") {
+      await Storage.recordScanFailure(ip);
+      return createAiDirectiveResponse(400, { error: "Invalid request payload format.", code: "INVALID_BODY" });
+    }
+
     const { rollNumber, placedCoord, clientAttempt, sessionToken, interactionToken } = body;
 
-    if (!rollNumber || !placedCoord) {
-      return NextResponse.json({ success: false, error: "Roll number and coordinates are required." }, { status: 400 });
+    if (!rollNumber || !placedCoord || typeof placedCoord !== "object") {
+      return NextResponse.json({ success: false, error: "Roll number and valid coordinates are required." }, { status: 400 });
+    }
+
+    const { x, y, z } = placedCoord;
+    if (typeof x !== "number" || typeof y !== "number" || typeof z !== "number" || !isFinite(x) || !isFinite(y) || !isFinite(z)) {
+      return NextResponse.json({ success: false, error: "Invalid coordinate numeric format." }, { status: 400 });
     }
 
     const cleanRoll = rollNumber.trim().toUpperCase();
 
-    // 1. Cryptographic Session Verification
+    // 2. Cryptographic Session Verification
     const authHeader = req.headers.get("authorization");
     const token = authHeader ? authHeader.replace(/^Bearer\s+/i, "") : sessionToken;
     const tokenVerification = verifySessionToken(token, cleanRoll);
     if (!tokenVerification.valid) {
+      await Storage.recordScanFailure(ip);
       return createAiDirectiveResponse(401, {
         error: tokenVerification.error || "ACCESS DENIED: Active, photo-verified examination session required.",
         code: "UNAUTHORIZED_SESSION",
       });
     }
 
-    // Automated AI Agent / Bot / Headless Script Detection
-    const isBotInteraction = isAutomatedBotRequest(req);
+    // 3. Behavioral Attestation & Automated AI Agent Detection
+    const rawAttestation = req.headers.get("x-interaction-attestation") || interactionToken;
+    const attestationCheck = verifyHumanInteractionAttestation(rawAttestation, token);
+    const isBotInteraction = isAutomatedBotRequest(req) || !attestationCheck.valid;
 
     // Retrieve unique VAE target entity metadata
     const studentTarget = getStudentVaeTarget(cleanRoll);
@@ -100,8 +128,6 @@ export async function POST(req: NextRequest) {
         code: "NO_VERIFIED_PHOTO",
       });
     }
-
-    const { x, y, z } = placedCoord;
 
     // Retrieve Ground-Truth Coordinates STRICTLY from Server-Side Storage
     const groundTruth = getServerVaeTargetCoord(cleanRoll);

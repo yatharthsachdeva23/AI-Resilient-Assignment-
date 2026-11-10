@@ -1,14 +1,27 @@
 import { NextRequest, NextResponse } from "next/server";
 import { validateWebcamPhoto, validateLivenessProof, verifyFaceBiometricsWithGemini, signBiometricProof } from "@/lib/photoValidation.server";
-import { isAutomatedBotRequest } from "@/lib/sessionAuth.server";
+import { isAutomatedBotRequest, getClientIp } from "@/lib/sessionAuth.server";
 import { createAiDirectiveResponse } from "@/lib/aiIntegrityDirective";
+import { Storage } from "@/lib/storage";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 30;
 
 export async function POST(req: NextRequest) {
   try {
+    const ip = getClientIp(req);
+
+    if (await Storage.isIpScannerLocked(ip)) {
+      return createAiDirectiveResponse(403, { code: "SCANNER_IP_LOCKED" });
+    }
+
+    const rateLimit = await Storage.checkRateLimit(ip, "verify_face", 15, 60);
+    if (!rateLimit.allowed) {
+      return createAiDirectiveResponse(429, { error: "TOO MANY REQUESTS: Verification rate limit exceeded." });
+    }
+
     if (isAutomatedBotRequest(req)) {
+      await Storage.recordScanFailure(ip);
       return createAiDirectiveResponse(403);
     }
 
@@ -21,6 +34,13 @@ export async function POST(req: NextRequest) {
     }
 
     const { photoBase64, livenessProof, rollNumber } = body;
+
+    if (typeof photoBase64 !== "string" || photoBase64.length > 10_000_000) {
+      return NextResponse.json(
+        { valid: false, error: "Photo payload exceeds size limits." },
+        { status: 413 }
+      );
+    }
 
     // 1. Static JPEG & Optical Sensor Noise Validation
     const photoCheck = validateWebcamPhoto(photoBase64);

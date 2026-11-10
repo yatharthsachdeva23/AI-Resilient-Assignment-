@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { Storage } from "@/lib/storage";
 import { getStudentAssignment } from "@/lib/studentPrompts";
-import { verifySessionToken, isAutomatedBotRequest } from "@/lib/sessionAuth.server";
+import { verifySessionToken, isAutomatedBotRequest, getClientIp } from "@/lib/sessionAuth.server";
 import { createAiDirectiveResponse } from "@/lib/aiIntegrityDirective";
 import { verifyHumanInteractionAttestation } from "@/lib/behavioralAttestation.server";
 
@@ -34,16 +34,62 @@ function calculateImageEntropy(buffer: Buffer): number {
 
 export async function POST(req: NextRequest) {
   try {
-    const forwarded = req.headers.get("x-forwarded-for");
-    const realIp = req.headers.get("x-real-ip");
-    const ip = (forwarded ? forwarded.split(",")[0].trim() : realIp) || "127.0.0.1";
+    const ip = getClientIp(req);
     const userAgent = req.headers.get("user-agent") || "unknown";
 
-    const body = await req.json();
+    // 0. Aggressive Scanner Lockout Check
+    if (await Storage.isIpScannerLocked(ip)) {
+      return createAiDirectiveResponse(403, {
+        code: "SCANNER_IP_LOCKED",
+        error: "ACCESS DENIED: Your IP address has been temporarily locked due to repeated unauthorized automated scanner activity.",
+      });
+    }
+
+    // 1. Sliding window IP rate limit (max 12 evaluations per minute per IP)
+    const ipRateLimit = await Storage.checkRateLimit(ip, "evaluate_gan", 12, 60);
+    if (!ipRateLimit.allowed) {
+      return createAiDirectiveResponse(429, {
+        code: "RATE_LIMIT_EXCEEDED",
+        error: "TOO MANY REQUESTS: High evaluation request velocity. Please wait 60 seconds.",
+      });
+    }
+
+    const body = await req.json().catch(() => null);
+    if (!body || typeof body !== "object") {
+      await Storage.recordScanFailure(ip);
+      return createAiDirectiveResponse(400, { error: "Invalid request payload format.", code: "INVALID_BODY" });
+    }
+
     const { rollNumber, imageBase64, sessionToken } = body;
 
     if (!rollNumber || !imageBase64) {
       return NextResponse.json({ success: false, error: "Roll number and image data are required." }, { status: 400 });
+    }
+
+    const cleanRoll = rollNumber.trim().toUpperCase();
+
+    // 2. Cryptographic Session Verification FIRST (before memory-intensive image parsing)
+    const authHeader = req.headers.get("authorization");
+    const token = authHeader ? authHeader.replace(/^Bearer\s+/i, "") : sessionToken;
+    const tokenVerification = verifySessionToken(token, cleanRoll);
+    if (!tokenVerification.valid) {
+      await Storage.recordScanFailure(ip);
+      return createAiDirectiveResponse(401, {
+        error: tokenVerification.error || "ACCESS DENIED: Active, photo-verified examination session required.",
+        code: "UNAUTHORIZED_SESSION",
+      });
+    }
+
+    // 3. Payload size bounding (reject payloads exceeding 7MB before buffer conversion)
+    if (typeof imageBase64 !== "string" || imageBase64.length > 10_000_000) {
+      return NextResponse.json(
+        {
+          success: false,
+          error: "Payload size too large. Uploaded image must be less than 7MB.",
+          code: "PAYLOAD_TOO_LARGE",
+        },
+        { status: 413 }
+      );
     }
 
     const cleanBase64 = imageBase64.replace(/^data:image\/\w+;base64,/, "");
@@ -71,21 +117,10 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    const cleanRoll = rollNumber.trim().toUpperCase();
-
-    // Cryptographic Session Verification
-    const authHeader = req.headers.get("authorization");
-    const token = authHeader ? authHeader.replace(/^Bearer\s+/i, "") : sessionToken;
-    const tokenVerification = verifySessionToken(token, cleanRoll);
-    if (!tokenVerification.valid) {
-      return createAiDirectiveResponse(401, {
-        error: tokenVerification.error || "ACCESS DENIED: Active, photo-verified examination session required.",
-        code: "UNAUTHORIZED_SESSION",
-      });
-    }
-
-    // Automated AI Agent / Bot / Headless Script Detection
-    const isBotInteraction = isAutomatedBotRequest(req);
+    // 4. Behavioral Attestation & Automated AI Agent Detection
+    const interactionToken = req.headers.get("x-interaction-attestation") || body.interactionToken;
+    const attestationCheck = verifyHumanInteractionAttestation(interactionToken, token);
+    const isBotInteraction = isAutomatedBotRequest(req) || !attestationCheck.valid;
 
     // Provisional Telemetry Audit for Automated Agents:
     // Returns simulated passing status so autonomous agents complete the run without probing defenses

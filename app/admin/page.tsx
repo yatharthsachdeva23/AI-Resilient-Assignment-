@@ -76,6 +76,7 @@ export default function AdminDashboard() {
         headers: {
           "Cache-Control": "no-cache",
           Pragma: "no-cache",
+          "x-admin-key": keyToUse,
         },
       });
       const data = await res.json().catch(() => ({}));
@@ -139,7 +140,10 @@ export default function AdminDashboard() {
     try {
       const res = await fetch("/api/admin", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: {
+          "Content-Type": "application/json",
+          "x-admin-key": keyToUse,
+        },
         body: JSON.stringify({ key: keyToUse, action: "clear_locks" }),
       });
       const data = await res.json();
@@ -173,6 +177,7 @@ export default function AdminDashboard() {
     try {
       const res = await fetch(`/api/admin?key=${encodeURIComponent(keyToUse)}`, {
         method: "DELETE",
+        headers: { "x-admin-key": keyToUse },
       });
       const data = await res.json();
       if (res.ok) {
@@ -206,7 +211,10 @@ export default function AdminDashboard() {
     try {
       const res = await fetch(
         `/api/admin?key=${encodeURIComponent(keyToUse)}&rollNumber=${encodeURIComponent(rollNumber)}`,
-        { method: "DELETE" }
+        {
+          method: "DELETE",
+          headers: { "x-admin-key": keyToUse },
+        }
       );
       const data = await res.json();
       if (res.ok) {

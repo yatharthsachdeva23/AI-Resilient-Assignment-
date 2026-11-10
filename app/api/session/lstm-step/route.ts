@@ -1,23 +1,40 @@
 import { NextRequest, NextResponse } from "next/server";
 import { processRecurrentForgetStep } from "@/lib/lstmDecay.server";
-import { verifySessionToken } from "@/lib/sessionAuth.server";
+import { verifySessionToken, getClientIp } from "@/lib/sessionAuth.server";
 import { createAiDirectiveResponse } from "@/lib/aiIntegrityDirective";
+import { Storage } from "@/lib/storage";
 
 export const dynamic = "force-dynamic";
 
 export async function POST(req: NextRequest) {
   try {
-    const authHeader = req.headers.get("authorization");
-    const token = authHeader ? authHeader.replace(/^Bearer\s+/i, "") : null;
+    const ip = getClientIp(req);
 
+    if (await Storage.isIpScannerLocked(ip)) {
+      return createAiDirectiveResponse(403, { code: "SCANNER_IP_LOCKED" });
+    }
+
+    const rateLimit = await Storage.checkRateLimit(ip, "lstm_step", 60, 60);
+    if (!rateLimit.allowed) {
+      return createAiDirectiveResponse(429, { error: "TOO MANY REQUESTS" });
+    }
+
+    const authHeader = req.headers.get("authorization");
     const body = await req.json().catch(() => null);
     if (!body || typeof body !== "object") {
       return NextResponse.json({ error: "Invalid payload format" }, { status: 400 });
     }
 
+    const token = authHeader ? authHeader.replace(/^Bearer\s+/i, "") : body.sessionToken;
+
     const { rollNumber, existingItems, newItem, turn } = body;
     if (!rollNumber || !Array.isArray(existingItems) || typeof newItem !== "string") {
       return NextResponse.json({ error: "Missing required fields" }, { status: 400 });
+    }
+
+    // Bound array and string size to prevent memory exhaustion
+    if (existingItems.length > 50 || newItem.length > 2000) {
+      return NextResponse.json({ error: "Payload exceeds size limits" }, { status: 400 });
     }
 
     const cleanRoll = rollNumber.trim().toUpperCase();

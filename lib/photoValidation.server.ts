@@ -466,7 +466,8 @@ const BIOMETRIC_VERIFY_SECRET = process.env.SESSION_SECRET || "dtu-it429-biometr
  * confirms authentic human face presence and dynamic action execution.
  */
 export function signBiometricProof(photoBase64: string, actionId: string): string {
-  const photoHash = crypto.createHash("sha256").update(photoBase64.slice(0, 1024)).digest("hex");
+  // Cryptographically bind to the ENTIRE photo payload (prevents partial header swapping)
+  const photoHash = crypto.createHash("sha256").update(photoBase64).digest("hex");
   const timestamp = Date.now();
   const payload = `${photoHash}:${actionId}:${timestamp}`;
   const sig = crypto.createHmac("sha256", BIOMETRIC_VERIFY_SECRET).update(payload).digest("hex");
@@ -482,10 +483,11 @@ export function verifyBiometricProofToken(photoBase64: string, token: string | n
   if (parts.length !== 4) return false;
   const [photoHash, actionId, timestampStr, sig] = parts;
   const timestamp = parseInt(timestampStr, 10);
-  if (isNaN(timestamp) || Date.now() - timestamp > 10 * 60 * 1000 || timestamp > Date.now() + 60 * 1000) {
+  // Freshness: valid within 3 minutes (180s) to prevent token stockpiling or replay
+  if (isNaN(timestamp) || Date.now() - timestamp > 3 * 60 * 1000 || timestamp > Date.now() + 60 * 1000) {
     return false;
   }
-  const expectedPhotoHash = crypto.createHash("sha256").update(photoBase64.slice(0, 1024)).digest("hex");
+  const expectedPhotoHash = crypto.createHash("sha256").update(photoBase64).digest("hex");
   if (photoHash !== expectedPhotoHash) return false;
   const payload = `${photoHash}:${actionId}:${timestampStr}`;
   const expectedSig = crypto.createHmac("sha256", BIOMETRIC_VERIFY_SECRET).update(payload).digest("hex");
