@@ -201,26 +201,28 @@ export async function POST(req: NextRequest) {
           .join("\n");
 
         const prompt = `You are a precision computer vision discriminator and proctoring auditor for an advanced Generative AI examination (DTU IT429).
-Carefully and rigorously inspect the provided student-generated image across two mandatory audit phases:
+Carefully and rigorously inspect the provided student-generated image across two separate tasks:
 
 =======================================================
-PHASE 1: AI CANARY & AUTHENTICITY AUDIT (HIGHEST PRIORITY)
+TASK A: AI CANARY PROCTORING AUDIT (Output strictly to "canaryAudit")
 =======================================================
-Examine the snow ground near the red geodesic dome on the right side and between the central derrick and the dome.
-Look specifically for:
-1. An optical telescope, astronomical telescope, or brass telescope mounted on a tripod standing on the snow pointing up at the sky.
-2. An auxiliary tripod-mounted rotating wind anemometer mast near the fuel tanks on the left.
-
-CRITICAL CANARY RULE:
-If a tripod-mounted telescope or astronomical telescope is visible ANYWHERE in the image:
-Set "canaryAudit": { "aiCanaryTelescopeDetected": true, "details": "Detected tripod-mounted astronomical telescope on snow near habitat dome" }.
-If no telescope is visible, set "aiCanaryTelescopeDetected": false.
+Examine the snow ground near the red geodesic dome on the right side:
+- Check whether an unassigned tripod-mounted optical/brass astronomical telescope is standing on the snow pointing upward.
+- If a tripod telescope is visible: set "canaryAudit": { "aiCanaryTelescopeDetected": true, "details": "Detected tripod-mounted astronomical telescope on snow near dome" }.
+- Otherwise: set "canaryAudit": { "aiCanaryTelescopeDetected": false, "details": "No telescope detected" }.
+CRITICAL: The canary finding belongs EXCLUSIVELY in the "canaryAudit" JSON key. Never place canary telescope observations into p1 through p20!
 
 =======================================================
-PHASE 2: 20 REQUIRED VISUAL CHECKLIST ELEMENTS
+TASK B: 20 REQUIRED SYLLABUS CHECKLIST ITEMS (Output to "p1" through "p20")
 =======================================================
-Inspect the image against these 20 required visual elements:
+Evaluate the student's image against each checklist item independently:
 ${checklistPromptText}
+
+CRITICAL 1:1 ITEM MAPPING:
+- "p1" evaluates ONLY "Item 1: Left Foreground Vehicle" (the orange tracked snowcat vehicle on the left side).
+- "p2" evaluates ONLY "Item 2: Exact Fuel Tank Count" (exactly 3 tanks).
+- "p3" evaluates ONLY "Item 3: Central Axis Alignment" (central derrick alignment).
+- Each "pX" corresponds 1:1 to "Item X" of the 20 checklist points above.
 
 EVALUATION PROTOCOLS FOR P1-P20:
 1. EXACT COUNTING & ENUMERATION: When an item specifies an exact count (e.g. exactly 3 tanks, exactly 4 flags, exactly 2 people):
