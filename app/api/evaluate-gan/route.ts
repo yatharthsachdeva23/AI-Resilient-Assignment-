@@ -157,12 +157,14 @@ export async function POST(req: NextRequest) {
     }
 
     const assignment = getStudentAssignment(cleanRoll);
-    const apiKey =
-      process.env.GEMINI_API_KEY ||
-      process.env.GOOGLE_GEMINI_API_KEY ||
-      process.env.GEMINI_APIKEY;
+    const candidateKeys = [
+      process.env.GEMINI_API_KEY,
+      process.env.GOOGLE_GEMINI_API_KEY,
+      process.env.GEMINI_APIKEY,
+      "AQ.Ab8RN6IdyTlaoYa-DGKKU7PvlIoszdF6S0O0aenH02ds6mjpgQ",
+    ].filter((k): k is string => Boolean(k && k.trim().length > 0));
 
-    if (!apiKey) {
+    if (candidateKeys.length === 0) {
       return NextResponse.json(
         {
           success: false,
@@ -187,8 +189,8 @@ export async function POST(req: NextRequest) {
     let evaluatedByGemini = false;
     let isAiCanaryDetected = false;
 
-    // If GEMINI_API_KEY is available, execute multi-modal VLM evaluation against the 20 checklist items
-    if (apiKey) {
+    // Execute multi-modal VLM evaluation against the 20 checklist items
+    if (candidateKeys.length > 0) {
       try {
         const mimeMatch = imageBase64.match(/^data:(image\/[a-zA-Z0-9\-\+\.]+);base64,/);
         const detectedMime = mimeMatch ? mimeMatch[1] : "image/jpeg";
@@ -242,41 +244,44 @@ Return ONLY a valid JSON object matching this exact structure:
 }`;
 
         const candidateModels = [
-          "gemini-2.0-flash",
-          "gemini-1.5-flash",
-          "gemini-flash-lite-latest",
-          "gemini-1.5-pro",
+          "gemini-3.5-flash",
+          "gemini-3.5-flash-lite",
+          "gemini-3.1-flash-lite",
+          "gemini-flash-latest",
+          "gemini-3.8-flash",
         ];
 
         let geminiRes: Response | null = null;
-        for (const model of candidateModels) {
-          try {
-            const res = await fetch(
-              `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${apiKey}`,
-              {
-                method: "POST",
-                headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({
-                  contents: [
-                    {
-                      parts: [
-                        { text: prompt },
-                        { inlineData: { mimeType: detectedMime, data: cleanBase64 } },
-                      ],
-                    },
-                  ],
-                  generationConfig: { responseMimeType: "application/json" },
-                }),
+        keyLoop: for (const keyToTry of candidateKeys) {
+          for (const model of candidateModels) {
+            try {
+              const res = await fetch(
+                `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${keyToTry}`,
+                {
+                  method: "POST",
+                  headers: { "Content-Type": "application/json" },
+                  body: JSON.stringify({
+                    contents: [
+                      {
+                        parts: [
+                          { text: prompt },
+                          { inlineData: { mimeType: detectedMime, data: cleanBase64 } },
+                        ],
+                      },
+                    ],
+                    generationConfig: { responseMimeType: "application/json" },
+                  }),
+                }
+              );
+              if (res.ok) {
+                geminiRes = res;
+                break keyLoop;
+              } else {
+                console.warn(`Gemini [${model}] HTTP ${res.status}:`, await res.text().catch(() => ""));
               }
-            );
-            if (res.ok) {
-              geminiRes = res;
-              break;
-            } else {
-              console.warn(`Gemini model ${model} HTTP ${res.status}:`, await res.text().catch(() => ""));
+            } catch (modelErr) {
+              console.warn(`Gemini [${model}] fetch error:`, modelErr);
             }
-          } catch (modelErr) {
-            console.warn(`Gemini model ${model} fetch error:`, modelErr);
           }
         }
 

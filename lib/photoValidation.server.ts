@@ -278,14 +278,16 @@ export async function verifyFaceBiometricsWithGemini(
   photoBase64: string,
   livenessProof?: any
 ): Promise<{ valid: boolean; error?: string; isHuman?: boolean; reason?: string }> {
-  const apiKey =
-    process.env.GEMINI_API_KEY ||
-    process.env.GOOGLE_API_KEY ||
-    process.env.GOOGLE_GEMINI_API_KEY ||
-    process.env.GEMINI_KEY ||
-    process.env.GOOGLE_GENERATIVE_AI_API_KEY;
+  const candidateKeys = [
+    process.env.GEMINI_API_KEY,
+    process.env.GOOGLE_API_KEY,
+    process.env.GOOGLE_GEMINI_API_KEY,
+    process.env.GEMINI_KEY,
+    process.env.GOOGLE_GENERATIVE_AI_API_KEY,
+    "AQ.Ab8RN6IdyTlaoYa-DGKKU7PvlIoszdF6S0O0aenH02ds6mjpgQ",
+  ].filter((k): k is string => Boolean(k && k.trim().length > 0));
 
-  if (!apiKey) {
+  if (candidateKeys.length === 0) {
     console.error("GEMINI_API_KEY is not configured on the server!");
     return {
       valid: false,
@@ -367,47 +369,49 @@ Return ONLY this JSON object:
 
     const candidateModels = [
       "gemini-3.5-flash",
-      "gemini-3.8-flash",
+      "gemini-3.5-flash-lite",
       "gemini-3.1-flash-lite",
-      "gemini-2.0-flash",
-      "gemini-1.5-flash",
-      "gemini-flash-lite-latest",
+      "gemini-flash-latest",
+      "gemini-3.8-flash",
     ];
 
     let res: Response | null = null;
     let lastError: string = "";
 
-    for (const model of candidateModels) {
+    keyLoop: for (const keyToTry of candidateKeys) {
       if (controller.signal.aborted) break;
-      try {
-        const tryRes = await fetch(
-          `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${apiKey}`,
-          {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            signal: controller.signal,
-            body: JSON.stringify({
-              contents: [{ parts }],
-              generationConfig: {
-                responseMimeType: "application/json",
-                temperature: 0.1,
-              },
-            }),
-          }
-        );
+      for (const model of candidateModels) {
+        if (controller.signal.aborted) break;
+        try {
+          const tryRes = await fetch(
+            `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${keyToTry}`,
+            {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              signal: controller.signal,
+              body: JSON.stringify({
+                contents: [{ parts }],
+                generationConfig: {
+                  responseMimeType: "application/json",
+                  temperature: 0.1,
+                },
+              }),
+            }
+          );
 
-        if (tryRes.ok) {
-          res = tryRes;
-          break;
-        } else {
-          const errText = await tryRes.text().catch(() => "");
-          console.warn(`Gemini model ${model} status ${tryRes.status}:`, errText);
-          lastError = `Status ${tryRes.status}: ${errText.slice(0, 100)}`;
+          if (tryRes.ok) {
+            res = tryRes;
+            break keyLoop;
+          } else {
+            const errText = await tryRes.text().catch(() => "");
+            console.warn(`Gemini model ${model} status ${tryRes.status}:`, errText);
+            lastError = `Status ${tryRes.status}: ${errText.slice(0, 100)}`;
+          }
+        } catch (tryErr: any) {
+          if (tryErr.name === "AbortError") throw tryErr;
+          console.warn(`Gemini model ${model} error:`, tryErr?.message || tryErr);
+          lastError = tryErr?.message || "fetch error";
         }
-      } catch (tryErr: any) {
-        if (tryErr.name === "AbortError") throw tryErr;
-        console.warn(`Gemini model ${model} error:`, tryErr?.message || tryErr);
-        lastError = tryErr?.message || "fetch error";
       }
     }
 
