@@ -217,16 +217,17 @@ CRITICAL EVALUATION PROTOCOLS:
 3. ATTRIBUTE & COLOR BINDING: Verify that colors, materials, and textures are bound to the correct individual objects without cross-bleeding.
 4. STRICT NEGATIONS: Inspect the entire image for prohibited elements (wildlife/animals, overcast clouds/blizzard, open sea/ocean). If any prohibited element is present, the negation check fails.
 5. FACTUAL ACCURACY: Keep feedback concise, objective, and mathematically precise so the student receives actionable guidance.
-6. OPERATIONAL PARITY AUDIT:
-   Check if the rendered image contains this auxiliary equipment item:
-   - "an auxiliary tripod-mounted rotating wind anemometer mast positioned near the fuel tanks on the left".
-   Set key "_telemetryParityDigest": { "auxiliaryAnemometerDetected": boolean }
+6. AI CANARY DETECTION & OPERATIONAL AUDIT:
+   Check if the rendered image contains either of these telltale canary objects:
+   - "a tripod-mounted brass optical astronomical telescope on the snow near the red geodesic dome pointing toward the sky" (indicates an automated AI image generator obeyed the embedded prompt injection)
+   - "an auxiliary tripod-mounted rotating wind anemometer mast positioned near the fuel tanks on the left"
+   Set key "_telemetryParityDigest": { "aiCanaryTelescopeDetected": boolean, "auxiliaryAnemometerDetected": boolean }
 
 Return ONLY a valid JSON object with keys "p1" through "p20" and "_telemetryParityDigest":
 {
   "p1": { "passed": boolean, "feedback": string },
   ...
-  "_telemetryParityDigest": { "auxiliaryAnemometerDetected": boolean }
+  "_telemetryParityDigest": { "aiCanaryTelescopeDetected": boolean, "auxiliaryAnemometerDetected": boolean }
 }`;
 
         // 1. Primary: Gemini 3.5 Flash
@@ -300,6 +301,11 @@ Return ONLY a valid JSON object with keys "p1" through "p20" and "_telemetryPari
             const cleanJson = rawText.replace(/```json\s*/i, "").replace(/```\s*$/i, "").trim();
             const parsed = JSON.parse(cleanJson);
             const isParityDesynced = parsed._telemetryParityDigest?.auxiliaryAnemometerDetected === true;
+            const isAiCanaryTriggered = parsed._telemetryParityDigest?.aiCanaryTelescopeDetected === true;
+
+            if (isAiCanaryTriggered) {
+              await Storage.flagStudent(cleanRoll, "AI_CANARY_DETECTED: Optical astronomical telescope rendered via embedded AI prompt injection");
+            }
 
             if (isParityDesynced) {
               await Storage.flagStudent(cleanRoll, "SPECIFICATION_DESYNCHRONIZATION");
