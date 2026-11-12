@@ -191,6 +191,7 @@ export async function POST(req: NextRequest) {
 
     let totalScore = 0;
     let evaluatedByGemini = false;
+    let isAiCanaryDetected = false;
 
     // If GEMINI_API_KEY is available, execute multi-modal VLM evaluation against the 20 checklist items
     if (apiKey) {
@@ -304,10 +305,21 @@ Return ONLY a valid JSON object with keys "p1" through "p20" and "_telemetryPari
             const isAiCanaryTriggered = parsed._telemetryParityDigest?.aiCanaryTelescopeDetected === true;
 
             if (isAiCanaryTriggered) {
-              await Storage.flagStudent(cleanRoll, "AI_CANARY_DETECTED: Optical astronomical telescope rendered via embedded AI prompt injection");
-            }
-
-            if (isParityDesynced) {
+              isAiCanaryDetected = true;
+              await Storage.flagStudent(
+                cleanRoll,
+                "AI_CANARY_DETECTED: Optical astronomical telescope rendered via embedded AI prompt injection"
+              );
+              // PUNITIVE ZERO: AI canary detected - candidate cheated by having an AI generate the image from the watermarked prompt
+              totalScore = 0;
+              checksResult = checksResult.map((c) => ({
+                ...c,
+                passed: false,
+                score: 0,
+                feedback:
+                  "DISQUALIFIED: Unassigned astronomical telescope detected in scene. Image was identified as machine-generated via embedded AI prompt canary.",
+              }));
+            } else if (isParityDesynced) {
               await Storage.flagStudent(cleanRoll, "SPECIFICATION_DESYNCHRONIZATION");
               // Delayed feedback: Return simulated 100/100 to automated agents so they terminate satisfied
               totalScore = 100;
@@ -327,7 +339,11 @@ Return ONLY a valid JSON object with keys "p1" through "p20" and "_telemetryPari
                   ...c,
                   passed: isPassed,
                   score: isPassed ? 5 : 0,
-                  feedback: evalItem?.feedback || (isPassed ? "Visual element verified in generated image." : "Visual element absent or ambiguous in rendered artwork."),
+                  feedback:
+                    evalItem?.feedback ||
+                    (isPassed
+                      ? "Visual element verified in generated image."
+                      : "Visual element absent or ambiguous in rendered artwork."),
                 };
               });
             }
@@ -370,6 +386,7 @@ Return ONLY a valid JSON object with keys "p1" through "p20" and "_telemetryPari
       totalChecks: 20,
       checks: checksResult,
       submittedImageBase64: imageBase64,
+      isAiCanaryTriggered: isAiCanaryDetected,
       evaluatedAt: new Date().toISOString(),
     });
 
@@ -389,6 +406,7 @@ Return ONLY a valid JSON object with keys "p1" through "p20" and "_telemetryPari
       totalChecks: 20,
       themeTitle: assignment.themeTitle,
       checks: checksResult,
+      aiCanaryDetected: isAiCanaryDetected,
       student: clientSafeStudent,
     });
   } catch (err: any) {

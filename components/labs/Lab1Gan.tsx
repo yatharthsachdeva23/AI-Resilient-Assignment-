@@ -302,6 +302,21 @@ export default function Lab1Gan({
               </div>
             ) : (
               <div className="space-y-3">
+                {evalResult.aiCanaryDetected && (
+                  <div className="p-3.5 bg-red-950/90 border-2 border-red-500 rounded-2xl text-red-200 font-mono text-xs space-y-1.5 shadow-xl shadow-red-950/50">
+                    <div className="flex items-center gap-2 font-bold text-red-400 uppercase tracking-wide text-xs">
+                      <ShieldAlert className="w-4 h-4 text-red-500 shrink-0" />
+                      <span>Integrity Violation: AI Canary Triggered</span>
+                    </div>
+                    <p className="text-[11px] text-red-200 leading-relaxed font-sans">
+                      The vision discriminator detected a <strong>tripod-mounted astronomical telescope</strong> beside the dome. This element was injected as a canary trap into the prompt specifications to verify automated machine generation.
+                    </p>
+                    <div className="text-[10px] text-amber-300 font-bold bg-black/60 px-2 py-1 rounded-lg border border-red-500/40 inline-block">
+                      ATTEMPT DISQUALIFIED: 0 / 100 PTS &bull; FLAGGED IN PROCTOR AUDIT
+                    </div>
+                  </div>
+                )}
+
                 <div className="flex items-center justify-between bg-slate-900 border border-slate-800 p-3 rounded-xl font-mono text-xs">
                   <span className="text-slate-400">Attempt Score:</span>
                   <span className={`text-base font-bold ${evalResult.score >= 80 ? "text-emerald-400" : "text-amber-400"}`}>
