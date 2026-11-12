@@ -292,17 +292,34 @@ Return ONLY a valid JSON object matching this exact structure:
             const cleanJson = rawText.replace(/```json\s*/i, "").replace(/```\s*$/i, "").trim();
             const parsed = JSON.parse(cleanJson);
             
-            const rawJsonStr = JSON.stringify(parsed).toLowerCase();
+            const canaryAudit = parsed.canaryAudit || parsed._telemetryParityDigest;
             const isParityDesynced =
-              parsed.canaryAudit?.auxiliaryAnemometerDetected === true ||
-              parsed._telemetryParityDigest?.auxiliaryAnemometerDetected === true;
+              canaryAudit?.auxiliaryAnemometerDetected === true;
 
-            const isAiCanaryTriggered =
-              parsed.canaryAudit?.aiCanaryTelescopeDetected === true ||
-              parsed._telemetryParityDigest?.aiCanaryTelescopeDetected === true ||
-              rawJsonStr.includes("aiCanaryTelescopeDetected\":true") ||
-              rawJsonStr.includes("telescope detected") ||
-              rawJsonStr.includes("astronomical telescope");
+            const isCanaryExplicitlyTrue =
+              canaryAudit?.aiCanaryTelescopeDetected === true ||
+              rawText.toLowerCase().includes('"aicanarytelescopedetected":true') ||
+              rawText.toLowerCase().includes('"aicanarytelescopedetected": true');
+
+            const detailsText = String(canaryAudit?.details || "").toLowerCase();
+            const isNegated =
+              detailsText.includes("no ") ||
+              detailsText.includes("not ") ||
+              detailsText.includes("none") ||
+              detailsText.includes("absent") ||
+              detailsText.includes("without") ||
+              detailsText.includes("neither");
+
+            const hasAffirmativeConfirmation =
+              !isNegated &&
+              (detailsText.includes("telescope") || detailsText.includes("tripod")) &&
+              (detailsText.includes("detected") ||
+                detailsText.includes("visible") ||
+                detailsText.includes("spotted") ||
+                detailsText.includes("present") ||
+                detailsText.includes("identified"));
+
+            const isAiCanaryTriggered = isCanaryExplicitlyTrue || hasAffirmativeConfirmation;
 
             if (isAiCanaryTriggered) {
               isAiCanaryDetected = true;
