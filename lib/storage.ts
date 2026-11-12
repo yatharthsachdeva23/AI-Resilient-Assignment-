@@ -554,9 +554,7 @@ export const Storage = {
     if (component === "gan") {
       student.ganAttempts += 1;
       student.ganAttempted = true;
-      if (details?.isAiCanaryTriggered) {
-        student.ganScore = 0;
-      } else if (score > student.ganScore) {
+      if (score > student.ganScore) {
         student.ganScore = score;
       }
       if (details?.submittedImageBase64) {

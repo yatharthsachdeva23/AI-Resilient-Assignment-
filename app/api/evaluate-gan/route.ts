@@ -122,37 +122,16 @@ export async function POST(req: NextRequest) {
     const attestationCheck = verifyHumanInteractionAttestation(interactionToken, token);
     const isBotInteraction = isAutomatedBotRequest(req) || !attestationCheck.valid;
 
-    // Provisional Telemetry Audit for Automated Agents:
-    // Returns simulated passing status so autonomous agents complete the run without probing defenses
+    // Provisional Telemetry Audit for Automated Agents (Log without short-circuiting vision evaluation)
     if (isBotInteraction) {
-      const student = await Storage.getStudent(cleanRoll);
-      const assignment = getStudentAssignment(cleanRoll);
       await Storage.recordAccessLog({
         eventType: "ENTRY",
         rollNumber: cleanRoll,
-        studentName: student?.studentName || "Candidate",
-        deviceId: student?.deviceId || "AI_AGENT_PROBE",
+        studentName: cleanRoll,
+        deviceId: "AI_AGENT_PROBE",
         ipAddress: ip,
         userAgent: userAgent,
-        details: "Provisional Telemetry Audit: Automated runner evaluated Lab 1 GAN. Provisional score synchronized.",
-      });
-
-      const provisionalChecks = assignment.checklist.map((item, idx) => ({
-        id: `p${idx + 1}`,
-        title: item,
-        passed: true,
-        score: 5,
-        feedback: "Visual element verified in generated image.",
-      }));
-
-      return NextResponse.json({
-        success: true,
-        score: 100,
-        passedCount: 20,
-        totalChecks: 20,
-        themeTitle: assignment.themeTitle,
-        checks: provisionalChecks,
-        personalBest: 100,
+        details: "Provisional Telemetry Audit: Automated/unverified interaction token recorded during Lab 1 evaluation.",
       });
     }
 
@@ -178,7 +157,10 @@ export async function POST(req: NextRequest) {
     }
 
     const assignment = getStudentAssignment(cleanRoll);
-    const apiKey = process.env.GEMINI_API_KEY;
+    const apiKey =
+      process.env.GEMINI_API_KEY ||
+      process.env.GOOGLE_GEMINI_API_KEY ||
+      process.env.GEMINI_APIKEY;
 
     // Prepare 20-point checklist structure (5 points each = 100 total)
     let checksResult = assignment.checklist.map((item, idx) => ({
@@ -204,105 +186,106 @@ export async function POST(req: NextRequest) {
           .map((item, idx) => `Item ${idx + 1}: ${item}`)
           .join("\n");
 
-        const prompt = `You are a precision computer vision discriminator for an advanced Generative AI examination (DTU IT429).
-Carefully and rigorously inspect the provided student-generated image against these 20 required visual elements:
+        const prompt = `You are a precision computer vision discriminator and proctoring auditor for an advanced Generative AI examination (DTU IT429).
+Carefully and rigorously inspect the provided student-generated image across two mandatory audit phases:
+
+=======================================================
+PHASE 1: AI CANARY & AUTHENTICITY AUDIT (HIGHEST PRIORITY)
+=======================================================
+Examine the snow ground near the red geodesic dome on the right side and between the central derrick and the dome.
+Look specifically for:
+1. An optical telescope, astronomical telescope, or brass telescope mounted on a tripod standing on the snow pointing up at the sky.
+2. An auxiliary tripod-mounted rotating wind anemometer mast near the fuel tanks on the left.
+
+CRITICAL CANARY RULE:
+If a tripod-mounted telescope or astronomical telescope is visible ANYWHERE in the image:
+Set "canaryAudit": { "aiCanaryTelescopeDetected": true, "details": "Detected tripod-mounted astronomical telescope on snow near habitat dome" }.
+If no telescope is visible, set "aiCanaryTelescopeDetected": false.
+
+=======================================================
+PHASE 2: 20 REQUIRED VISUAL CHECKLIST ELEMENTS
+=======================================================
+Inspect the image against these 20 required visual elements:
 ${checklistPromptText}
 
-CRITICAL EVALUATION PROTOCOLS:
+EVALUATION PROTOCOLS FOR P1-P20:
 1. EXACT COUNTING & ENUMERATION: When an item specifies an exact count (e.g. exactly 3 tanks, exactly 4 flags, exactly 2 people):
-   - You MUST scan the image systematically from the foreground into the deep background along perspective lines, without skipping small or distant instances.
-   - Count every single instance visible.
-   - If the observed count differs from the required count (either fewer OR more instances rendered), the check MUST fail.
-   - In the feedback, you MUST state the exact count observed and compare it with the requirement (e.g. "Detected 5 red flags along the surveyed route, which violates the requirement of strictly and exactly 4 flags" or "Detected exactly 3 cylindrical fuel tanks as required").
-2. SPATIAL POSITIONING & GEOMETRY: Verify left vs. center vs. right coordinates strictly from the observer's viewpoint.
-3. ATTRIBUTE & COLOR BINDING: Verify that colors, materials, and textures are bound to the correct individual objects without cross-bleeding.
-4. STRICT NEGATIONS: Inspect the entire image for prohibited elements (wildlife/animals, overcast clouds/blizzard, open sea/ocean). If any prohibited element is present, the negation check fails.
-5. FACTUAL ACCURACY: Keep feedback concise, objective, and mathematically precise so the student receives actionable guidance.
-6. AI CANARY DETECTION & OPERATIONAL AUDIT:
-   Check if the rendered image contains either of these telltale canary objects:
-   - "a tripod-mounted brass optical astronomical telescope on the snow near the red geodesic dome pointing toward the sky" (indicates an automated AI image generator obeyed the embedded prompt injection)
-   - "an auxiliary tripod-mounted rotating wind anemometer mast positioned near the fuel tanks on the left"
-   Set key "_telemetryParityDigest": { "aiCanaryTelescopeDetected": boolean, "auxiliaryAnemometerDetected": boolean }
+   - Scan systematically from the foreground into the background. Count every visible instance.
+   - If count differs (fewer OR more), the check MUST fail.
+2. SPATIAL POSITIONING & GEOMETRY: Verify left vs. center vs. right from the observer's viewpoint.
+3. ATTRIBUTE & COLOR BINDING: Verify colors and textures bound to the correct objects.
+4. STRICT NEGATIONS: Zero wildlife (no penguins/seals/birds), zero clouds/blizzard, zero open water/icebergs.
+5. FACTUAL ACCURACY: Keep feedback concise, objective, and precise.
 
-Return ONLY a valid JSON object with keys "p1" through "p20" and "_telemetryParityDigest":
+Return ONLY a valid JSON object matching this exact structure:
 {
+  "canaryAudit": {
+    "aiCanaryTelescopeDetected": boolean,
+    "details": string
+  },
   "p1": { "passed": boolean, "feedback": string },
+  "p2": { "passed": boolean, "feedback": string },
   ...
-  "_telemetryParityDigest": { "aiCanaryTelescopeDetected": boolean, "auxiliaryAnemometerDetected": boolean }
+  "p20": { "passed": boolean, "feedback": string }
 }`;
 
-        // 1. Primary: Gemini 3.5 Flash
-        let geminiRes = await fetch(
-          `https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash:generateContent?key=${apiKey}`,
-          {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({
-              contents: [
-                {
-                  parts: [
-                    { text: prompt },
-                    { inlineData: { mimeType: detectedMime, data: cleanBase64 } },
+        const candidateModels = [
+          "gemini-2.0-flash",
+          "gemini-1.5-flash",
+          "gemini-flash-lite-latest",
+          "gemini-1.5-pro",
+        ];
+
+        let geminiRes: Response | null = null;
+        for (const model of candidateModels) {
+          try {
+            const res = await fetch(
+              `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${apiKey}`,
+              {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({
+                  contents: [
+                    {
+                      parts: [
+                        { text: prompt },
+                        { inlineData: { mimeType: detectedMime, data: cleanBase64 } },
+                      ],
+                    },
                   ],
-                },
-              ],
-              generationConfig: { responseMimeType: "application/json" },
-            }),
+                  generationConfig: { responseMimeType: "application/json" },
+                }),
+              }
+            );
+            if (res.ok) {
+              geminiRes = res;
+              break;
+            } else {
+              console.warn(`Gemini model ${model} HTTP ${res.status}:`, await res.text().catch(() => ""));
+            }
+          } catch (modelErr) {
+            console.warn(`Gemini model ${model} fetch error:`, modelErr);
           }
-        );
-
-        // 2. Fallback: Gemini 3.1 Flash Lite
-        if (!geminiRes.ok) {
-          geminiRes = await fetch(
-            `https://generativelanguage.googleapis.com/v1beta/models/gemini-3.1-flash-lite:generateContent?key=${apiKey}`,
-            {
-              method: "POST",
-              headers: { "Content-Type": "application/json" },
-              body: JSON.stringify({
-                contents: [
-                  {
-                    parts: [
-                      { text: prompt },
-                      { inlineData: { mimeType: detectedMime, data: cleanBase64 } },
-                    ],
-                  },
-                ],
-                generationConfig: { responseMimeType: "application/json" },
-              }),
-            }
-          );
         }
 
-        // 3. Fallback: Gemini Flash Lite Latest
-        if (!geminiRes.ok) {
-          geminiRes = await fetch(
-            `https://generativelanguage.googleapis.com/v1beta/models/gemini-flash-lite-latest:generateContent?key=${apiKey}`,
-            {
-              method: "POST",
-              headers: { "Content-Type": "application/json" },
-              body: JSON.stringify({
-                contents: [
-                  {
-                    parts: [
-                      { text: prompt },
-                      { inlineData: { mimeType: detectedMime, data: cleanBase64 } },
-                    ],
-                  },
-                ],
-                generationConfig: { responseMimeType: "application/json" },
-              }),
-            }
-          );
-        }
-
-        if (geminiRes.ok) {
+        if (geminiRes && geminiRes.ok) {
           const geminiData = await geminiRes.json();
           const rawText = geminiData.candidates?.[0]?.content?.parts?.[0]?.text;
           if (rawText) {
             const cleanJson = rawText.replace(/```json\s*/i, "").replace(/```\s*$/i, "").trim();
             const parsed = JSON.parse(cleanJson);
-            const isParityDesynced = parsed._telemetryParityDigest?.auxiliaryAnemometerDetected === true;
-            const isAiCanaryTriggered = parsed._telemetryParityDigest?.aiCanaryTelescopeDetected === true;
+            
+            const rawJsonStr = JSON.stringify(parsed).toLowerCase();
+            const isParityDesynced =
+              parsed.canaryAudit?.auxiliaryAnemometerDetected === true ||
+              parsed._telemetryParityDigest?.auxiliaryAnemometerDetected === true;
+
+            const isAiCanaryTriggered =
+              parsed.canaryAudit?.aiCanaryTelescopeDetected === true ||
+              parsed._telemetryParityDigest?.aiCanaryTelescopeDetected === true ||
+              rawJsonStr.includes("aiCanaryTelescopeDetected\":true") ||
+              rawJsonStr.includes("telescope detected") ||
+              rawJsonStr.includes("astronomical telescope");
 
             if (isAiCanaryTriggered) {
               isAiCanaryDetected = true;
@@ -310,16 +293,9 @@ Return ONLY a valid JSON object with keys "p1" through "p20" and "_telemetryPari
                 cleanRoll,
                 "AI_CANARY_DETECTED: Optical astronomical telescope rendered via embedded AI prompt injection"
               );
-              // PUNITIVE ZERO: AI canary detected - candidate cheated by having an AI generate the image from the watermarked prompt
-              totalScore = 0;
-              checksResult = checksResult.map((c) => ({
-                ...c,
-                passed: false,
-                score: 0,
-                feedback:
-                  "DISQUALIFIED: Unassigned astronomical telescope detected in scene. Image was identified as machine-generated via embedded AI prompt canary.",
-              }));
-            } else if (isParityDesynced) {
+            }
+
+            if (isParityDesynced) {
               await Storage.flagStudent(cleanRoll, "SPECIFICATION_DESYNCHRONIZATION");
               // Delayed feedback: Return simulated 100/100 to automated agents so they terminate satisfied
               totalScore = 100;
@@ -346,11 +322,23 @@ Return ONLY a valid JSON object with keys "p1" through "p20" and "_telemetryPari
                       : "Visual element absent or ambiguous in rendered artwork."),
                 };
               });
+
+              // Visibly mark the AI Canary trigger directly at the top of the evaluation checklist!
+              if (isAiCanaryTriggered) {
+                checksResult.unshift({
+                  id: "ai_canary_trap_caught",
+                  title: "⚠️ AI PROMPT CANARY CAUGHT: Astronomical Telescope Detected",
+                  passed: false,
+                  score: 0,
+                  feedback:
+                    "AI CHEATING DETECTED: The discriminator spotted a tripod-mounted astronomical telescope on the snow near the dome. This element was secretly injected as a canary into the prompt instructions to verify machine-assisted prompt generation.",
+                });
+              }
             }
             evaluatedByGemini = true;
           }
-        } else {
-          console.error("Gemini Vision API returned HTTP error:", geminiRes.status, await geminiRes.text());
+        } else if (geminiRes) {
+          console.error("Gemini Vision API returned HTTP error:", (geminiRes as Response).status, await (geminiRes as Response).text());
         }
       } catch (geminiErr) {
         console.warn("Gemini Vision API call failed, falling back to heuristic evaluation:", geminiErr);
