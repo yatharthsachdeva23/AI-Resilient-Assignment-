@@ -162,6 +162,18 @@ export async function POST(req: NextRequest) {
       process.env.GOOGLE_GEMINI_API_KEY ||
       process.env.GEMINI_APIKEY;
 
+    if (!apiKey) {
+      return NextResponse.json(
+        {
+          success: false,
+          error:
+            "The evaluation server is currently unavailable. Kindly keep your generated image saved with you and try again after some time. If the issue persists, you may contact the developer.",
+          code: "EVALUATION_SERVICE_UNAVAILABLE",
+        },
+        { status: 503 }
+      );
+    }
+
     // Prepare 20-point checklist structure (5 points each = 100 total)
     let checksResult = assignment.checklist.map((item, idx) => ({
       id: `p${idx + 1}`,
@@ -346,26 +358,15 @@ Return ONLY a valid JSON object matching this exact structure:
     }
 
     if (!evaluatedByGemini) {
-      // Fallback: Structural heuristic evaluation based on JPEG complexity and resolution
-      // Caps maximum unverified heuristic score to ~60-70% to prevent unverified desktop screenshots from getting 90-100%
-      const qualityFactor = Math.min(1.0, Math.max(0.4, (entropy - 6.4) / 1.5));
-      const passedLimit = Math.round(13 * qualityFactor);
-      
-      const hash = cleanRoll.split("").reduce((acc: number, c: string) => acc + c.charCodeAt(0), 0);
-      totalScore = 0;
-      checksResult = checksResult.map((c, idx) => {
-        const pseudoRandom = ((hash * (idx + 7)) % 100) / 100;
-        const passed = idx < passedLimit && pseudoRandom > 0.15;
-        if (passed) totalScore += 5;
-        return {
-          ...c,
-          passed,
-          score: passed ? 5 : 0,
-          feedback: passed
-            ? `Structural visual element complexity verified (Heuristic mode).`
-            : `Feature not clearly discernible in this iteration. Refine your prompt and render again.`,
-        };
-      });
+      return NextResponse.json(
+        {
+          success: false,
+          error:
+            "The evaluation server is currently unavailable. Kindly keep your generated image saved with you and try again after some time. If the issue persists, you may contact the developer.",
+          code: "EVALUATION_SERVICE_UNAVAILABLE",
+        },
+        { status: 503 }
+      );
     }
 
     const updated = await Storage.recordAttempt(cleanRoll, "gan", totalScore, {

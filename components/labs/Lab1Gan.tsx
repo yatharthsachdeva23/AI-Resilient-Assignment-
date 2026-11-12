@@ -298,7 +298,14 @@ export default function Lab1Gan({
 
             {!evalResult ? (
               <div className="p-8 text-center text-slate-500 text-xs font-mono border border-slate-800/60 rounded-xl">
-                Upload your generated image on the left and click submit to run the 20-point discriminator inspection.
+                {errorMsg ? (
+                  <div className="text-amber-400 space-y-2">
+                    <AlertCircle className="w-6 h-6 mx-auto text-amber-400" />
+                    <p className="font-sans text-xs text-slate-300">{errorMsg}</p>
+                  </div>
+                ) : (
+                  "Upload your generated image on the left and click submit to run the 20-point discriminator inspection."
+                )}
               </div>
             ) : (
               <div className="space-y-3">
