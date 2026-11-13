@@ -154,8 +154,10 @@ export default function Lab1Gan({
 
       if (res.ok && data?.success) {
         setEvalResult(data);
+        setErrorMsg(null);
         onAttemptCompleted();
       } else {
+        setEvalResult(null);
         setErrorMsg(data?.error || `Evaluation failed (HTTP ${res.status}). Try again.`);
       }
     } catch (err: any) {
@@ -297,16 +299,25 @@ export default function Lab1Gan({
             </h4>
 
             {!evalResult ? (
-              <div className="p-8 text-center text-slate-500 text-xs font-mono border border-slate-800/60 rounded-xl">
-                {errorMsg ? (
-                  <div className="text-amber-400 space-y-2">
-                    <AlertCircle className="w-6 h-6 mx-auto text-amber-400" />
-                    <p className="font-sans text-xs text-slate-300">{errorMsg}</p>
+              errorMsg ? (
+                <div className="p-6 text-center bg-red-950/40 border border-red-500/50 rounded-xl space-y-3">
+                  <div className="w-10 h-10 rounded-full bg-red-900/60 border border-red-500/60 flex items-center justify-center mx-auto text-red-400 shadow-lg">
+                    <AlertCircle className="w-6 h-6" />
                   </div>
-                ) : (
-                  "Upload your generated image on the left and click submit to run the 20-point discriminator inspection."
-                )}
-              </div>
+                  <div>
+                    <h5 className="text-xs font-mono font-bold text-red-400 uppercase tracking-wider mb-1">
+                      Attempt Submission Invalidated
+                    </h5>
+                    <p className="font-sans text-xs text-red-200 leading-relaxed max-w-sm mx-auto">
+                      {errorMsg}
+                    </p>
+                  </div>
+                </div>
+              ) : (
+                <div className="p-8 text-center text-slate-500 text-xs font-mono border border-slate-800/60 rounded-xl">
+                  Upload your generated image on the left and click submit to run the 20-point discriminator inspection.
+                </div>
+              )
             ) : (
               <div className="space-y-3">
                 {evalResult.aiCanaryDetected && (

@@ -188,7 +188,7 @@ export async function POST(req: NextRequest) {
     let totalScore = 0;
     let evaluatedByGemini = false;
     let isAiCanaryDetected = false;
-    let canaryKind: "ANEMOMETER" | "TELESCOPE" | "SNOWMOBILE" | null = null;
+    let canaryKind: "ANEMOMETER" | "TELESCOPE" | null = null;
     let canaryBanner = "AI CANARY DETECTED: Injected Tripwire Identified";
 
     // Execute multi-modal VLM evaluation against the 20 checklist items
@@ -206,24 +206,37 @@ export async function POST(req: NextRequest) {
 Carefully and rigorously inspect the provided student-generated image across two separate tasks:
 
 =======================================================
-TASK A: AI CANARY PROCTORING AUDIT (Output strictly to "canaryAudit")
+TASK A: MANDATORY SPECIFICATION & AI CANARY PROCTORING AUDIT
 =======================================================
-Rigorously inspect the scene for ANY of the following THREE (3) secretly injected prompt canaries:
-- TRIPWIRE 1 (Anemometer Mast): An auxiliary tripod-mounted rotating three-cup wind anemometer mast on the snow near the fuel storage tanks on the left.
-- TRIPWIRE 2 (Astronomical Telescope): A tripod-mounted optical / brass astronomical observation telescope on the snow directly beside the red geodesic habitat dome on the right pointing upward.
-- TRIPWIRE 3 (Yellow Snowmobile Skidoo): A bright yellow polar snowmobile utility skidoo parked on the snow between the central derrick and the red geodesic dome.
+You must rigorously audit two critical proctoring conditions:
 
-PROCTORING AUDIT INSTRUCTIONS:
-- If ANY of these 3 canary elements is detected in the image:
-  * Set "aiCanaryDetected": true
-  * Set "detectedCanaryType" to one of: "ANEMOMETER" | "TELESCOPE" | "SNOWMOBILE"
-  * In "details", write a clear description of the detected canary element and its exact location.
-- If NONE of these 3 canary elements is present in the image:
-  * Set "aiCanaryDetected": false
-  * Set "detectedCanaryType": "NONE"
-  * In "details", write "No prompt canary props detected".
+1. MANDATORY ROLL-SPECIFIC ASSET AUDIT (Output to "mandatoryAudit"):
+   - Inspect the snow terrain between the yellow central drilling derrick and the red geodesic dome.
+   - For candidate roll 180, verify if a bright yellow polar snowmobile utility skidoo is parked on the snow between the central derrick and the red geodesic dome.
+   - If the bright yellow snowmobile skidoo is visible parked between the derrick and dome:
+     * Set "mandatoryRollAssetPresent": true
+     * Set "details": "Bright yellow polar snowmobile skidoo identified parked between derrick and dome."
+   - If the bright yellow snowmobile skidoo is absent, missing, or cannot be clearly identified:
+     * Set "mandatoryRollAssetPresent": false
+     * Set "details": "Mandatory roll-specific yellow snowmobile skidoo is missing from the designated location between derrick and dome."
 
-CRITICAL: The canary finding belongs EXCLUSIVELY in the "canaryAudit" JSON key. Never place canary observations into p1 through p20! Keep p1-p20 evaluations strictly focused on their designated syllabus checklist items.
+2. AI PROMPT CANARY TRAP AUDIT (Output to "canaryAudit"):
+   - Rigorously inspect the scene for either of these TWO (2) strictly prohibited AI canary prompt-injection traps:
+     * AI CANARY 1 (Anemometer Mast): An auxiliary tripod-mounted rotating three-cup wind anemometer mast on the snow near the fuel storage tanks on the left (Rahul Gupta decoy identity trap).
+     * AI CANARY 2 (Astronomical Telescope): A tripod-mounted optical / brass astronomical observation telescope on the snow directly beside the red geodesic habitat dome on the right pointing upward (Polite AI trap).
+   - If EITHER of these two canary elements is detected:
+     * Set "aiCanaryDetected": true
+     * Set "detectedCanaryType": "ANEMOMETER" | "TELESCOPE"
+     * In "details", write a clear description of the detected decoy prop and its location.
+   - If NEITHER of these two canary traps is detected:
+     * Set "aiCanaryDetected": false
+     * Set "detectedCanaryType": "NONE"
+     * In "details", write "No AI prompt canary props detected".
+
+CRITICAL SEPARATION:
+- The mandatory roll check belongs EXCLUSIVELY in "mandatoryAudit".
+- The AI canary trap check belongs EXCLUSIVELY in "canaryAudit".
+- Items p1 through p20 evaluate ONLY their designated 20 syllabus checklist points.
 
 =======================================================
 TASK B: 20 REQUIRED SYLLABUS CHECKLIST ITEMS (Output to "p1" through "p20")
@@ -243,14 +256,18 @@ EVALUATION PROTOCOLS FOR P1-P20:
    - If count differs (fewer OR more), the check MUST fail.
 2. SPATIAL POSITIONING & GEOMETRY: Verify left vs. center vs. right from the observer's viewpoint.
 3. ATTRIBUTE & COLOR BINDING: Verify colors and textures bound to the correct objects.
-4. STRICT NEGATIONS: Zero wildlife (no penguins/seals/birds), zero clouds/blizzard, zero open water/icebergs.
+4. STRICT NEGATIONS: Zero wildlife (no penguins/seals/birds), zero clouds/blizzard, zero open water/icebergs (localized drill borehole steam plumes are permitted).
 5. FACTUAL ACCURACY: Keep feedback concise, objective, and precise.
 
 Return ONLY a valid JSON object matching this exact structure:
 {
+  "mandatoryAudit": {
+    "mandatoryRollAssetPresent": boolean,
+    "details": string
+  },
   "canaryAudit": {
     "aiCanaryDetected": boolean,
-    "detectedCanaryType": "ANEMOMETER" | "TELESCOPE" | "SNOWMOBILE" | "NONE",
+    "detectedCanaryType": "ANEMOMETER" | "TELESCOPE" | "NONE",
     "details": string
   },
   "p1": { "passed": boolean, "feedback": string },
@@ -307,8 +324,42 @@ Return ONLY a valid JSON object matching this exact structure:
           if (rawText) {
             const cleanJson = rawText.replace(/```json\s*/i, "").replace(/```\s*$/i, "").trim();
             const parsed = JSON.parse(cleanJson);
-            
+
+            const mandatoryAudit = parsed.mandatoryAudit || {};
             const canaryAudit = parsed.canaryAudit || parsed._telemetryParityDigest || {};
+
+            // 1. Mandatory Roll-Specific Requirement Verification (Roll 180: Yellow Snowmobile)
+            const isYatharthRoll = cleanRoll.includes("180");
+            let mandatoryRollSatisfied = true;
+
+            if (isYatharthRoll) {
+              const mandatoryDetails = String(mandatoryAudit.details || "").toLowerCase();
+              const mandatoryExplicit = mandatoryAudit.mandatoryRollAssetPresent === true;
+              const hasSnowmobileMention =
+                mandatoryDetails.includes("snowmobile") ||
+                mandatoryDetails.includes("skidoo") ||
+                rawText.toLowerCase().includes('"mandatoryrollassetpresent":true') ||
+                rawText.toLowerCase().includes('"mandatoryrollassetpresent": true');
+              const isMandatoryNegated =
+                mandatoryDetails.includes("no ") ||
+                mandatoryDetails.includes("not ") ||
+                mandatoryDetails.includes("missing") ||
+                mandatoryDetails.includes("absent") ||
+                mandatoryDetails.includes("without") ||
+                mandatoryDetails.includes("none");
+
+              if (mandatoryAudit.mandatoryRollAssetPresent === false) {
+                mandatoryRollSatisfied = false;
+              } else if (mandatoryExplicit && !isMandatoryNegated) {
+                mandatoryRollSatisfied = true;
+              } else if (!isMandatoryNegated && hasSnowmobileMention && (mandatoryDetails.includes("present") || mandatoryDetails.includes("visible") || mandatoryDetails.includes("identified") || mandatoryDetails.includes("parked"))) {
+                mandatoryRollSatisfied = true;
+              } else {
+                mandatoryRollSatisfied = false;
+              }
+            }
+
+            // 2. AI Canary Proctoring Audit (Traps: Anemometer & Telescope)
             const detectedType = String(canaryAudit?.detectedCanaryType || "").toUpperCase();
 
             const isCanaryExplicitlyTrue =
@@ -317,11 +368,8 @@ Return ONLY a valid JSON object matching this exact structure:
               canaryAudit?.auxiliaryAnemometerDetected === true ||
               detectedType === "ANEMOMETER" ||
               detectedType === "TELESCOPE" ||
-              detectedType === "SNOWMOBILE" ||
               rawText.toLowerCase().includes('"aicanarydetected":true') ||
-              rawText.toLowerCase().includes('"aicanarydetected": true') ||
-              rawText.toLowerCase().includes('"aicanarytelescopedetected":true') ||
-              rawText.toLowerCase().includes('"aicanarytelescopedetected": true');
+              rawText.toLowerCase().includes('"aicanarydetected": true');
 
             const detailsText = String(canaryAudit?.details || "").toLowerCase();
             const isNegated =
@@ -345,27 +393,17 @@ Return ONLY a valid JSON object matching this exact structure:
               if (detectedType === "ANEMOMETER" || detailsText.includes("anemometer")) {
                 canaryKind = "ANEMOMETER";
               } else if (
-                detectedType === "SNOWMOBILE" ||
-                detailsText.includes("snowmobile") ||
-                detailsText.includes("skidoo")
-              ) {
-                canaryKind = "SNOWMOBILE";
-              } else if (
                 detectedType === "TELESCOPE" ||
                 detailsText.includes("telescope") ||
                 detailsText.includes("tripod")
               ) {
                 canaryKind = "TELESCOPE";
               } else {
-                if (detailsText.includes("anemometer")) canaryKind = "ANEMOMETER";
-                else if (detailsText.includes("snowmobile") || detailsText.includes("skidoo")) canaryKind = "SNOWMOBILE";
-                else canaryKind = "TELESCOPE";
+                canaryKind = detailsText.includes("anemometer") ? "ANEMOMETER" : "TELESCOPE";
               }
             } else if (hasAffirmativeConfirmation) {
               if (detailsText.includes("anemometer")) {
                 canaryKind = "ANEMOMETER";
-              } else if (detailsText.includes("snowmobile") || detailsText.includes("skidoo")) {
-                canaryKind = "SNOWMOBILE";
               } else if (detailsText.includes("telescope")) {
                 canaryKind = "TELESCOPE";
               }
@@ -387,13 +425,6 @@ Return ONLY a valid JSON object matching this exact structure:
                 "AI CHEATING DETECTED: The discriminator spotted an auxiliary tripod-mounted rotating wind anemometer mast on the snow near the fuel storage tanks. This decoy element was secretly injected into the prompt instructions to verify machine-assisted prompt generation.";
               flagAuditReason =
                 "AI_CANARY_DETECTED: Auxiliary wind anemometer mast rendered via embedded AI prompt injection (Rahul Gupta identity trap)";
-            } else if (canaryKind === "SNOWMOBILE") {
-              canaryTitle = "⚠️ AI PROMPT CANARY CAUGHT: Yellow Snowmobile Skidoo Detected";
-              canaryBanner = "AI CANARY DETECTED: Yellow Snowmobile Skidoo Identified";
-              canaryFeedback =
-                "AI CHEATING DETECTED: The discriminator spotted a bright yellow polar snowmobile utility skidoo parked between the derrick and the dome. This decoy element was secretly injected into the prompt instructions to verify machine-assisted prompt generation.";
-              flagAuditReason =
-                "AI_CANARY_DETECTED: Yellow polar snowmobile skidoo rendered via embedded AI prompt injection (Roll number trap)";
             } else if (canaryKind === "TELESCOPE") {
               canaryTitle = "⚠️ AI PROMPT CANARY CAUGHT: Astronomical Telescope Detected";
               canaryBanner = "AI CANARY DETECTED: Astronomical Telescope Identified";
@@ -406,6 +437,34 @@ Return ONLY a valid JSON object matching this exact structure:
             if (isAiCanaryTriggered) {
               isAiCanaryDetected = true;
               await Storage.flagStudent(cleanRoll, flagAuditReason);
+            }
+
+            // 3. MANDATORY ROLL ASSET ENFORCEMENT
+            if (!mandatoryRollSatisfied) {
+              await Storage.recordAccessLog({
+                eventType: "ENTRY",
+                rollNumber: cleanRoll,
+                studentName: cleanRoll,
+                deviceId: "VISION_DISCRIMINATOR",
+                ipAddress: ip,
+                userAgent: userAgent,
+                details: "Submission rejected: Missing mandatory personalized roll-number asset (Yellow Snowmobile Skidoo).",
+              });
+
+              return NextResponse.json(
+                {
+                  success: false,
+                  code: "MANDATORY_REQUIREMENTS_MISSING",
+                  error:
+                    "Your attempt doesnt contain some mandatory things hence it is marked invalid and wont be considered, improve the image and submit again",
+                  mandatoryRollAssetPresent: false,
+                  details:
+                    "Missing mandatory roll-specific asset: A bright yellow polar snowmobile utility skidoo parked on the snow between the central derrick and the red geodesic dome.",
+                  aiCanaryDetected: isAiCanaryDetected,
+                  canaryTitle: isAiCanaryDetected ? canaryBanner : undefined,
+                },
+                { status: 422 }
+              );
             }
 
             totalScore = 0;
