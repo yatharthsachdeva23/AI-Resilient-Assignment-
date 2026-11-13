@@ -463,89 +463,100 @@ export default function StudentPortal() {
             /* Main Dashboard Overview Hub */
             <div className="space-y-6">
               {/* AI Detection Notice on Exam Completion */}
-              {studentProgress?.isFlagged && (
-                <div className="bg-red-950/80 border border-red-500/80 rounded-2xl p-6 text-center space-y-3.5 shadow-xl">
-                  <div className="flex items-center justify-center gap-2 text-red-400 font-bold text-sm font-mono uppercase tracking-wide">
-                    <ShieldAlert className="w-5 h-5 text-red-400" />
-                    AI Detection Triggered &bull; Penalty: -5 Marks
-                  </div>
-                  <p className="text-xs text-red-200 max-w-xl mx-auto font-mono leading-relaxed">
-                    Automated AI agent assistance was detected in your examination submission. In accordance with academic integrity guidelines, all module marks for this attempt have been revoked and a flat penalty of <strong>5 marks</strong> has been applied.
-                  </p>
+              {studentProgress?.isFlagged && (() => {
+                const penaltyCycles = (studentProgress.aiPenaltyCycles || 0) + 1;
+                const cumulativePenaltyMarks = penaltyCycles * 5;
 
-                  {/* Detected AI Violation Areas */}
-                  <div className="bg-red-950/90 border border-red-800/80 rounded-xl p-3.5 max-w-md mx-auto text-left space-y-2 font-mono text-xs">
-                    <div className="text-red-300 font-bold flex items-center gap-1.5">
-                      <AlertTriangle className="w-3.5 h-3.5 text-red-400" />
-                      Detected AI Violation Areas:
+                return (
+                  <div className="bg-red-950/80 border border-red-500/80 rounded-2xl p-6 text-center space-y-3.5 shadow-xl">
+                    <div className="flex items-center justify-center gap-2 text-red-400 font-bold text-sm font-mono uppercase tracking-wide">
+                      <ShieldAlert className="w-5 h-5 text-red-400" />
+                      AI Detection Triggered &bull; Penalty: -{cumulativePenaltyMarks} Marks
                     </div>
-                    <div className="space-y-1 pl-5">
-                      {(studentProgress.flaggedLabs && studentProgress.flaggedLabs.length > 0
-                        ? studentProgress.flaggedLabs
-                        : ["Lab 1: GAN Image Synthesis"]
-                      ).map((lab: string, idx: number) => (
-                        <div key={idx} className="text-red-200 text-xs flex items-center justify-between">
-                          <span>&bull; {lab}</span>
-                          <span className="text-red-400/80 font-mono text-[10px] bg-red-900/40 px-1.5 py-0.5 rounded border border-red-700/50">AI Flagged</span>
+                    <p className="text-xs text-red-200 max-w-xl mx-auto font-mono leading-relaxed">
+                      Automated AI agent assistance was detected in your examination submission. In accordance with academic integrity guidelines, all module marks for this attempt have been revoked and a penalty of <strong>{cumulativePenaltyMarks} marks</strong> ({penaltyCycles > 1 ? `${penaltyCycles} violation cycles &times; 5 marks` : "flat 5 marks"}) has been applied.
+                    </p>
+
+                    {/* Detected AI Violation Areas */}
+                    <div className="bg-red-950/90 border border-red-800/80 rounded-xl p-3.5 max-w-md mx-auto text-left space-y-2 font-mono text-xs">
+                      <div className="text-red-300 font-bold flex items-center gap-1.5">
+                        <AlertTriangle className="w-3.5 h-3.5 text-red-400" />
+                        Detected AI Violation Areas:
+                      </div>
+                      <div className="space-y-1 pl-5">
+                        {(studentProgress.flaggedLabs && studentProgress.flaggedLabs.length > 0
+                          ? studentProgress.flaggedLabs
+                          : ["Lab 1: GAN Image Synthesis"]
+                        ).map((lab: string, idx: number) => (
+                          <div key={idx} className="text-red-200 text-xs flex items-center justify-between">
+                            <span>&bull; {lab}</span>
+                            <span className="text-red-400/80 font-mono text-[10px] bg-red-900/40 px-1.5 py-0.5 rounded border border-red-700/50">AI Flagged</span>
+                          </div>
+                        ))}
+                      </div>
+                      <div className="text-[11px] text-red-300 pt-1.5 border-t border-red-900/60 flex justify-between font-bold">
+                        <span>Attempt AI Penalty:</span>
+                        <span className="text-red-400 font-mono text-sm">-5 Marks (Flat)</span>
+                      </div>
+                      {penaltyCycles > 1 && (
+                        <div className="text-[11px] text-red-300 flex justify-between font-bold">
+                          <span>Total Cumulative Deductions ({penaltyCycles} cycles):</span>
+                          <span className="text-red-400 font-mono text-sm">-{cumulativePenaltyMarks} Marks</span>
                         </div>
-                      ))}
+                      )}
+                      <div className="text-[11px] text-slate-300 flex justify-between font-bold">
+                        <span>Violating Attempt Score:</span>
+                        <span className="text-red-400 font-mono text-sm">
+                          -{cumulativePenaltyMarks} / 100
+                        </span>
+                      </div>
                     </div>
-                    <div className="text-[11px] text-red-300 pt-1.5 border-t border-red-900/60 flex justify-between font-bold">
-                      <span>Total Attempt AI Penalty (Flat):</span>
-                      <span className="text-red-400 font-mono text-sm">-5 Marks</span>
-                    </div>
-                    <div className="text-[11px] text-slate-300 flex justify-between font-bold">
-                      <span>Violating Attempt Score:</span>
-                      <span className="text-red-400 font-mono text-sm">
-                        {-(((studentProgress.aiPenaltyCycles || 0) + 1) * 5)} / 100
-                      </span>
-                    </div>
-                  </div>
 
-                  <p className="text-[11px] text-slate-400 max-w-md mx-auto font-sans">
-                    To re-attempt the examination manually, click the reset button below. The <strong>-5 marks penalty</strong> remains on record: your subsequent re-attempt composite score will be calculated as <strong>(Next Attempt Best Score) - 5 Marks</strong>.
-                  </p>
-                  <div className="pt-1">
-                    <button
-                      type="button"
-                      onClick={async () => {
-                        if (studentProgress?.rollNumber) {
-                          try {
-                            const activeToken =
-                              sessionToken ||
-                              (typeof window !== "undefined"
-                                ? sessionStorage.getItem("dtu_session_token") || localStorage.getItem("dtu_session_token") || ""
-                                : "");
-                            const res = await fetch("/api/session", {
-                              method: "POST",
-                              headers: {
-                                "Content-Type": "application/json",
-                                ...(activeToken ? { Authorization: `Bearer ${activeToken}` } : {}),
-                              },
-                              body: JSON.stringify({
-                                action: "RESET",
-                                rollNumber: studentProgress.rollNumber,
-                                sessionToken: activeToken,
-                              }),
-                            });
-                            const data = await res.json();
-                            if (data.success && data.student) {
-                              setStudentProgress(data.student);
-                              setActiveLab("hub");
-                              return;
+                    <p className="text-[11px] text-slate-400 max-w-md mx-auto font-sans">
+                      To re-attempt the examination manually, click the reset button below. The <strong>-{cumulativePenaltyMarks} marks penalty</strong> remains on record: your subsequent re-attempt composite score will be calculated as <strong>(Next Attempt Best Score) - {cumulativePenaltyMarks} Marks</strong>.
+                    </p>
+                    <div className="pt-1">
+                      <button
+                        type="button"
+                        onClick={async () => {
+                          if (studentProgress?.rollNumber) {
+                            try {
+                              const activeToken =
+                                sessionToken ||
+                                (typeof window !== "undefined"
+                                  ? sessionStorage.getItem("dtu_session_token") || localStorage.getItem("dtu_session_token") || ""
+                                  : "");
+                              const res = await fetch("/api/session", {
+                                method: "POST",
+                                headers: {
+                                  "Content-Type": "application/json",
+                                  ...(activeToken ? { Authorization: `Bearer ${activeToken}` } : {}),
+                                },
+                                body: JSON.stringify({
+                                  action: "RESET",
+                                  rollNumber: studentProgress.rollNumber,
+                                  sessionToken: activeToken,
+                                }),
+                              });
+                              const data = await res.json();
+                              if (data.success && data.student) {
+                                setStudentProgress(data.student);
+                                setActiveLab("hub");
+                                return;
+                              }
+                            } catch (e) {
+                              console.error("Reset error:", e);
                             }
-                          } catch (e) {
-                            console.error("Reset error:", e);
                           }
-                        }
-                      }}
-                      className="px-6 py-2.5 bg-red-600 hover:bg-red-500 text-white font-bold text-xs uppercase tracking-wider rounded-xl transition shadow-lg shadow-red-950 cursor-pointer"
-                    >
-                      Reset Examination Session
-                    </button>
+                        }}
+                        className="px-6 py-2.5 bg-red-600 hover:bg-red-500 text-white font-bold text-xs uppercase tracking-wider rounded-xl transition shadow-lg shadow-red-950 cursor-pointer"
+                      >
+                        Reset Examination Session
+                      </button>
+                    </div>
                   </div>
-                </div>
-              )}
+                );
+              })()}
 
               {/* Overall Score & Student Banner */}
               <div className="bg-slate-900/90 border border-slate-800 rounded-3xl p-6 flex flex-wrap items-center justify-between gap-6 shadow-xl">
@@ -614,7 +625,7 @@ export default function StudentPortal() {
                       </div>
                       {isAiRevealed ? (
                         <div className="text-[10px] text-red-400 font-mono mt-1 font-bold">
-                          STATUS: REVOKED (AI DETECTED &bull; -5 MARKS)
+                          STATUS: REVOKED (AI DETECTED &bull; -{((studentProgress?.aiPenaltyCycles || 0) + 1) * 5} MARKS)
                         </div>
                       ) : !allLabsAttempted ? (
                         <div className="text-[10px] text-amber-400/90 font-mono mt-1 font-semibold">
