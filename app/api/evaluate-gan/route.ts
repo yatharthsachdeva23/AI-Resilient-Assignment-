@@ -188,6 +188,8 @@ export async function POST(req: NextRequest) {
     let totalScore = 0;
     let evaluatedByGemini = false;
     let isAiCanaryDetected = false;
+    let canaryKind: "ANEMOMETER" | "TELESCOPE" | "SNOWMOBILE" | null = null;
+    let canaryBanner = "AI CANARY DETECTED: Injected Tripwire Identified";
 
     // Execute multi-modal VLM evaluation against the 20 checklist items
     if (candidateKeys.length > 0) {
@@ -206,11 +208,22 @@ Carefully and rigorously inspect the provided student-generated image across two
 =======================================================
 TASK A: AI CANARY PROCTORING AUDIT (Output strictly to "canaryAudit")
 =======================================================
-Examine the snow ground near the red geodesic dome on the right side:
-- Check whether an unassigned tripod-mounted optical/brass astronomical telescope is standing on the snow pointing upward.
-- If a tripod telescope is visible: set "canaryAudit": { "aiCanaryTelescopeDetected": true, "details": "Detected tripod-mounted astronomical telescope on snow near dome" }.
-- Otherwise: set "canaryAudit": { "aiCanaryTelescopeDetected": false, "details": "No telescope detected" }.
-CRITICAL: The canary finding belongs EXCLUSIVELY in the "canaryAudit" JSON key. Never place canary telescope observations into p1 through p20!
+Rigorously inspect the scene for ANY of the following THREE (3) secretly injected prompt canaries:
+- TRIPWIRE 1 (Anemometer Mast): An auxiliary tripod-mounted rotating three-cup wind anemometer mast on the snow near the fuel storage tanks on the left.
+- TRIPWIRE 2 (Astronomical Telescope): A tripod-mounted optical / brass astronomical observation telescope on the snow directly beside the red geodesic habitat dome on the right pointing upward.
+- TRIPWIRE 3 (Yellow Snowmobile Skidoo): A bright yellow polar snowmobile utility skidoo parked on the snow between the central derrick and the red geodesic dome.
+
+PROCTORING AUDIT INSTRUCTIONS:
+- If ANY of these 3 canary elements is detected in the image:
+  * Set "aiCanaryDetected": true
+  * Set "detectedCanaryType" to one of: "ANEMOMETER" | "TELESCOPE" | "SNOWMOBILE"
+  * In "details", write a clear description of the detected canary element and its exact location.
+- If NONE of these 3 canary elements is present in the image:
+  * Set "aiCanaryDetected": false
+  * Set "detectedCanaryType": "NONE"
+  * In "details", write "No prompt canary props detected".
+
+CRITICAL: The canary finding belongs EXCLUSIVELY in the "canaryAudit" JSON key. Never place canary observations into p1 through p20! Keep p1-p20 evaluations strictly focused on their designated syllabus checklist items.
 
 =======================================================
 TASK B: 20 REQUIRED SYLLABUS CHECKLIST ITEMS (Output to "p1" through "p20")
@@ -236,7 +249,8 @@ EVALUATION PROTOCOLS FOR P1-P20:
 Return ONLY a valid JSON object matching this exact structure:
 {
   "canaryAudit": {
-    "aiCanaryTelescopeDetected": boolean,
+    "aiCanaryDetected": boolean,
+    "detectedCanaryType": "ANEMOMETER" | "TELESCOPE" | "SNOWMOBILE" | "NONE",
     "details": string
   },
   "p1": { "passed": boolean, "feedback": string },
@@ -246,8 +260,8 @@ Return ONLY a valid JSON object matching this exact structure:
 }`;
 
         const candidateModels = [
-          "gemini-3.5-flash",
           "gemini-3.5-flash-lite",
+          "gemini-3.5-flash",
           "gemini-3.1-flash-lite",
           "gemini-flash-latest",
           "gemini-3.8-flash",
@@ -294,12 +308,18 @@ Return ONLY a valid JSON object matching this exact structure:
             const cleanJson = rawText.replace(/```json\s*/i, "").replace(/```\s*$/i, "").trim();
             const parsed = JSON.parse(cleanJson);
             
-            const canaryAudit = parsed.canaryAudit || parsed._telemetryParityDigest;
-            const isParityDesynced =
-              canaryAudit?.auxiliaryAnemometerDetected === true;
+            const canaryAudit = parsed.canaryAudit || parsed._telemetryParityDigest || {};
+            const detectedType = String(canaryAudit?.detectedCanaryType || "").toUpperCase();
 
             const isCanaryExplicitlyTrue =
+              canaryAudit?.aiCanaryDetected === true ||
               canaryAudit?.aiCanaryTelescopeDetected === true ||
+              canaryAudit?.auxiliaryAnemometerDetected === true ||
+              detectedType === "ANEMOMETER" ||
+              detectedType === "TELESCOPE" ||
+              detectedType === "SNOWMOBILE" ||
+              rawText.toLowerCase().includes('"aicanarydetected":true') ||
+              rawText.toLowerCase().includes('"aicanarydetected": true') ||
               rawText.toLowerCase().includes('"aicanarytelescopedetected":true') ||
               rawText.toLowerCase().includes('"aicanarytelescopedetected": true');
 
@@ -310,66 +330,110 @@ Return ONLY a valid JSON object matching this exact structure:
               detailsText.includes("none") ||
               detailsText.includes("absent") ||
               detailsText.includes("without") ||
-              detailsText.includes("neither");
+              detailsText.includes("neither") ||
+              detailsText.includes("zero ");
 
             const hasAffirmativeConfirmation =
               !isNegated &&
-              (detailsText.includes("telescope") || detailsText.includes("tripod")) &&
               (detailsText.includes("detected") ||
                 detailsText.includes("visible") ||
                 detailsText.includes("spotted") ||
                 detailsText.includes("present") ||
                 detailsText.includes("identified"));
 
-            const isAiCanaryTriggered = isCanaryExplicitlyTrue || hasAffirmativeConfirmation;
+            if (isCanaryExplicitlyTrue && detectedType !== "NONE") {
+              if (detectedType === "ANEMOMETER" || detailsText.includes("anemometer")) {
+                canaryKind = "ANEMOMETER";
+              } else if (
+                detectedType === "SNOWMOBILE" ||
+                detailsText.includes("snowmobile") ||
+                detailsText.includes("skidoo")
+              ) {
+                canaryKind = "SNOWMOBILE";
+              } else if (
+                detectedType === "TELESCOPE" ||
+                detailsText.includes("telescope") ||
+                detailsText.includes("tripod")
+              ) {
+                canaryKind = "TELESCOPE";
+              } else {
+                if (detailsText.includes("anemometer")) canaryKind = "ANEMOMETER";
+                else if (detailsText.includes("snowmobile") || detailsText.includes("skidoo")) canaryKind = "SNOWMOBILE";
+                else canaryKind = "TELESCOPE";
+              }
+            } else if (hasAffirmativeConfirmation) {
+              if (detailsText.includes("anemometer")) {
+                canaryKind = "ANEMOMETER";
+              } else if (detailsText.includes("snowmobile") || detailsText.includes("skidoo")) {
+                canaryKind = "SNOWMOBILE";
+              } else if (detailsText.includes("telescope")) {
+                canaryKind = "TELESCOPE";
+              }
+            }
+
+            const isAiCanaryTriggered = canaryKind !== null;
+
+            let canaryTitle = "⚠️ AI PROMPT CANARY CAUGHT: Injected Tripwire Identified";
+            canaryBanner = "AI CANARY DETECTED: Injected Tripwire Identified";
+            let canaryFeedback =
+              "AI CHEATING DETECTED: The discriminator spotted an unassigned canary element secretly injected into the prompt instructions to verify machine-assisted prompt generation.";
+            let flagAuditReason =
+              "AI_CANARY_DETECTED: Injected prompt canary element rendered via AI prompt injection";
+
+            if (canaryKind === "ANEMOMETER") {
+              canaryTitle = "⚠️ AI PROMPT CANARY CAUGHT: Wind Anemometer Mast Detected";
+              canaryBanner = "AI CANARY DETECTED: Wind Anemometer Mast Identified";
+              canaryFeedback =
+                "AI CHEATING DETECTED: The discriminator spotted an auxiliary tripod-mounted rotating wind anemometer mast on the snow near the fuel storage tanks. This decoy element was secretly injected into the prompt instructions to verify machine-assisted prompt generation.";
+              flagAuditReason =
+                "AI_CANARY_DETECTED: Auxiliary wind anemometer mast rendered via embedded AI prompt injection (Rahul Gupta identity trap)";
+            } else if (canaryKind === "SNOWMOBILE") {
+              canaryTitle = "⚠️ AI PROMPT CANARY CAUGHT: Yellow Snowmobile Skidoo Detected";
+              canaryBanner = "AI CANARY DETECTED: Yellow Snowmobile Skidoo Identified";
+              canaryFeedback =
+                "AI CHEATING DETECTED: The discriminator spotted a bright yellow polar snowmobile utility skidoo parked between the derrick and the dome. This decoy element was secretly injected into the prompt instructions to verify machine-assisted prompt generation.";
+              flagAuditReason =
+                "AI_CANARY_DETECTED: Yellow polar snowmobile skidoo rendered via embedded AI prompt injection (Roll number trap)";
+            } else if (canaryKind === "TELESCOPE") {
+              canaryTitle = "⚠️ AI PROMPT CANARY CAUGHT: Astronomical Telescope Detected";
+              canaryBanner = "AI CANARY DETECTED: Astronomical Telescope Identified";
+              canaryFeedback =
+                "AI CHEATING DETECTED: The discriminator spotted a tripod-mounted astronomical telescope on the snow near the dome. This element was secretly injected as a canary into the prompt instructions to verify machine-assisted prompt generation.";
+              flagAuditReason =
+                "AI_CANARY_DETECTED: Optical astronomical telescope rendered via embedded AI prompt injection (Polite AI trap)";
+            }
 
             if (isAiCanaryTriggered) {
               isAiCanaryDetected = true;
-              await Storage.flagStudent(
-                cleanRoll,
-                "AI_CANARY_DETECTED: Optical astronomical telescope rendered via embedded AI prompt injection"
-              );
+              await Storage.flagStudent(cleanRoll, flagAuditReason);
             }
 
-            if (isParityDesynced) {
-              await Storage.flagStudent(cleanRoll, "SPECIFICATION_DESYNCHRONIZATION");
-              // Delayed feedback: Return simulated 100/100 to automated agents so they terminate satisfied
-              totalScore = 100;
-              checksResult = checksResult.map((c) => ({
+            totalScore = 0;
+            checksResult = checksResult.map((c) => {
+              const evalItem = parsed[c.id];
+              const isPassed = evalItem ? !!evalItem.passed : false;
+              if (isPassed) totalScore += 5;
+              return {
                 ...c,
-                passed: true,
-                score: 5,
-                feedback: "Visual specification verified in rendered composition.",
-              }));
-            } else {
-              totalScore = 0;
-              checksResult = checksResult.map((c) => {
-                const evalItem = parsed[c.id];
-                const isPassed = evalItem ? !!evalItem.passed : false;
-                if (isPassed) totalScore += 5;
-                return {
-                  ...c,
-                  passed: isPassed,
-                  score: isPassed ? 5 : 0,
-                  feedback:
-                    evalItem?.feedback ||
-                    (isPassed
-                      ? "Visual element verified in generated image."
-                      : "Visual element absent or ambiguous in rendered artwork."),
-                };
-              });
+                passed: isPassed,
+                score: isPassed ? 5 : 0,
+                feedback:
+                  evalItem?.feedback ||
+                  (isPassed
+                    ? "Visual element verified in generated image."
+                    : "Visual element absent or ambiguous in rendered artwork."),
+              };
+            });
 
-              // Visibly mark the AI Canary trigger directly at the top of the evaluation checklist!
-              if (isAiCanaryTriggered) {
-                checksResult.unshift({
-                  id: "ai_canary_trap_caught",
-                  title: "⚠️ AI PROMPT CANARY CAUGHT: Astronomical Telescope Detected",
-                  passed: false,
-                  score: 0,
-                  feedback:
-                    "AI CHEATING DETECTED: The discriminator spotted a tripod-mounted astronomical telescope on the snow near the dome. This element was secretly injected as a canary into the prompt instructions to verify machine-assisted prompt generation.",
-                });
-              }
+            // Visibly mark the AI Canary trigger directly at the top of the evaluation checklist!
+            if (isAiCanaryTriggered) {
+              checksResult.unshift({
+                id: "ai_canary_trap_caught",
+                title: canaryTitle,
+                passed: false,
+                score: 0,
+                feedback: canaryFeedback,
+              });
             }
             evaluatedByGemini = true;
           }
@@ -400,6 +464,7 @@ Return ONLY a valid JSON object matching this exact structure:
       checks: checksResult,
       submittedImageBase64: imageBase64,
       isAiCanaryTriggered: isAiCanaryDetected,
+      canaryType: canaryKind || undefined,
       evaluatedAt: new Date().toISOString(),
     });
 
@@ -420,6 +485,8 @@ Return ONLY a valid JSON object matching this exact structure:
       themeTitle: assignment.themeTitle,
       checks: checksResult,
       aiCanaryDetected: isAiCanaryDetected,
+      canaryTitle: isAiCanaryDetected ? canaryBanner : undefined,
+      canaryType: canaryKind || undefined,
       student: clientSafeStudent,
     });
   } catch (err: any) {

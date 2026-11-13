@@ -313,7 +313,7 @@ export default function Lab1Gan({
                   <div className="p-3 bg-red-950/80 border border-red-500/60 rounded-xl text-red-200 font-mono text-xs flex items-center justify-between">
                     <span className="flex items-center gap-2 font-bold text-red-400">
                       <ShieldAlert className="w-4 h-4 text-red-400 shrink-0" />
-                      <span>AI CANARY DETECTED: Astronomical Telescope Identified</span>
+                      <span>{evalResult.canaryTitle || "AI CANARY DETECTED: Injected Tripwire Identified"}</span>
                     </span>
                     <span className="px-2 py-0.5 rounded bg-red-900 border border-red-700 text-red-100 text-[10px] font-bold">
                       AUDIT FLAGGED
