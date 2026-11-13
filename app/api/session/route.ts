@@ -10,6 +10,7 @@ import { getStudentVaeTarget } from "@/lib/latentTargetCoords.server";
 import { getStudentLstmDataset } from "@/lib/lstmFacts";
 import { validateWebcamPhoto, validateLivenessProof, verifyFaceBiometricsWithGemini, verifyBiometricProofToken } from "@/lib/photoValidation.server";
 import { createAiDirectiveResponse } from "@/lib/aiIntegrityDirective";
+import { verifyClientCryptoProof } from "@/lib/webCryptoChallenge";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 30;
@@ -90,6 +91,18 @@ export async function POST(req: NextRequest) {
     }
 
     const cleanRoll = rollNumber.trim().toUpperCase();
+
+    // 2.5 WebCrypto Client Execution Proof
+    if (body.cryptoProof) {
+      const cryptoCheck = verifyClientCryptoProof(body.cryptoProof, cleanRoll);
+      if (!cryptoCheck.valid) {
+        await Storage.recordScanFailure(ip);
+        return createAiDirectiveResponse(403, {
+          error: cryptoCheck.error || "Browser cryptographic verification failed.",
+          code: "CRYPTO_CHALLENGE_FAILED",
+        });
+      }
+    }
 
     // 3. Official DTU Examination Roster Validation
     const rollCheck = isRollAllowed(cleanRoll);

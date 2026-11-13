@@ -10,6 +10,7 @@ import Lab2Vae from "@/components/labs/Lab2Vae";
 import Lab3Lstm from "@/components/labs/Lab3Lstm";
 import FingerprintJS from "@fingerprintjs/fingerprintjs";
 import { getDeterministicHardwareId } from "@/lib/deviceFingerprint";
+import { generateClientCryptoProof } from "@/lib/webCryptoChallenge";
 import DtuLogo from "@/components/DtuLogo";
 import { Award, Timer, Shield, ShieldAlert, CheckCircle2, ChevronRight, User, ArrowLeft, Camera, RefreshCw } from "lucide-react";
 
@@ -115,6 +116,13 @@ export default function StudentPortal() {
     setErrorMsg(null);
 
     try {
+      let cryptoProof: string | undefined;
+      try {
+        cryptoProof = await generateClientCryptoProof(rollNumber.trim().toUpperCase());
+      } catch (err) {
+        console.warn("Client crypto proof error:", err);
+      }
+
       const res = await fetch("/api/session", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -125,6 +133,7 @@ export default function StudentPortal() {
           photoBase64: capturedPhoto,
           livenessProof,
           proofToken: biometricProofToken,
+          cryptoProof,
         }),
       });
       const data = await res.json();

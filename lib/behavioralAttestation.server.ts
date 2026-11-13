@@ -59,14 +59,17 @@ export function verifyHumanInteractionAttestation(
 
   // 1. Verify cryptographic HMAC signature using session-derived client secret
   const clientSecret = getAttestationClientSecret(expectedSessionToken);
+  const keyBuffer = Buffer.from(clientSecret, "hex");
   const expectedSig = crypto
-    .createHmac("sha256", clientSecret)
+    .createHmac("sha256", keyBuffer)
     .update(payloadBase64)
     .digest("base64url");
 
+  const sigBuf = Buffer.from(signature);
+  const expectedBuf = Buffer.from(expectedSig);
   if (
-    signature.length !== expectedSig.length ||
-    !crypto.timingSafeEqual(Buffer.from(signature), Buffer.from(expectedSig))
+    sigBuf.length !== expectedBuf.length ||
+    !crypto.timingSafeEqual(sigBuf, expectedBuf)
   ) {
     return {
       valid: false,
