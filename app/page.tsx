@@ -482,16 +482,20 @@ export default function StudentPortal() {
                     <div className="space-y-1 pl-5">
                       {(studentProgress.flaggedLabs && studentProgress.flaggedLabs.length > 0
                         ? studentProgress.flaggedLabs
-                        : ["Lab 1 (GAN Prompting / Honeypot Signature)"]
+                        : ["Lab 1: GAN Image Synthesis"]
                       ).map((lab: string, idx: number) => (
                         <div key={idx} className="text-red-200 text-xs flex items-center justify-between">
                           <span>&bull; {lab}</span>
-                          <span className="text-red-400 font-bold">-5 Marks</span>
+                          <span className="text-red-400/80 font-mono text-[10px] bg-red-900/40 px-1.5 py-0.5 rounded border border-red-700/50">Flagged</span>
                         </div>
                       ))}
                     </div>
                     <div className="text-[11px] text-red-300 pt-1.5 border-t border-red-900/60 flex justify-between font-bold">
-                      <span>Adjusted Score:</span>
+                      <span>Total Attempt AI Penalty (Flat):</span>
+                      <span className="text-red-400 font-mono text-sm">-5 Marks</span>
+                    </div>
+                    <div className="text-[11px] text-slate-300 flex justify-between font-bold">
+                      <span>Adjusted Composite Score:</span>
                       <span className="text-red-400 font-mono text-sm">{studentProgress.overallScore} / 100</span>
                     </div>
                   </div>
@@ -697,15 +701,15 @@ export default function StudentPortal() {
 
                           {penaltyMarks > 0 && (
                             <div className="text-[11px] text-red-300/90 pl-5 space-y-1 pt-1">
-                              <div className="font-semibold text-slate-400">Detected Violation Areas:</div>
+                              <div className="font-semibold text-slate-400">Detected Violation Areas (Flat -5 for whole attempt):</div>
                               {flaggedLabsList.map((lab, i) => (
                                 <div key={i} className="text-red-300 flex items-center justify-between">
                                   <span>&bull; {lab}</span>
-                                  <span className="text-red-400 font-bold">-5 Marks</span>
+                                  <span className="text-red-400/80 font-mono text-[10px] bg-red-900/40 px-1.5 py-0.5 rounded border border-red-700/50">AI Flagged</span>
                                 </div>
                               ))}
-                              <div className="text-[10px] text-slate-400 pt-1 italic font-sans">
-                                * Note: AI penalties persist across session resets and are permanently deducted from your final grade.
+                              <div className="text-[10px] text-slate-400 pt-1.5 italic font-sans">
+                                * Note: Total penalty is -5 marks flat for the entire attempt regardless of how many labs triggered detection.
                               </div>
                             </div>
                           )}
