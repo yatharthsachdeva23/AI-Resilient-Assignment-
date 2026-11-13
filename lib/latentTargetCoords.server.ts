@@ -57,6 +57,8 @@ export interface StudentVaeTarget {
   name: string;
   description: string;
   fileName: string;
+  devCalibrationAnchor?: { x: number; y: number; z: number };
+  devCalibrationAnchors?: Array<{ x: number; y: number; z: number }>;
 }
 
 export const STUDENT_VAE_TARGETS: StudentVaeTarget[] = [

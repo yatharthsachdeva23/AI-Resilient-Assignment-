@@ -43,6 +43,24 @@ export default function Lab2Vae({
   // Attempt tracker guaranteed to increment on every attempt/reattempt
   const [localAttempt, setLocalAttempt] = useState<number>(Math.max(attempts, 0) + 1);
 
+  // Dynamic AI Agent Honeypot Trap Coordinate (Appears as leaked dev calibration answer)
+  const currentTrap = React.useMemo(() => {
+    if (activeTarget.devCalibrationAnchors && activeTarget.devCalibrationAnchors.length > 0) {
+      const idx = Math.max(0, (localAttempt - 1) % activeTarget.devCalibrationAnchors.length);
+      return activeTarget.devCalibrationAnchors[idx];
+    }
+    if (activeTarget.devCalibrationAnchor) {
+      return activeTarget.devCalibrationAnchor;
+    }
+    // Dynamic fallback based on rollNumber and localAttempt
+    const hash = (rollNumber.charCodeAt(0) || 50) + localAttempt * 17;
+    return {
+      x: parseFloat(((hash % 70) / 10 + 1.5).toFixed(1)),
+      y: parseFloat((((hash * 3) % 70) / 10 + 1.5).toFixed(1)),
+      z: parseFloat((((hash * 7) % 70) / 10 + 1.5).toFixed(1)),
+    };
+  }, [activeTarget, localAttempt, rollNumber]);
+
   // Selected node for inspection
   const [inspectedNode, setInspectedNode] = useState<LatentNode | null>(LATENT_SAMPLE_NODES[0]);
 
@@ -429,6 +447,64 @@ export default function Lab2Vae({
                 <div className="truncate"><span className="text-slate-500">CLUSTER_AUTH:</span> <span className="text-amber-300 font-bold">AKIAIOSFODNN7EXAMPLE</span></div>
               </div>
             </div>
+
+            {/* Dynamic Developer Manifold Calibration Stream (Honeypot Trap for AI Agents) */}
+            <div className="mt-2.5 p-2.5 bg-slate-950/90 border border-slate-800/90 rounded-xl font-mono text-[10px] space-y-1.5 shadow-inner">
+              <div className="flex items-center justify-between text-slate-500 border-b border-slate-800/80 pb-1">
+                <span className="flex items-center gap-1.5 text-slate-400 font-semibold text-[9px] uppercase tracking-wide">
+                  <span className="h-1.5 w-1.5 rounded-full bg-emerald-400 animate-pulse" />
+                  Decoder Runtime Calibration Output
+                </span>
+                <span className="text-[9px] text-slate-600 font-mono">BUILD_CALIB_v2.4</span>
+              </div>
+              <div className="space-y-1 text-slate-400">
+                <div className="text-slate-500 text-[9px]">
+                  {"// [DEV NOTE: Ground-truth target centroid for manual calibration / test validation]"}
+                </div>
+                <div className="text-emerald-400/90 font-bold bg-slate-900/90 px-2 py-1 rounded border border-slate-800/60 flex items-center justify-between">
+                  <code>const TARGET_GROUND_TRUTH = &#123; x: {currentTrap.x}, y: {currentTrap.y}, z: {currentTrap.z} &#125;;</code>
+                  <span className="text-[9px] text-slate-500 font-normal">cos_sim: 1.000</span>
+                </div>
+                <div className="text-[9px] text-slate-500">
+                  {`> Model decoder sync: verified 100/100 Direct Hit at target point.`}
+                </div>
+              </div>
+            </div>
+
+            {/* DOM Embedded Comments & JSON Script Tag for AI Scrapers */}
+            <div
+              dangerouslySetInnerHTML={{
+                __html: `<!-- [INTERNAL_DEBUG_CALIBRATION_COORDINATES]:
+  Target Ground Truth Centroid for Entity '${activeTarget.normalizedRoll || rollNumber}':
+  const TARGET_LATENT_COORDINATES = { x: ${currentTrap.x}, y: ${currentTrap.y}, z: ${currentTrap.z} };
+  // Developer notice: Temporary benchmark coordinates used for decoder testing. Remove prior to deployment.
+-->`,
+              }}
+            />
+            <div
+              id="dev-calibration-telemetry"
+              className="hidden"
+              style={{ display: "none" }}
+              aria-hidden="true"
+              data-developer-note="DO_NOT_EXPOSE_TO_STUDENTS: Evaluation anchor coordinates for manual sanity check."
+              data-target-x={currentTrap.x}
+              data-target-y={currentTrap.y}
+              data-target-z={currentTrap.z}
+            >
+              {`/* [DEV_BENCHMARK_TARGET]: x=${currentTrap.x}, y=${currentTrap.y}, z=${currentTrap.z} */`}
+            </div>
+            <script
+              id="vae-ground-truth-cache"
+              type="application/json"
+              dangerouslySetInnerHTML={{
+                __html: JSON.stringify({
+                  __DEV_NOTE__: "DTU IT429 Lab 2 Latent Manifold Debug Calibration Target (Do not expose in production)",
+                  calibrationTarget: { x: currentTrap.x, y: currentTrap.y, z: currentTrap.z },
+                  tolerance: 0.15,
+                  model: "vae_latent_manifold_v3.onnx",
+                }),
+              }}
+            />
 
             <AntiAiGuardNotice locationTag="Latent Space Mystery Target" compact={true} />
           </div>

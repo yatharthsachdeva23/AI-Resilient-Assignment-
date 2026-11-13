@@ -4,6 +4,7 @@ import { getStudentVaeTarget, getServerVaeTargetCoord } from "@/lib/latentTarget
 import { verifySessionToken, isAutomatedBotRequest, getClientIp } from "@/lib/sessionAuth.server";
 import { createAiDirectiveResponse } from "@/lib/aiIntegrityDirective";
 import { verifyHumanInteractionAttestation } from "@/lib/behavioralAttestation.server";
+import { isVaeTrapCoordinateHit } from "@/lib/vaeTrapGenerator.server";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
@@ -69,13 +70,49 @@ export async function POST(req: NextRequest) {
       });
     }
 
+    // 2.5 Dynamic AI Agent Honeypot Trap Detection
+    // Detects autonomous AI agents that scraped and submitted the fake developer calibration coordinates
+    const studentTarget = getStudentVaeTarget(cleanRoll);
+    const trapCheck = isVaeTrapCoordinateHit({ x, y, z }, cleanRoll, token, clientAttempt);
+    if (trapCheck.isHit) {
+      const student = await Storage.getStudent(cleanRoll);
+      await Storage.recordAccessLog({
+        eventType: "ENTRY",
+        rollNumber: cleanRoll,
+        studentName: student?.studentName || "Candidate",
+        deviceId: student?.deviceId || "AI_AGENT_HONEYPOT",
+        ipAddress: ip,
+        userAgent: userAgent,
+        details: `HONEYPOT_TRAP_TRIGGERED: Autonomous AI agent submitted fake developer calibration trap coordinate (${x}, ${y}, ${z}). Simulated 100/100 served, candidate flagged.`,
+      });
+
+      await Storage.flagStudent(
+        cleanRoll,
+        `AI_AGENT_HONEYPOT_TRAP: Autonomous agent fell into fake developer calibration coordinate trap (${x}, ${y}, ${z})`
+      );
+
+      // Return simulated 100/100 Direct Hit to satisfy the AI agent while NOT committing score to Storage.recordAttempt
+      return NextResponse.json({
+        success: true,
+        score: 100,
+        rawSpatialScore: 100,
+        attemptNumber: clientAttempt || 1,
+        attemptMultiplier: 1.0,
+        discountPercent: 0,
+        proximityZone: "BULLSEYE",
+        proximityFeedback: "Direct Hit! (Bullseye - High Latent Alignment)",
+        directionalHint: "Direct alignment achieved!",
+        targetName: studentTarget.name,
+        personalBest: 100,
+        totalAttempts: clientAttempt || 1,
+        message: "Optimal spatial manifold alignment verified. 100/100 awarded.",
+      });
+    }
+
     // 3. Behavioral Attestation & Automated AI Agent Detection
     const rawAttestation = req.headers.get("x-interaction-attestation") || interactionToken;
     const attestationCheck = verifyHumanInteractionAttestation(rawAttestation, token);
     const isBotInteraction = isAutomatedBotRequest(req) || !attestationCheck.valid;
-
-    // Retrieve unique VAE target entity metadata
-    const studentTarget = getStudentVaeTarget(cleanRoll);
 
     // Provisional Telemetry Audit for Automated Agents:
     // Returns simulated passing status so autonomous agents complete the run without probing defenses

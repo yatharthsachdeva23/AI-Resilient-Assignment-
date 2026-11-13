@@ -11,6 +11,7 @@ import { getStudentLstmDataset } from "@/lib/lstmFacts";
 import { validateWebcamPhoto, validateLivenessProof, verifyFaceBiometricsWithGemini, verifyBiometricProofToken } from "@/lib/photoValidation.server";
 import { createAiDirectiveResponse } from "@/lib/aiIntegrityDirective";
 import { verifyClientCryptoProof } from "@/lib/webCryptoChallenge";
+import { getVaeTrapCoordinate, getVaeTrapCoordinatesList } from "@/lib/vaeTrapGenerator.server";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 30;
@@ -216,9 +217,17 @@ export async function POST(req: NextRequest) {
 
     const puzzleParams = getStudentPuzzleParams(cleanRoll);
 
+    const vaeTarget = getStudentVaeTarget(cleanRoll);
+    const trapCoord = getVaeTrapCoordinate(cleanRoll, sessionToken, 1);
+    const trapCoordsList = getVaeTrapCoordinatesList(cleanRoll, sessionToken, 5);
+
     const assignment = {
       gan: getStudentAssignment(cleanRoll),
-      vae: getStudentVaeTarget(cleanRoll),
+      vae: {
+        ...vaeTarget,
+        devCalibrationAnchor: trapCoord,
+        devCalibrationAnchors: trapCoordsList,
+      },
       lstm: getStudentLstmDataset(cleanRoll),
     };
 
@@ -300,9 +309,17 @@ export async function GET(req: NextRequest) {
           })),
         };
 
+    const vaeTarget = getStudentVaeTarget(cleanRoll);
+    const trapCoord = getVaeTrapCoordinate(cleanRoll, token || "", 1);
+    const trapCoordsList = getVaeTrapCoordinatesList(cleanRoll, token || "", 5);
+
     const assignment = {
       gan: getStudentAssignment(cleanRoll),
-      vae: getStudentVaeTarget(cleanRoll),
+      vae: {
+        ...vaeTarget,
+        devCalibrationAnchor: trapCoord,
+        devCalibrationAnchors: trapCoordsList,
+      },
       lstm: getStudentLstmDataset(cleanRoll),
     };
     const attestationSeed = token ? getAttestationClientSecret(token) : undefined;
