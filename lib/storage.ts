@@ -571,21 +571,25 @@ export const Storage = {
       if (score > student.lstmScore) student.lstmScore = score;
     }
 
-    // Recompute overall composite score across the 3 labs, deducting 5 marks per invalidated AI attempt cycle
-    const attemptedScores = [];
-    if (student.ganAttempted) attemptedScores.push(student.ganScore);
-    if (student.vaeAttempted) attemptedScores.push(student.vaeScore);
-    if (student.lstmAttempted) attemptedScores.push(student.lstmScore);
+    // If student is currently flagged for AI in this attempt cycle, the attempt is purely marked as -5 only!
+    if (student.isFlagged) {
+      const penalty = ((student.aiPenaltyCycles || 0) + 1) * 5;
+      student.overallScore = -penalty; // Purely -5 only!
+    } else {
+      // For next manual reattempts, composite score is (New Best Score - 5)
+      const attemptedScores = [];
+      if (student.ganAttempted) attemptedScores.push(student.ganScore);
+      if (student.vaeAttempted) attemptedScores.push(student.vaeScore);
+      if (student.lstmAttempted) attemptedScores.push(student.lstmScore);
 
-    const allAttempted = student.ganAttempted && student.vaeAttempted && student.lstmAttempted;
-    const rawAverage = attemptedScores.length > 0
-      ? Math.round(attemptedScores.reduce((a, b) => a + b, 0) / (allAttempted ? 3 : attemptedScores.length))
-      : 0;
+      const allAttempted = student.ganAttempted && student.vaeAttempted && student.lstmAttempted;
+      const rawAverage = attemptedScores.length > 0
+        ? Math.round(attemptedScores.reduce((a, b) => a + b, 0) / (allAttempted ? 3 : attemptedScores.length))
+        : 0;
 
-    const penaltyCycles = (student.aiPenaltyCycles || 0) + (student.isFlagged ? 1 : 0);
-    const penalty = penaltyCycles * 5;
-    // Allow negative overallScore so penalty is strictly deducted (e.g. 0 - 5 = -5)
-    student.overallScore = rawAverage - penalty;
+      const penalty = (student.aiPenaltyCycles || 0) * 5;
+      student.overallScore = rawAverage - penalty;
+    }
 
     if (redis) {
       try {
@@ -654,17 +658,9 @@ export const Storage = {
         student.flaggedLabs.push(lab);
       }
 
-      // Re-evaluate overallScore to immediately subtract 5 marks penalty
-      const attemptedScores = [];
-      if (student.ganAttempted) attemptedScores.push(student.ganScore);
-      if (student.vaeAttempted) attemptedScores.push(student.vaeScore);
-      if (student.lstmAttempted) attemptedScores.push(student.lstmScore);
-      const allAttempted = student.ganAttempted && student.vaeAttempted && student.lstmAttempted;
-      const rawAverage = attemptedScores.length > 0
-        ? Math.round(attemptedScores.reduce((a, b) => a + b, 0) / (allAttempted ? 3 : attemptedScores.length))
-        : 0;
+      // The penalty attempt is purely marked as -5 only (not score - 5)!
       const penalty = ((student.aiPenaltyCycles || 0) + 1) * 5;
-      student.overallScore = rawAverage - penalty;
+      student.overallScore = -penalty; // Purely -5 only!
 
       const clean = student.rollNumber;
       if (redis) {

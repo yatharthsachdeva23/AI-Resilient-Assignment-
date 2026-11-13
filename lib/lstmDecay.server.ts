@@ -1,6 +1,135 @@
 import { getServerLstmRubrics } from "@/lib/lstmRubrics.server";
+import { getStudentLstmDataset } from "@/lib/lstmFacts";
 
 export const MAX_BUFFER_CHARS = 240;
+
+/**
+ * Computes Levenshtein edit distance between two strings
+ */
+export function levenshteinDistance(a: string, b: string): number {
+  const m = a.length, n = b.length;
+  const d = Array.from({ length: m + 1 }, () => new Array(n + 1).fill(0));
+  for (let i = 0; i <= m; i++) d[i][0] = i;
+  for (let j = 0; j <= n; j++) d[0][j] = j;
+  for (let i = 1; i <= m; i++) {
+    for (let j = 1; j <= n; j++) {
+      const cost = a[i - 1] === b[j - 1] ? 0 : 1;
+      d[i][j] = Math.min(d[i - 1][j] + 1, d[i][j - 1] + 1, d[i - 1][j - 1] + cost);
+    }
+  }
+  return d[m][n];
+}
+
+const COMMON_ENGLISH_WORDS = new Set([
+  "the", "be", "to", "of", "and", "a", "in", "that", "have", "i",
+  "it", "for", "not", "on", "with", "he", "as", "you", "do", "at",
+  "this", "but", "his", "by", "from", "they", "we", "say", "her", "she",
+  "or", "an", "will", "my", "one", "all", "would", "there", "their", "what",
+  "so", "up", "out", "if", "about", "who", "get", "which", "go", "me",
+  "when", "make", "can", "like", "time", "no", "just", "him", "know", "take",
+  "people", "into", "year", "your", "good", "some", "could", "them", "see", "other",
+  "than", "then", "now", "look", "only", "come", "its", "over", "think", "also",
+  "back", "after", "use", "two", "how", "our", "work", "first", "well", "way",
+  "even", "new", "want", "because", "any", "these", "give", "day", "most", "us",
+  "is", "are", "was", "were", "been", "has", "had", "code", "item", "unit", "fact",
+  "token", "data", "deploy", "system", "report", "intel", "mission", "parameter",
+  "callsign", "state", "signal", "sensor", "core", "test", "point", "value"
+]);
+
+function hasGibberishStructure(w: string): boolean {
+  if (/[bcdfghjklmnpqrstvwxz]{4,}/i.test(w)) return true;
+  if (w.length >= 4 && !/[aeiouy]/i.test(w)) return true;
+  if (/(.)\1{2,}/.test(w)) return true;
+  if (/[bcdfghjklmnpqrstvwxyz]{5,}/i.test(w)) return true;
+  if (w.length >= 6 && /^[asdfghjkl]+$/i.test(w)) return true;
+  if (w.length >= 6 && /^[qwertyuiop]+$/i.test(w) && !COMMON_ENGLISH_WORDS.has(w)) return true;
+  return false;
+}
+
+function isLegitWord(w: string, reportWordSet: Set<string>): boolean {
+  if (w.length <= 1) return true;
+  if (COMMON_ENGLISH_WORDS.has(w)) return true;
+  if (reportWordSet.has(w)) return true;
+  for (const rw of reportWordSet) {
+    const maxDist = rw.length >= 6 ? 2 : 1;
+    if (Math.abs(w.length - rw.length) <= maxDist && levenshteinDistance(w, rw) <= maxDist) {
+      return true;
+    }
+  }
+  return false;
+}
+
+/**
+ * Validates incoming memory input against context pollution and random gibberish.
+ * Returns { isPollution: true, reason } if candidate typed keyboard-mashing garbage or padding.
+ * Minor typos on legitimate report words pass smoothly without rejection.
+ */
+export function checkContextPollution(
+  input: string,
+  rollNumber: string,
+  turn: number
+): { isPollution: boolean; reason?: string } {
+  const words = input.toLowerCase().replace(/[^a-z0-9\s]/g, " ").split(/\s+/).filter(Boolean);
+  if (words.length === 0) return { isPollution: false };
+
+  // 1. Reject repetitive filler sequences (e.g. "a a a" or "test test test")
+  if (/\b(\w+)(\s+\1){2,}/i.test(input)) {
+    return {
+      isPollution: true,
+      reason: "Repetitive dummy tokens cannot be ingested into the recurrent cell.",
+    };
+  }
+
+  // 2. Build report word set for this candidate
+  const dataset = getStudentLstmDataset(rollNumber);
+  const currentFact = dataset.facts && dataset.facts.length >= turn ? dataset.facts[turn - 1] : undefined;
+  const rubrics = getServerLstmRubrics(rollNumber);
+  const currentRubric = rubrics && rubrics.length >= turn ? rubrics[turn - 1] : undefined;
+
+  const rawWordsList: string[] = [];
+  if (currentFact) {
+    rawWordsList.push(...currentFact.verboseText.toLowerCase().replace(/[^a-z0-9\s]/g, " ").split(/\s+/).filter(Boolean));
+  }
+  if (currentRubric && currentRubric.keyPhrases) {
+    rawWordsList.push(...currentRubric.keyPhrases.map((k) => k.toLowerCase()));
+  }
+  if (dataset.facts) {
+    for (const f of dataset.facts) {
+      rawWordsList.push(...f.verboseText.toLowerCase().replace(/[^a-z0-9\s]/g, " ").split(/\s+/).filter(Boolean));
+    }
+  }
+
+  const reportWordSet = new Set(rawWordsList);
+
+  let unknownCount = 0;
+  for (const w of words) {
+    const legit = isLegitWord(w, reportWordSet);
+    if (!legit) {
+      if (hasGibberishStructure(w)) {
+        return {
+          isPollution: true,
+          reason: `Random keyboard-mashing / gibberish sequence detected ("${w}").`,
+        };
+      }
+      unknownCount++;
+    }
+  }
+
+  if (words.length >= 2 && unknownCount / words.length > 0.4) {
+    return {
+      isPollution: true,
+      reason: "Excessive unverified padding tokens not found in the intelligence report.",
+    };
+  }
+  if (words.length === 1 && unknownCount === 1) {
+    return {
+      isPollution: true,
+      reason: `Unrecognized token "${words[0]}" not found in the mission intelligence report.`,
+    };
+  }
+
+  return { isPollution: false };
+}
 
 /**
  * Server-Side Recurrent Forget Gate & Memory Cell Simulation

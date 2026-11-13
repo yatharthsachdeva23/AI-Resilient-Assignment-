@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { processRecurrentForgetStep } from "@/lib/lstmDecay.server";
+import { processRecurrentForgetStep, checkContextPollution } from "@/lib/lstmDecay.server";
 import { verifySessionToken, getClientIp } from "@/lib/sessionAuth.server";
 import { createAiDirectiveResponse } from "@/lib/aiIntegrityDirective";
 import { Storage } from "@/lib/storage";
@@ -46,6 +46,20 @@ export async function POST(req: NextRequest) {
     }
 
     const trimmedNew = newItem.trim();
+
+    // Context Pollution & Gibberish Guardrail:
+    // Detect keyboard mashing and artificial dummy sequences designed to pollute or exploit buffer capacity.
+    const pollutionCheck = checkContextPollution(trimmedNew, cleanRoll, Number(turn) || 1);
+    if (pollutionCheck.isPollution) {
+      return NextResponse.json(
+        {
+          success: false,
+          isGarbage: true,
+          error: `⚠️ CONTEXT POLLUTION DETECTED: ${pollutionCheck.reason || "Random or artificial filler tokens detected."} Do not pollute the memory context. This entry has been discarded. Please extract the genuine capitalized keyword from the intel report.`,
+        },
+        { status: 422 }
+      );
+    }
 
     // Execute server-side recurrent forget step
     const result = processRecurrentForgetStep(existingItems, trimmedNew, cleanRoll);

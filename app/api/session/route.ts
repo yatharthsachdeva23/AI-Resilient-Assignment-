@@ -297,17 +297,25 @@ export async function GET(req: NextRequest) {
     const allLabsAttempted = student.ganAttempted && student.vaeAttempted && student.lstmAttempted;
     const isAiDetectedRevealed = allLabsAttempted && student.isFlagged;
 
-    const attemptedScores = [];
-    if (student.ganAttempted) attemptedScores.push(student.ganScore);
-    if (student.vaeAttempted) attemptedScores.push(student.vaeScore);
-    if (student.lstmAttempted) attemptedScores.push(student.lstmScore);
+    let calculatedOverall: number;
+    if (isAiDetectedRevealed) {
+      // The penalty attempt is purely marked as -5 only (not score - 5)!
+      const penalty = ((student.aiPenaltyCycles || 0) + 1) * 5;
+      calculatedOverall = -penalty;
+    } else {
+      // For next manual reattempts, composite score is (New Best Score - 5)
+      const attemptedScores = [];
+      if (student.ganAttempted) attemptedScores.push(student.ganScore);
+      if (student.vaeAttempted) attemptedScores.push(student.vaeScore);
+      if (student.lstmAttempted) attemptedScores.push(student.lstmScore);
 
-    const rawAverage = attemptedScores.length > 0
-      ? Math.round(attemptedScores.reduce((a, b) => a + b, 0) / (allLabsAttempted ? 3 : attemptedScores.length))
-      : 0;
+      const rawAverage = attemptedScores.length > 0
+        ? Math.round(attemptedScores.reduce((a, b) => a + b, 0) / (allLabsAttempted ? 3 : attemptedScores.length))
+        : 0;
 
-    const penaltyCycles = (student.aiPenaltyCycles || 0) + (isAiDetectedRevealed ? 1 : 0);
-    const calculatedOverall = rawAverage - (penaltyCycles * 5);
+      const penalty = (student.aiPenaltyCycles || 0) * 5;
+      calculatedOverall = rawAverage - penalty;
+    }
 
     const sanitizedStudent = isAdmin
       ? { ...student, overallScore: calculatedOverall }

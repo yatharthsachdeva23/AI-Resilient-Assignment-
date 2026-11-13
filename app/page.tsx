@@ -470,7 +470,7 @@ export default function StudentPortal() {
                     AI Detection Triggered &bull; Penalty: -5 Marks
                   </div>
                   <p className="text-xs text-red-200 max-w-xl mx-auto font-mono leading-relaxed">
-                    Automated AI agent assistance was detected in your examination submission. A penalty of <strong>5 marks</strong> has been applied to your grade.
+                    Automated AI agent assistance was detected in your examination submission. In accordance with academic integrity guidelines, all module marks for this attempt have been revoked and a flat penalty of <strong>5 marks</strong> has been applied.
                   </p>
 
                   {/* Detected AI Violation Areas */}
@@ -486,7 +486,7 @@ export default function StudentPortal() {
                       ).map((lab: string, idx: number) => (
                         <div key={idx} className="text-red-200 text-xs flex items-center justify-between">
                           <span>&bull; {lab}</span>
-                          <span className="text-red-400/80 font-mono text-[10px] bg-red-900/40 px-1.5 py-0.5 rounded border border-red-700/50">Flagged</span>
+                          <span className="text-red-400/80 font-mono text-[10px] bg-red-900/40 px-1.5 py-0.5 rounded border border-red-700/50">AI Flagged</span>
                         </div>
                       ))}
                     </div>
@@ -495,13 +495,15 @@ export default function StudentPortal() {
                       <span className="text-red-400 font-mono text-sm">-5 Marks</span>
                     </div>
                     <div className="text-[11px] text-slate-300 flex justify-between font-bold">
-                      <span>Adjusted Composite Score:</span>
-                      <span className="text-red-400 font-mono text-sm">{studentProgress.overallScore} / 100</span>
+                      <span>Violating Attempt Score:</span>
+                      <span className="text-red-400 font-mono text-sm">
+                        {-(((studentProgress.aiPenaltyCycles || 0) + 1) * 5)} / 100
+                      </span>
                     </div>
                   </div>
 
                   <p className="text-[11px] text-slate-400 max-w-md mx-auto font-sans">
-                    To re-attempt the examination manually, click the reset button below. The <strong>-5 marks penalty</strong> remains applied to your permanent record and will be deducted from your next reattempt score.
+                    To re-attempt the examination manually, click the reset button below. The <strong>-5 marks penalty</strong> remains on record: your subsequent re-attempt composite score will be calculated as <strong>(Next Attempt Best Score) - 5 Marks</strong>.
                   </p>
                   <div className="pt-1">
                     <button
@@ -563,45 +565,52 @@ export default function StudentPortal() {
                 </div>
 
                 {/* Overall Score Badge */}
-                <div className="bg-slate-950 border border-slate-800 px-6 py-4 rounded-2xl text-center min-w-[220px] shadow-inner relative">
-                  <div className="text-xs font-mono text-slate-400 uppercase tracking-wider mb-1 flex items-center justify-center gap-1.5">
-                    <Award className="w-4 h-4 text-amber-400" />
-                    <span>Composite Best Score:</span>
-                    <button
-                      type="button"
-                      onClick={() => setShowScoreBreakdown(true)}
-                      title="View complete final score calculation and penalty deductions"
-                      className="p-1 rounded-full hover:bg-slate-800 text-cyan-400 hover:text-cyan-300 transition cursor-pointer"
-                    >
-                      <Info className="w-3.5 h-3.5" />
-                    </button>
-                  </div>
-                  <div className="text-3xl font-bold font-mono">
-                    <span
-                      className={
-                        (studentProgress?.overallScore || 0) < 0
-                          ? "text-red-400"
-                          : (studentProgress?.overallScore || 0) === 0 && (studentProgress?.isFlagged || (studentProgress?.aiPenaltyCycles || 0) > 0)
-                          ? "text-red-400"
-                          : "text-amber-400"
-                      }
-                    >
-                      {studentProgress?.overallScore ?? 0}
-                    </span>{" "}
-                    <span className="text-slate-400 text-lg">/ 100</span>
-                  </div>
-                  {studentProgress?.isFlagged && studentProgress?.ganAttempted && studentProgress?.vaeAttempted && studentProgress?.lstmAttempted ? (
-                    <div className="text-[10px] text-red-400 font-mono mt-1 font-bold">
-                      PENALTY APPLIED: -5 MARKS (AI DETECTED)
+                {(() => {
+                  const isAiRevealed = !!(studentProgress?.isFlagged && studentProgress?.ganAttempted && studentProgress?.vaeAttempted && studentProgress?.lstmAttempted);
+                  const displayScore = isAiRevealed
+                    ? -(((studentProgress?.aiPenaltyCycles || 0) + 1) * 5)
+                    : (studentProgress?.overallScore ?? 0);
+
+                  return (
+                    <div className="bg-slate-950 border border-slate-800 px-6 py-4 rounded-2xl text-center min-w-[220px] shadow-inner relative">
+                      <div className="text-xs font-mono text-slate-400 uppercase tracking-wider mb-1 flex items-center justify-center gap-1.5">
+                        <Award className="w-4 h-4 text-amber-400" />
+                        <span>Composite Best Score:</span>
+                        <button
+                          type="button"
+                          onClick={() => setShowScoreBreakdown(true)}
+                          title="View complete final score calculation and penalty deductions"
+                          className="p-1 rounded-full hover:bg-slate-800 text-cyan-400 hover:text-cyan-300 transition cursor-pointer"
+                        >
+                          <Info className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
+                      <div className="text-3xl font-bold font-mono">
+                        <span
+                          className={
+                            displayScore < 0 || isAiRevealed || (studentProgress?.aiPenaltyCycles || 0) > 0
+                              ? "text-red-400"
+                              : "text-amber-400"
+                          }
+                        >
+                          {displayScore}
+                        </span>{" "}
+                        <span className="text-slate-400 text-lg">/ 100</span>
+                      </div>
+                      {isAiRevealed ? (
+                        <div className="text-[10px] text-red-400 font-mono mt-1 font-bold">
+                          PENALTY APPLIED: -5 MARKS (AI DETECTED)
+                        </div>
+                      ) : (studentProgress?.aiPenaltyCycles || 0) > 0 ? (
+                        <div className="text-[10px] text-red-400 font-mono mt-1 font-bold">
+                          Penalty Applied: -{(studentProgress?.aiPenaltyCycles || 0) * 5} Marks
+                        </div>
+                      ) : (
+                        <div className="text-[10px] text-slate-500 font-mono mt-1">Average across best attempts</div>
+                      )}
                     </div>
-                  ) : (studentProgress?.aiPenaltyCycles || 0) > 0 ? (
-                    <div className="text-[10px] text-red-400 font-mono mt-1 font-bold">
-                      Penalty Applied: -{(studentProgress?.aiPenaltyCycles || 0) * 5} Marks
-                    </div>
-                  ) : (
-                    <div className="text-[10px] text-slate-500 font-mono mt-1">Average across best attempts</div>
-                  )}
-                </div>
+                  );
+                })()}
               </div>
 
               {/* Score Calculation Breakdown Modal */}
@@ -620,13 +629,30 @@ export default function StudentPortal() {
                   ? Math.round((ganScore + vaeScore + lstmScore) / (allAttempted ? 3 : attemptedCount))
                   : 0;
 
-                const penaltyCycles = (studentProgress?.aiPenaltyCycles || 0) + (studentProgress?.isFlagged && allAttempted ? 1 : 0);
+                const isCurrentlyFlagged = !!(studentProgress?.isFlagged && allAttempted);
+                const isReattemptCycle = !isCurrentlyFlagged && (studentProgress?.aiPenaltyCycles || 0) > 0;
+                const penaltyCycles = (studentProgress?.aiPenaltyCycles || 0) + (isCurrentlyFlagged ? 1 : 0);
                 const penaltyMarks = penaltyCycles * 5;
-                const finalScore = rawAverage - penaltyMarks;
+
+                let finalScore: number;
+                let formulaExplanation: string;
+
+                if (isCurrentlyFlagged) {
+                  // Violating attempt is scored purely as -5 only (marks revoked)
+                  finalScore = -penaltyMarks;
+                  formulaExplanation = `Flagged Attempt Score: Purely -${penaltyMarks} Marks (Module credits revoked)`;
+                } else if (isReattemptCycle) {
+                  // Reattempts scored as (New Best Score - 5)
+                  finalScore = rawAverage - penaltyMarks;
+                  formulaExplanation = `Re-attempt Formula: Base (${rawAverage}) - Deduction (${penaltyMarks})`;
+                } else {
+                  finalScore = rawAverage;
+                  formulaExplanation = `Standard Formula: Average of 3 modules (${rawAverage}) - Deductions (0)`;
+                }
 
                 const flaggedLabsList: string[] = studentProgress?.flaggedLabs && studentProgress.flaggedLabs.length > 0
                   ? studentProgress.flaggedLabs
-                  : (penaltyCycles > 0 || studentProgress?.isFlagged ? ["Lab 1 (GAN Prompting)"] : []);
+                  : (penaltyCycles > 0 || studentProgress?.isFlagged ? ["Lab 1: GAN Image Synthesis"] : []);
 
                 return (
                   <div className="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
@@ -645,9 +671,34 @@ export default function StudentPortal() {
                       </div>
 
                       <div className="space-y-3">
-                        <div className="text-[11px] text-slate-400 font-sans leading-relaxed">
-                          Your composite grade is determined by the average across the 3 curriculum lab units minus any Academic Integrity deductions:
-                        </div>
+                        {isCurrentlyFlagged ? (
+                          <div className="bg-red-950/70 border border-red-500/50 rounded-2xl p-3.5 space-y-2">
+                            <div className="text-red-300 font-bold flex items-center gap-1.5">
+                              <ShieldAlert className="w-4 h-4 text-red-400" />
+                              Attempt Disqualified (AI Assistance Identified)
+                            </div>
+                            <div className="text-[11px] text-red-200/90 leading-relaxed font-sans">
+                              Automated agent execution was detected during this examination run. In accordance with DTU Academic Integrity regulations, all module scores for this attempt have been voided and this attempt is scored purely as <strong className="text-white">-{penaltyMarks} / 100</strong>.
+                            </div>
+                            <div className="text-[11px] text-slate-300 pt-1.5 border-t border-red-900/60 font-sans">
+                              When you reset and re-attempt manually, your initial baseline remains <strong>-{penaltyMarks} / 100</strong>. Your final composite grade upon completion will be calculated as: <span className="text-cyan-300 font-bold font-mono">(Next Attempt Best Score) - {penaltyMarks}</span>.
+                            </div>
+                          </div>
+                        ) : isReattemptCycle ? (
+                          <div className="bg-cyan-950/50 border border-cyan-500/40 rounded-2xl p-3.5 space-y-1.5">
+                            <div className="text-cyan-300 font-bold flex items-center gap-1.5">
+                              <RefreshCw className="w-3.5 h-3.5 text-cyan-400" />
+                              Manual Re-attempt Active
+                            </div>
+                            <div className="text-[11px] text-slate-300 leading-relaxed font-sans">
+                              You are completing a manual re-attempt following an AI detection penalty. Your baseline score is <span className="text-red-400 font-bold font-mono">-{penaltyMarks}</span>. When you complete modules, your new grade will be <span className="text-emerald-400 font-bold font-mono">(New Best Score) - {penaltyMarks} Marks</span>.
+                            </div>
+                          </div>
+                        ) : (
+                          <div className="text-[11px] text-slate-400 font-sans leading-relaxed">
+                            Your composite grade is determined by the average across the 3 curriculum lab units minus any Academic Integrity deductions:
+                          </div>
+                        )}
 
                         {/* Component Scores Table */}
                         <div className="bg-slate-950 border border-slate-800 rounded-2xl p-3.5 space-y-2.5">
@@ -720,7 +771,7 @@ export default function StudentPortal() {
                           <div>
                             <div className="text-[10px] uppercase tracking-wider text-slate-400 font-bold">Total Composite Score</div>
                             <div className="text-[11px] text-cyan-400 font-mono mt-0.5">
-                              Formula: Base ({rawAverage}) - Penalty ({penaltyMarks})
+                              {formulaExplanation}
                             </div>
                           </div>
                           <div className="text-2xl font-bold font-mono">

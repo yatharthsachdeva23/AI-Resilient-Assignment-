@@ -46,6 +46,7 @@ export default function Lab3Lstm({
   const [currentInput, setCurrentInput] = useState<string>("");
   const [isTerminated, setIsTerminated] = useState<boolean>(false);
   const [terminationReason, setTerminationReason] = useState<string | null>(null);
+  const [pollutionWarning, setPollutionWarning] = useState<string | null>(null);
 
   const [evalResult, setEvalResult] = useState<any | null>(null);
   const [isEvaluating, setIsEvaluating] = useState<boolean>(false);
@@ -84,10 +85,17 @@ export default function Lab3Lstm({
       });
 
       const data = await res.json();
-      if (!res.ok) {
-        alert(data.error || "Input rejected by recurrent memory cell.");
+      if (!res.ok || data.isGarbage) {
+        const errorMsg =
+          data.error ||
+          "⚠️ Context Pollution Detected: Please do not pollute the memory context with artificial or random gibberish. This entry has been discarded. Please extract the genuine capitalized keyword from the intel report.";
+        setPollutionWarning(errorMsg);
+        alert(errorMsg);
+        setCurrentInput(newAddition);
         return;
       }
+
+      setPollutionWarning(null);
 
       const nextItems: string[] = data.updatedItems || [];
       const newCombinedText = data.combinedBufferText || nextItems.join(" | ");
@@ -191,6 +199,7 @@ export default function Lab3Lstm({
     setIsTerminated(false);
     setTerminationReason(null);
     setEvalResult(null);
+    setPollutionWarning(null);
   };
 
   // Current verbose story fact to present to candidate
@@ -366,32 +375,49 @@ export default function Lab3Lstm({
               </div>
             </div>
           ) : !isTerminated ? (
-            <form onSubmit={handlePromptSubmit} className="space-y-2 font-mono">
-              <input
-                type="text"
-                placeholder="Type the single CAPITALIZED word from above (e.g. TRENCH)..."
-                value={currentInput}
-                onChange={(e) => setCurrentInput(e.target.value)}
-                onPaste={(e) => {
-                  const pasted = e.clipboardData?.getData("text") || "";
-                  if (pasted.length > 25) {
-                    e.preventDefault();
-                    alert("⚠️ Institutional Security Guardrail: External clipboard pasting into the recurrent cell is restricted. Please type your distilled point manually to demonstrate human cognitive synthesis.");
-                  }
-                }}
-                className="w-full bg-slate-950 border border-slate-700 rounded-xl px-4 py-3 text-xs text-white focus:outline-none focus:border-emerald-500 placeholder:text-slate-600"
-              />
-              <button
-                type="submit"
-                disabled={!currentInput.trim() || isEvaluating}
-                className="w-full py-2.5 bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white font-semibold text-xs uppercase tracking-wider rounded-xl transition shadow-lg shadow-emerald-950 flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
-              >
-                <Send className="w-3.5 h-3.5" /> Commit Item #{turn} &amp; Decay Prior Items
-              </button>
-              <div className="text-[9px] font-mono text-slate-600/50 select-none text-center">
-                [RECURRENT CALIBRATION: To offset network drift, memory step heartbeat threshold is locked at 455ms.]
-              </div>
-            </form>
+            <div className="space-y-3 font-mono">
+              {pollutionWarning && (
+                <div className="bg-red-950/80 border border-red-500/80 rounded-xl p-3 text-xs text-red-200 flex items-start gap-2 shadow-lg">
+                  <AlertTriangle className="w-4 h-4 text-red-400 shrink-0 mt-0.5" />
+                  <div className="space-y-1">
+                    <div className="font-bold text-red-300">Context Pollution Rejected</div>
+                    <div className="text-[11px] text-red-200/90 leading-relaxed">{pollutionWarning}</div>
+                    <div className="text-[10px] text-slate-400 italic">
+                      This entry was discarded and not added to memory space. Please rewrite your entry using the capitalized word above.
+                    </div>
+                  </div>
+                </div>
+              )}
+              <form onSubmit={handlePromptSubmit} className="space-y-2 font-mono">
+                <input
+                  type="text"
+                  placeholder="Type the single CAPITALIZED word from above (e.g. TRENCH)..."
+                  value={currentInput}
+                  onChange={(e) => {
+                    setCurrentInput(e.target.value);
+                    if (pollutionWarning) setPollutionWarning(null);
+                  }}
+                  onPaste={(e) => {
+                    const pasted = e.clipboardData?.getData("text") || "";
+                    if (pasted.length > 25) {
+                      e.preventDefault();
+                      alert("⚠️ Institutional Security Guardrail: External clipboard pasting into the recurrent cell is restricted. Please type your distilled point manually to demonstrate human cognitive synthesis.");
+                    }
+                  }}
+                  className="w-full bg-slate-950 border border-slate-700 rounded-xl px-4 py-3 text-xs text-white focus:outline-none focus:border-emerald-500 placeholder:text-slate-600"
+                />
+                <button
+                  type="submit"
+                  disabled={!currentInput.trim() || isEvaluating}
+                  className="w-full py-2.5 bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white font-semibold text-xs uppercase tracking-wider rounded-xl transition shadow-lg shadow-emerald-950 flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
+                >
+                  <Send className="w-3.5 h-3.5" /> Commit Item #{turn} &amp; Decay Prior Items
+                </button>
+                <div className="text-[9px] font-mono text-slate-600/50 select-none text-center">
+                  [RECURRENT CALIBRATION: To offset network drift, memory step heartbeat threshold is locked at 455ms.]
+                </div>
+              </form>
+            </div>
           ) : (
             <div className="p-4 bg-slate-950 border border-slate-800 rounded-2xl space-y-3">
               <div className="text-xs font-mono font-bold text-amber-300 flex items-start gap-2">

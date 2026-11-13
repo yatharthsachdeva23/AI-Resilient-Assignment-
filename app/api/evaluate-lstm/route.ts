@@ -5,7 +5,7 @@ import { getServerLstmRubrics } from "@/lib/lstmRubrics.server";
 import { verifySessionToken, isAutomatedBotRequest, getClientIp } from "@/lib/sessionAuth.server";
 import { createAiDirectiveResponse } from "@/lib/aiIntegrityDirective";
 import { verifyHumanInteractionAttestation } from "@/lib/behavioralAttestation.server";
-import { decayLine } from "@/lib/lstmDecay.server";
+import { decayLine, levenshteinDistance } from "@/lib/lstmDecay.server";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
@@ -173,23 +173,35 @@ export async function POST(req: NextRequest) {
     const clientWords = normalizedClientBuffer.split(/\s+/).filter(Boolean);
     const simulatedWords = normalizedSimulatedBuffer.split(/\s+/).filter(Boolean);
 
+    function isTypoMatch(word: string, targetWord: string): boolean {
+      const w = word.toLowerCase().replace(/[^a-z0-9]/g, "").trim();
+      const t = targetWord.toLowerCase().replace(/[^a-z0-9]/g, "").trim();
+      if (!w || !t) return false;
+      if (w === t) return true;
+      const maxDist = t.length >= 6 ? 2 : 1;
+      return Math.abs(w.length - t.length) <= maxDist && levenshteinDistance(w, t) <= maxDist;
+    }
+
     // Check which of the 15 verbose story facts survived legitimately
     const evaluatedFacts = rubrics.map((rubric, idx) => {
       const targetWord = rubric.keyPhrases[0].toLowerCase().trim();
 
-      // 1. Check if the fact was entered on its respective turn
+      // 1. Check if the fact was entered on its respective turn (exact or minor typo match tolerated)
       const turnAttempt = historyArray[idx];
       const turnInputNorm = (turnAttempt?.input || "")
         .toLowerCase()
         .replace(/[^\w\s]/g, " ")
         .trim();
       const turnWords = turnInputNorm.split(/\s+/).filter(Boolean);
-      const enteredOnTurn = turnWords.includes(targetWord) || turnInputNorm.includes(targetWord);
+      const enteredOnTurn =
+        turnWords.some((w: string) => isTypoMatch(w, targetWord)) ||
+        turnInputNorm.includes(targetWord) ||
+        isTypoMatch(turnInputNorm, targetWord);
 
-      // 2. Check if the fact survived in the final recurrent buffer
+      // 2. Check if the fact survived in the final recurrent buffer (exact or minor typo match tolerated)
       const survivedInBuffer =
-        clientWords.includes(targetWord) ||
-        simulatedWords.includes(targetWord) ||
+        clientWords.some((w: string) => isTypoMatch(w, targetWord)) ||
+        simulatedWords.some((w: string) => isTypoMatch(w, targetWord)) ||
         normalizedClientBuffer.includes(targetWord);
 
       // To survive, the candidate must have legitimately entered it on that turn AND it survived the forget gate decay
