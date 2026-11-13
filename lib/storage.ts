@@ -34,6 +34,7 @@ export interface StudentRecord {
   strikes: number;
   isFlagged: boolean;
   flagReason?: string;
+  flaggedLabs?: string[]; // e.g. ["Lab 1: GAN Image Synthesis", "Lab 2: VAE Latent Exploration"]
   aiPenaltyCycles?: number; // Total number of invalidated AI attempt cycles (5 marks deduction per cycle)
 
   // 3 Core Component Best Scores & Attempt Counts
@@ -571,10 +572,20 @@ export const Storage = {
     }
 
     // Recompute overall composite score across the 3 labs, deducting 5 marks per invalidated AI attempt cycle
-    const components = [student.ganScore, student.vaeScore, student.lstmScore];
-    const rawAverage = Math.round((components[0] + components[1] + components[2]) / 3);
-    const penalty = (student.aiPenaltyCycles || 0) * 5;
-    student.overallScore = Math.max(0, rawAverage - penalty);
+    const attemptedScores = [];
+    if (student.ganAttempted) attemptedScores.push(student.ganScore);
+    if (student.vaeAttempted) attemptedScores.push(student.vaeScore);
+    if (student.lstmAttempted) attemptedScores.push(student.lstmScore);
+
+    const allAttempted = student.ganAttempted && student.vaeAttempted && student.lstmAttempted;
+    const rawAverage = attemptedScores.length > 0
+      ? Math.round(attemptedScores.reduce((a, b) => a + b, 0) / (allAttempted ? 3 : attemptedScores.length))
+      : 0;
+
+    const penaltyCycles = (student.aiPenaltyCycles || 0) + (student.isFlagged ? 1 : 0);
+    const penalty = penaltyCycles * 5;
+    // Allow negative overallScore so penalty is strictly deducted (e.g. 0 - 5 = -5)
+    student.overallScore = rawAverage - penalty;
 
     if (redis) {
       try {
@@ -599,6 +610,7 @@ export const Storage = {
       student.aiPenaltyCycles = (student.aiPenaltyCycles || 0) + 1;
       student.isFlagged = false;
       student.flagReason = undefined;
+      // Note: student.flaggedLabs is preserved so students and instructors can always see which areas triggered violations!
     }
 
     // Reset module scores for fresh manual retry
@@ -608,7 +620,10 @@ export const Storage = {
     student.vaeAttempted = false;
     student.lstmScore = 0;
     student.lstmAttempted = false;
-    student.overallScore = 0;
+
+    // When reset, the score remains -5 (or -5 * cycles) as the initial composite score
+    const penalty = (student.aiPenaltyCycles || 0) * 5;
+    student.overallScore = -penalty;
 
     if (redis) {
       try {
@@ -621,11 +636,36 @@ export const Storage = {
     return student;
   },
 
-  async flagStudent(rollNumber: string, reason: string): Promise<StudentRecord | undefined> {
+  async flagStudent(rollNumber: string, reason: string, labName?: string): Promise<StudentRecord | undefined> {
     const student = await Storage.getStudent(rollNumber);
     if (student) {
       student.isFlagged = true;
       student.flagReason = reason;
+
+      const lab = labName || (
+        reason.includes("GAN") ? "Lab 1: GAN Image Synthesis" :
+        reason.includes("VAE") || reason.includes("HONEYPOT") || reason.includes("coordinate") ? "Lab 2: VAE Latent Exploration" :
+        reason.includes("LSTM") ? "Lab 3: LSTM Recurrent Gate" :
+        "General Examination Proctoring"
+      );
+
+      if (!student.flaggedLabs) student.flaggedLabs = [];
+      if (!student.flaggedLabs.includes(lab)) {
+        student.flaggedLabs.push(lab);
+      }
+
+      // Re-evaluate overallScore to immediately subtract 5 marks penalty
+      const attemptedScores = [];
+      if (student.ganAttempted) attemptedScores.push(student.ganScore);
+      if (student.vaeAttempted) attemptedScores.push(student.vaeScore);
+      if (student.lstmAttempted) attemptedScores.push(student.lstmScore);
+      const allAttempted = student.ganAttempted && student.vaeAttempted && student.lstmAttempted;
+      const rawAverage = attemptedScores.length > 0
+        ? Math.round(attemptedScores.reduce((a, b) => a + b, 0) / (allAttempted ? 3 : attemptedScores.length))
+        : 0;
+      const penalty = ((student.aiPenaltyCycles || 0) + 1) * 5;
+      student.overallScore = rawAverage - penalty;
+
       const clean = student.rollNumber;
       if (redis) {
         try {

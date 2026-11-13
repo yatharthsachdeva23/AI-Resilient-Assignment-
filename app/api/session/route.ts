@@ -295,12 +295,28 @@ export async function GET(req: NextRequest) {
     }
 
     const allLabsAttempted = student.ganAttempted && student.vaeAttempted && student.lstmAttempted;
+    const isAiDetectedRevealed = allLabsAttempted && student.isFlagged;
+
+    const attemptedScores = [];
+    if (student.ganAttempted) attemptedScores.push(student.ganScore);
+    if (student.vaeAttempted) attemptedScores.push(student.vaeScore);
+    if (student.lstmAttempted) attemptedScores.push(student.lstmScore);
+
+    const rawAverage = attemptedScores.length > 0
+      ? Math.round(attemptedScores.reduce((a, b) => a + b, 0) / (allLabsAttempted ? 3 : attemptedScores.length))
+      : 0;
+
+    const penaltyCycles = (student.aiPenaltyCycles || 0) + (isAiDetectedRevealed ? 1 : 0);
+    const calculatedOverall = rawAverage - (penaltyCycles * 5);
+
     const sanitizedStudent = isAdmin
-      ? student
+      ? { ...student, overallScore: calculatedOverall }
       : {
           ...student,
-          isFlagged: allLabsAttempted ? student.isFlagged : false,
-          flagReason: allLabsAttempted ? student.flagReason : undefined,
+          overallScore: calculatedOverall,
+          isFlagged: isAiDetectedRevealed,
+          flagReason: isAiDetectedRevealed ? student.flagReason : undefined,
+          flaggedLabs: isAiDetectedRevealed || (student.aiPenaltyCycles || 0) > 0 ? (student.flaggedLabs || []) : [],
           history: (student.history || []).map((h: any) => ({
             ...h,
             placedCoord: undefined,

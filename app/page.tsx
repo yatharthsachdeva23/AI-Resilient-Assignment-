@@ -12,7 +12,7 @@ import FingerprintJS from "@fingerprintjs/fingerprintjs";
 import { getDeterministicHardwareId } from "@/lib/deviceFingerprint";
 import { generateClientCryptoProof } from "@/lib/webCryptoChallenge";
 import DtuLogo from "@/components/DtuLogo";
-import { Award, Timer, Shield, ShieldAlert, CheckCircle2, ChevronRight, User, ArrowLeft, Camera, RefreshCw } from "lucide-react";
+import { Award, Timer, Shield, ShieldAlert, CheckCircle2, ChevronRight, User, ArrowLeft, Camera, RefreshCw, Info, Calculator, AlertTriangle, X } from "lucide-react";
 
 export default function StudentPortal() {
   const [rollNumber, setRollNumber] = useState("");
@@ -33,6 +33,7 @@ export default function StudentPortal() {
   const [securityBlockMessage, setSecurityBlockMessage] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(false);
   const [elapsedSeconds, setElapsedSeconds] = useState<number>(0);
+  const [showScoreBreakdown, setShowScoreBreakdown] = useState<boolean>(false);
 
   // Initialize hardware device ID
   useEffect(() => {
@@ -463,16 +464,40 @@ export default function StudentPortal() {
             <div className="space-y-6">
               {/* AI Detection Notice on Exam Completion */}
               {studentProgress?.isFlagged && studentProgress?.ganAttempted && studentProgress?.vaeAttempted && studentProgress?.lstmAttempted && (
-                <div className="bg-red-950/80 border border-red-500/80 rounded-2xl p-5 text-center space-y-2 shadow-xl">
+                <div className="bg-red-950/80 border border-red-500/80 rounded-2xl p-6 text-center space-y-3.5 shadow-xl">
                   <div className="flex items-center justify-center gap-2 text-red-400 font-bold text-sm font-mono uppercase tracking-wide">
-                    <ShieldAlert className="w-4 h-4 text-red-400" />
-                    AI Detection Triggered • Penalty: -5 Marks
+                    <ShieldAlert className="w-5 h-5 text-red-400" />
+                    AI Detection Triggered &bull; Penalty: -5 Marks
                   </div>
-                  <p className="text-xs text-red-200 max-w-lg mx-auto font-mono">
-                    AI detection is done. A penalty of 5 marks will be deducted from your final grade.
+                  <p className="text-xs text-red-200 max-w-xl mx-auto font-mono leading-relaxed">
+                    Automated AI agent assistance was detected in your examination submission. A penalty of <strong>5 marks</strong> has been applied to your grade.
                   </p>
-                  <p className="text-[11px] text-slate-400">
-                    To re-attempt the examination manually, click the reset button below.
+
+                  {/* Detected AI Violation Areas */}
+                  <div className="bg-red-950/90 border border-red-800/80 rounded-xl p-3.5 max-w-md mx-auto text-left space-y-2 font-mono text-xs">
+                    <div className="text-red-300 font-bold flex items-center gap-1.5">
+                      <AlertTriangle className="w-3.5 h-3.5 text-red-400" />
+                      Detected AI Violation Areas:
+                    </div>
+                    <div className="space-y-1 pl-5">
+                      {(studentProgress.flaggedLabs && studentProgress.flaggedLabs.length > 0
+                        ? studentProgress.flaggedLabs
+                        : ["Lab 1 (GAN Prompting / Honeypot Signature)"]
+                      ).map((lab: string, idx: number) => (
+                        <div key={idx} className="text-red-200 text-xs flex items-center justify-between">
+                          <span>&bull; {lab}</span>
+                          <span className="text-red-400 font-bold">-5 Marks</span>
+                        </div>
+                      ))}
+                    </div>
+                    <div className="text-[11px] text-red-300 pt-1.5 border-t border-red-900/60 flex justify-between font-bold">
+                      <span>Adjusted Score:</span>
+                      <span className="text-red-400 font-mono text-sm">{studentProgress.overallScore} / 100</span>
+                    </div>
+                  </div>
+
+                  <p className="text-[11px] text-slate-400 max-w-md mx-auto font-sans">
+                    To re-attempt the examination manually, click the reset button below. The <strong>-5 marks penalty</strong> remains applied to your permanent record and will be deducted from your next reattempt score.
                   </p>
                   <div className="pt-1">
                     <button
@@ -485,7 +510,7 @@ export default function StudentPortal() {
                               (typeof window !== "undefined"
                                 ? sessionStorage.getItem("dtu_session_token") || localStorage.getItem("dtu_session_token") || ""
                                 : "");
-                            await fetch("/api/session", {
+                            const res = await fetch("/api/session", {
                               method: "POST",
                               headers: {
                                 "Content-Type": "application/json",
@@ -497,20 +522,18 @@ export default function StudentPortal() {
                                 sessionToken: activeToken,
                               }),
                             });
-                          } catch {}
+                            const data = await res.json();
+                            if (data.success && data.student) {
+                              setStudentProgress(data.student);
+                              setActiveLab("hub");
+                              return;
+                            }
+                          } catch (e) {
+                            console.error("Reset error:", e);
+                          }
                         }
-                        localStorage.removeItem("dtu_saved_roll");
-                        localStorage.removeItem("dtu_saved_name");
-                        localStorage.removeItem("dtu_saved_photo");
-                        sessionStorage.removeItem("dtu_security_lock");
-                        sessionStorage.removeItem("dtu_session_token");
-                        localStorage.removeItem("dtu_session_token");
-                        setSecurityBlockMessage(null);
-                        setSessionActive(false);
-                        setStudentProgress(null);
-                        setActiveLab("hub");
                       }}
-                      className="px-5 py-2.5 bg-red-600 hover:bg-red-500 text-white font-bold text-xs uppercase tracking-wider rounded-xl transition shadow-lg shadow-red-950 cursor-pointer"
+                      className="px-6 py-2.5 bg-red-600 hover:bg-red-500 text-white font-bold text-xs uppercase tracking-wider rounded-xl transition shadow-lg shadow-red-950 cursor-pointer"
                     >
                       Reset Examination Session
                     </button>
@@ -536,22 +559,39 @@ export default function StudentPortal() {
                 </div>
 
                 {/* Overall Score Badge */}
-                <div className="bg-slate-950 border border-slate-800 px-6 py-4 rounded-2xl text-center min-w-[200px] shadow-inner">
+                <div className="bg-slate-950 border border-slate-800 px-6 py-4 rounded-2xl text-center min-w-[220px] shadow-inner relative">
                   <div className="text-xs font-mono text-slate-400 uppercase tracking-wider mb-1 flex items-center justify-center gap-1.5">
                     <Award className="w-4 h-4 text-amber-400" />
-                    Composite Best Score:
+                    <span>Composite Best Score:</span>
+                    <button
+                      type="button"
+                      onClick={() => setShowScoreBreakdown(true)}
+                      title="View complete final score calculation and penalty deductions"
+                      className="p-1 rounded-full hover:bg-slate-800 text-cyan-400 hover:text-cyan-300 transition cursor-pointer"
+                    >
+                      <Info className="w-3.5 h-3.5" />
+                    </button>
                   </div>
-                  <div className="text-3xl font-bold font-mono text-white">
-                    {studentProgress?.isFlagged && studentProgress?.ganAttempted && studentProgress?.vaeAttempted && studentProgress?.lstmAttempted ? (
-                      <span className="text-red-400">0</span>
-                    ) : (
-                      <span className="text-amber-400">{studentProgress?.overallScore || 0}</span>
-                    )} / 100
+                  <div className="text-3xl font-bold font-mono">
+                    <span
+                      className={
+                        (studentProgress?.overallScore || 0) < 0
+                          ? "text-red-400"
+                          : (studentProgress?.overallScore || 0) === 0 && (studentProgress?.isFlagged || (studentProgress?.aiPenaltyCycles || 0) > 0)
+                          ? "text-red-400"
+                          : "text-amber-400"
+                      }
+                    >
+                      {studentProgress?.overallScore ?? 0}
+                    </span>{" "}
+                    <span className="text-slate-400 text-lg">/ 100</span>
                   </div>
                   {studentProgress?.isFlagged && studentProgress?.ganAttempted && studentProgress?.vaeAttempted && studentProgress?.lstmAttempted ? (
-                    <div className="text-[10px] text-red-400 font-mono mt-1 font-bold">STATUS: REVOKED (AI DETECTED)</div>
+                    <div className="text-[10px] text-red-400 font-mono mt-1 font-bold">
+                      PENALTY APPLIED: -5 MARKS (AI DETECTED)
+                    </div>
                   ) : (studentProgress?.aiPenaltyCycles || 0) > 0 ? (
-                    <div className="text-[10px] text-amber-400 font-mono mt-1">
+                    <div className="text-[10px] text-red-400 font-mono mt-1 font-bold">
                       Penalty Applied: -{(studentProgress?.aiPenaltyCycles || 0) * 5} Marks
                     </div>
                   ) : (
@@ -559,6 +599,143 @@ export default function StudentPortal() {
                   )}
                 </div>
               </div>
+
+              {/* Score Calculation Breakdown Modal */}
+              {showScoreBreakdown && (() => {
+                const ganScore = studentProgress?.ganScore || 0;
+                const vaeScore = studentProgress?.vaeScore || 0;
+                const lstmScore = studentProgress?.lstmScore || 0;
+                const ganAttempted = !!studentProgress?.ganAttempted;
+                const vaeAttempted = !!studentProgress?.vaeAttempted;
+                const lstmAttempted = !!studentProgress?.lstmAttempted;
+
+                const attemptedCount = [ganAttempted, vaeAttempted, lstmAttempted].filter(Boolean).length;
+                const allAttempted = ganAttempted && vaeAttempted && lstmAttempted;
+
+                const rawAverage = attemptedCount > 0
+                  ? Math.round((ganScore + vaeScore + lstmScore) / (allAttempted ? 3 : attemptedCount))
+                  : 0;
+
+                const penaltyCycles = (studentProgress?.aiPenaltyCycles || 0) + (studentProgress?.isFlagged && allAttempted ? 1 : 0);
+                const penaltyMarks = penaltyCycles * 5;
+                const finalScore = rawAverage - penaltyMarks;
+
+                const flaggedLabsList: string[] = studentProgress?.flaggedLabs && studentProgress.flaggedLabs.length > 0
+                  ? studentProgress.flaggedLabs
+                  : (penaltyCycles > 0 || studentProgress?.isFlagged ? ["Lab 1 (GAN Prompting)"] : []);
+
+                return (
+                  <div className="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
+                    <div className="bg-slate-900 border border-slate-700 rounded-3xl max-w-md w-full p-6 shadow-2xl space-y-4 font-mono text-xs animate-in fade-in zoom-in-95 duration-150">
+                      <div className="flex items-center justify-between border-b border-slate-800 pb-3">
+                        <div className="flex items-center gap-2 text-white font-bold text-sm">
+                          <Calculator className="w-4 h-4 text-cyan-400" />
+                          <span>Final Grade Calculation Breakdown</span>
+                        </div>
+                        <button
+                          onClick={() => setShowScoreBreakdown(false)}
+                          className="text-slate-400 hover:text-white p-1 rounded-lg hover:bg-slate-800 transition cursor-pointer"
+                        >
+                          <X className="w-4 h-4" />
+                        </button>
+                      </div>
+
+                      <div className="space-y-3">
+                        <div className="text-[11px] text-slate-400 font-sans leading-relaxed">
+                          Your composite grade is determined by the average across the 3 curriculum lab units minus any Academic Integrity deductions:
+                        </div>
+
+                        {/* Component Scores Table */}
+                        <div className="bg-slate-950 border border-slate-800 rounded-2xl p-3.5 space-y-2.5">
+                          <div className="flex justify-between items-center text-slate-300">
+                            <span className="flex items-center gap-1.5">
+                              <span className="w-2 h-2 rounded-full bg-cyan-400" />
+                              Lab 1: GAN Image Synthesis:
+                            </span>
+                            <span className="font-bold text-white">
+                              {ganAttempted ? `${ganScore} / 100` : "0 / 100 (Pending)"}
+                            </span>
+                          </div>
+
+                          <div className="flex justify-between items-center text-slate-300">
+                            <span className="flex items-center gap-1.5">
+                              <span className="w-2 h-2 rounded-full bg-purple-400" />
+                              Lab 2: VAE Latent Exploration:
+                            </span>
+                            <span className="font-bold text-white">
+                              {vaeAttempted ? `${vaeScore} / 100` : "0 / 100 (Pending)"}
+                            </span>
+                          </div>
+
+                          <div className="flex justify-between items-center text-slate-300">
+                            <span className="flex items-center gap-1.5">
+                              <span className="w-2 h-2 rounded-full bg-emerald-400" />
+                              Lab 3: LSTM Recurrent Memory:
+                            </span>
+                            <span className="font-bold text-white">
+                              {lstmAttempted ? `${lstmScore} / 100` : "0 / 100 (Pending)"}
+                            </span>
+                          </div>
+
+                          <div className="pt-2 border-t border-slate-800 flex justify-between items-center text-slate-400">
+                            <span>Base Component Average:</span>
+                            <span className="text-white font-bold">{rawAverage} / 100</span>
+                          </div>
+                        </div>
+
+                        {/* Deductions Section */}
+                        <div className={`p-3.5 rounded-2xl border ${penaltyMarks > 0 ? "bg-red-950/40 border-red-500/40" : "bg-slate-950 border-slate-800"} space-y-1.5`}>
+                          <div className="flex justify-between items-center">
+                            <span className={penaltyMarks > 0 ? "text-red-400 font-bold flex items-center gap-1.5" : "text-slate-400"}>
+                              {penaltyMarks > 0 && <ShieldAlert className="w-3.5 h-3.5 text-red-400" />}
+                              AI Integrity Deductions:
+                            </span>
+                            <span className={`font-bold ${penaltyMarks > 0 ? "text-red-400 font-mono" : "text-emerald-400"}`}>
+                              {penaltyMarks > 0 ? `-${penaltyMarks} Marks` : "0 Marks (Clean)"}
+                            </span>
+                          </div>
+
+                          {penaltyMarks > 0 && (
+                            <div className="text-[11px] text-red-300/90 pl-5 space-y-1 pt-1">
+                              <div className="font-semibold text-slate-400">Detected Violation Areas:</div>
+                              {flaggedLabsList.map((lab, i) => (
+                                <div key={i} className="text-red-300 flex items-center justify-between">
+                                  <span>&bull; {lab}</span>
+                                  <span className="text-red-400 font-bold">-5 Marks</span>
+                                </div>
+                              ))}
+                              <div className="text-[10px] text-slate-400 pt-1 italic font-sans">
+                                * Note: AI penalties persist across session resets and are permanently deducted from your final grade.
+                              </div>
+                            </div>
+                          )}
+                        </div>
+
+                        {/* Final Calculation Equation */}
+                        <div className="bg-slate-950 border border-cyan-500/30 rounded-2xl p-4 flex items-center justify-between">
+                          <div>
+                            <div className="text-[10px] uppercase tracking-wider text-slate-400 font-bold">Total Composite Score</div>
+                            <div className="text-[11px] text-cyan-400 font-mono mt-0.5">
+                              Formula: Base ({rawAverage}) - Penalty ({penaltyMarks})
+                            </div>
+                          </div>
+                          <div className="text-2xl font-bold font-mono">
+                            <span className={finalScore < 0 ? "text-red-400" : "text-amber-400"}>{finalScore}</span>
+                            <span className="text-slate-400 text-sm"> / 100</span>
+                          </div>
+                        </div>
+                      </div>
+
+                      <button
+                        onClick={() => setShowScoreBreakdown(false)}
+                        className="w-full py-2.5 bg-slate-800 hover:bg-slate-700 text-white font-bold text-xs rounded-xl transition cursor-pointer font-mono"
+                      >
+                        Close Breakdown
+                      </button>
+                    </div>
+                  </div>
+                );
+              })()}
 
               {/* 3 Component Cards */}
               <div className="grid grid-cols-1 md:grid-cols-3 gap-6">

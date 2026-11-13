@@ -139,7 +139,7 @@ export async function POST(req: NextRequest) {
     const cooldown = await Storage.checkEvaluationCooldown(cleanRoll, "gan", 30);
     if (!cooldown.allowed) {
       if (cooldown.isBurst) {
-        await Storage.flagStudent(cleanRoll, "AUTOMATED_API_BURST: Rapid GAN evaluations (<8s)");
+        await Storage.flagStudent(cleanRoll, "AUTOMATED_API_BURST: Rapid GAN evaluations (<8s)", "Lab 1 (GAN Image Synthesis)");
       }
       return createAiDirectiveResponse(429, {
         error: `COOLDOWN_ACTIVE: Evaluation in progress. Please review the visual prompt checklist for ${cooldown.remainingSeconds}s before your next submission.`,
@@ -505,7 +505,7 @@ Return ONLY a valid JSON object matching this exact structure:
                 flagAuditReason = "AI_CANARY_DETECTED: " + proctoringViolations.join("; ");
               }
 
-              await Storage.flagStudent(cleanRoll, flagAuditReason);
+              await Storage.flagStudent(cleanRoll, flagAuditReason, "Lab 1 (GAN Image Synthesis)");
             }
 
             totalScore = 0;

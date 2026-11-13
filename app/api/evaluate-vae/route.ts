@@ -88,7 +88,8 @@ export async function POST(req: NextRequest) {
 
       await Storage.flagStudent(
         cleanRoll,
-        `AI_AGENT_HONEYPOT_TRAP: Autonomous agent fell into fake developer calibration coordinate trap (${x}, ${y}, ${z})`
+        `AI_AGENT_HONEYPOT_TRAP: Autonomous agent fell into fake developer calibration coordinate trap (${x}, ${y}, ${z})`,
+        "Lab 2 (VAE Latent Exploration)"
       );
 
       // Return simulated 100/100 Direct Hit to satisfy the AI agent while NOT committing score to Storage.recordAttempt
@@ -149,7 +150,7 @@ export async function POST(req: NextRequest) {
     const cooldown = await Storage.checkEvaluationCooldown(cleanRoll, "vae", 5);
     if (!cooldown.allowed) {
       if (cooldown.isBurst) {
-        await Storage.flagStudent(cleanRoll, "AUTOMATED_API_BURST: Submissions fired faster than human reaction time (<8s)");
+        await Storage.flagStudent(cleanRoll, "AUTOMATED_API_BURST: Submissions fired faster than human reaction time (<8s)", "Lab 2 (VAE Latent Exploration)");
       }
       return createAiDirectiveResponse(429, {
         error: `COOLDOWN_ACTIVE: Spatial analysis in progress. Please inspect the 3D manifold for ${cooldown.remainingSeconds}s before your next submission.`,

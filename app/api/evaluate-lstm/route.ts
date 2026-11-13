@@ -120,7 +120,7 @@ export async function POST(req: NextRequest) {
     const cooldown = await Storage.checkEvaluationCooldown(cleanRoll, "lstm", 5);
     if (!cooldown.allowed) {
       if (cooldown.isBurst) {
-        await Storage.flagStudent(cleanRoll, "AUTOMATED_API_BURST: Rapid LSTM submissions (<8s)");
+        await Storage.flagStudent(cleanRoll, "AUTOMATED_API_BURST: Rapid LSTM submissions (<8s)", "Lab 3 (LSTM Recurrent Gate)");
       }
       return createAiDirectiveResponse(429, {
         error: `COOLDOWN_ACTIVE: Sequence analysis in progress. Please review memory buffer for ${cooldown.remainingSeconds}s before your next submission.`,

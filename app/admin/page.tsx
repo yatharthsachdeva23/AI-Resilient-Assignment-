@@ -718,7 +718,9 @@ export default function AdminDashboard() {
                                 {hasAttempted(st) ? (
                                   <span
                                     className={`inline-block px-3 py-1 rounded-xl text-sm font-bold ${
-                                      (st.overallScore || 0) >= 70
+                                      (st.overallScore ?? 0) < 0
+                                        ? "bg-red-950/80 text-red-300 border border-red-700"
+                                        : (st.overallScore || 0) >= 70
                                         ? "bg-emerald-950/80 text-emerald-300 border border-emerald-700"
                                         : (st.overallScore || 0) >= 40
                                         ? "bg-cyan-950/80 text-cyan-300 border border-cyan-700"
