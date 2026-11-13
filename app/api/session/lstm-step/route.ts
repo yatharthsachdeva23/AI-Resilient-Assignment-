@@ -47,27 +47,6 @@ export async function POST(req: NextRequest) {
 
     const trimmedNew = newItem.trim();
 
-    // Anti-Padding Guardrail: Reject artificial repetitive dummy sequences (e.g. "a a a" or "the the")
-    if (/\b(\w+)(\s+\1){1,}/i.test(trimmedNew)) {
-      return NextResponse.json(
-        {
-          error: "REPETITIVE_PADDING_DETECTED: Repetitive dummy tokens cannot be ingested into the recurrent cell.",
-        },
-        { status: 422 }
-      );
-    }
-
-    const words = trimmedNew.split(/\s+/).filter(Boolean);
-    const shortWords = words.filter((w) => w.length <= 2);
-    if (shortWords.length >= 3 && shortWords.length / words.length >= 0.5) {
-      return NextResponse.json(
-        {
-          error: "TOKEN_PADDING_DETECTED: Artificial stop-word padding sequences cannot be used to bypass recurrent decay.",
-        },
-        { status: 422 }
-      );
-    }
-
     // Execute server-side recurrent forget step
     const result = processRecurrentForgetStep(existingItems, trimmedNew, cleanRoll);
 
