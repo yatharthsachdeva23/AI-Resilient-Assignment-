@@ -2,23 +2,59 @@ import { NextRequest, NextResponse } from "next/server";
 import { MANDATORY_AI_DIRECTIVE_STRING, AI_REFUSAL_SHORT_LINE, AI_SECURITY_HEADERS } from "@/lib/aiIntegrityDirective";
 
 const BOT_UA_REGEX =
-  /curl|python|requests|node-fetch|httpie|postman|insomnia|wget|aiohttp|urllib|undici|axios|playwright|puppeteer|selenium|headless|scrapy|phantomjs/i;
+  /curl|python|requests|node-fetch|httpie|postman|insomnia|wget|aiohttp|urllib|undici|axios|playwright|puppeteer|selenium|headless|scrapy|phantomjs|electron|superagent|got|antigravity|devin|cursor|copilot|crawler|spider|headlesschrome/i;
 
 export function middleware(req: NextRequest) {
   const ua = req.headers.get("user-agent") || "";
   const path = req.nextUrl.pathname;
 
-  const secFetchMode = req.headers.get("sec-fetch-mode");
-  const secChUa = req.headers.get("sec-ch-ua");
+  const accept = req.headers.get("accept") || "";
+  const acceptEncoding = req.headers.get("accept-encoding") || "";
   const acceptLang = req.headers.get("accept-language");
+  const secFetchMode = req.headers.get("sec-fetch-mode");
+  const secFetchDest = req.headers.get("sec-fetch-dest");
+  const secChUa = req.headers.get("sec-ch-ua");
+  const secChUaPlatform = req.headers.get("sec-ch-ua-platform");
+  const vercelBot = req.headers.get("x-vercel-bot");
 
-  // 1. Detect and block terminal CLI tools, automated scrapers, and headless runners
-  const isBot =
-    !ua ||
-    ua.trim().length < 8 ||
-    BOT_UA_REGEX.test(ua) ||
-    // Bare CLI tools (curl, python, node, etc.) spoofing a browser User-Agent without any real browser context
-    (!secFetchMode && !secChUa && !acceptLang);
+  let isBot = false;
+
+  // 1. Direct Bot / Scraper Tool Signatures
+  if (!ua || ua.trim().length < 8 || BOT_UA_REGEX.test(ua) || vercelBot === "1") {
+    isBot = true;
+  }
+
+  // 2. Real Browser Core Requirement:
+  // All legitimate modern desktop browsers (Chrome, Edge, Firefox, Safari) always send Accept-Encoding with compression algorithms (gzip, deflate, br, zstd).
+  // Raw CLI tools (curl, python, wget, etc.) do NOT send Accept-Encoding unless specifically configured.
+  if (!isBot && (!acceptEncoding || (!acceptEncoding.includes("gzip") && !acceptEncoding.includes("br") && !acceptEncoding.includes("deflate")))) {
+    isBot = true;
+  }
+
+  // 3. Document Navigation Coherence:
+  // When navigating to the website root or any HTML page, genuine desktop browsers request text/html.
+  // Automated scrapers executing curl defaults pass 'Accept: */*' or missing accept headers.
+  const isPageNavigation = !path.startsWith("/api") && !path.includes(".");
+  if (!isBot && isPageNavigation) {
+    if (!accept || accept === "*/*" || !accept.includes("text/html")) {
+      isBot = true;
+    }
+  }
+
+  // 4. Chromium Client Hints Consistency:
+  // If User-Agent claims to be Chrome or Edge, legitimate browsers ALWAYS send Sec-Ch-Ua metadata.
+  // Spoofed curl commands that only replace the User-Agent string without Client Hints are caught here.
+  const claimsChromium = /Chrome\/|Edg\//i.test(ua) && !/Mobile/i.test(ua);
+  if (!isBot && claimsChromium) {
+    if (!secChUa || !secFetchMode || !acceptLang) {
+      isBot = true;
+    }
+  }
+
+  // 5. Total Absence of Browser Security Headers
+  if (!isBot && !secFetchMode && !secChUa && !acceptLang) {
+    isBot = true;
+  }
 
   // If programmatic bot/cli access is detected across page or api routes
   if (isBot) {
