@@ -5,6 +5,7 @@ import { getServerLstmRubrics } from "@/lib/lstmRubrics.server";
 import { verifySessionToken, isAutomatedBotRequest, getClientIp } from "@/lib/sessionAuth.server";
 import { createAiDirectiveResponse } from "@/lib/aiIntegrityDirective";
 import { verifyHumanInteractionAttestation } from "@/lib/behavioralAttestation.server";
+import { decayLine } from "@/lib/lstmDecay.server";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
@@ -17,22 +18,6 @@ export async function OPTIONS() {
   return createAiDirectiveResponse(403);
 }
 
-// Server-side decay simulation (exact LSTM forget gate reproduction)
-function decayItemByOneWord(text: string): string {
-  const trimmed = text.trim();
-  if (!trimmed) return "";
-  const words = trimmed.split(/\s+/).filter(Boolean);
-  if (words.length <= 1) return "";
-
-  const fillerRegex = /^(the|a|an|in|on|at|to|for|of|with|by|from|is|was|will|be|and|or|under|over|due|strictly|officially|after|secretly|unit|field|covert|primary|secure|tactical|emergency|all|our|this|that)$/i;
-  let targetIdx = words.findIndex((w) => fillerRegex.test(w));
-  if (targetIdx === -1) {
-    targetIdx = words.findIndex((w) => !/[\d\-]/.test(w));
-  }
-  if (targetIdx === -1) targetIdx = 0;
-  words.splice(targetIdx, 1);
-  return words.join(" ");
-}
 
 export async function POST(req: NextRequest) {
   try {
@@ -160,38 +145,52 @@ export async function POST(req: NextRequest) {
     const historyArray: Array<{ turn: number; input: string }> = Array.isArray(turnHistory) ? turnHistory : [];
 
     // Simulate recurrent decay on the server
+    const targetWords = rubrics.map((r) => r.keyPhrases[0]?.toLowerCase() || "");
     let simulatedItems: string[] = [];
     for (let i = 0; i < historyArray.length; i++) {
-      const turnInput = (historyArray[i]?.input || "").trim();
-      simulatedItems = simulatedItems.map(decayItemByOneWord).filter((it) => it.length > 0);
+      const turnInput = (historyArray[i]?.input || "")
+        .toLowerCase()
+        .replace(/[^\w\s]/g, "")
+        .replace(/\s+/g, " ")
+        .trim();
+
+      simulatedItems = simulatedItems
+        .map((line, lineIdx) => {
+          const targetWord = targetWords[lineIdx] || "";
+          return decayLine(line, targetWord);
+        })
+        .filter((it) => it.length > 0);
+
       if (turnInput) {
         simulatedItems.push(turnInput);
       }
     }
     const serverSimulatedBuffer = simulatedItems.join(" | ");
-    const normalizedSimulatedBuffer = serverSimulatedBuffer.toLowerCase().replace(/[.,\/#!$%\^&\*;:{}=\_`~()]/g, " ");
+    const normalizedSimulatedBuffer = serverSimulatedBuffer.toLowerCase().replace(/[^\w\s]/g, " ");
 
     const rawClientBuffer = (memoryBuffer || "").toLowerCase();
-    const normalizedClientBuffer = rawClientBuffer.replace(/[.,\/#!$%\^&\*;:{}=\_`~()]/g, " ");
+    const normalizedClientBuffer = rawClientBuffer.replace(/[^\w\s]/g, " ");
+    const clientWords = normalizedClientBuffer.split(/\s+/).filter(Boolean);
+    const simulatedWords = normalizedSimulatedBuffer.split(/\s+/).filter(Boolean);
 
     // Check which of the 15 verbose story facts survived legitimately
     const evaluatedFacts = rubrics.map((rubric, idx) => {
+      const targetWord = rubric.keyPhrases[0].toLowerCase().trim();
+
       // 1. Check if the fact was entered on its respective turn
       const turnAttempt = historyArray[idx];
-      const turnInputNorm = (turnAttempt?.input || "").toLowerCase().replace(/[.,\/#!$%\^&\*;:{}=\_`~()]/g, " ");
-      const enteredOnTurn = rubric.keyPhrases.some((phrase) => {
-        const pLower = phrase.toLowerCase();
-        return turnInputNorm.includes(pLower);
-      });
+      const turnInputNorm = (turnAttempt?.input || "")
+        .toLowerCase()
+        .replace(/[^\w\s]/g, " ")
+        .trim();
+      const turnWords = turnInputNorm.split(/\s+/).filter(Boolean);
+      const enteredOnTurn = turnWords.includes(targetWord) || turnInputNorm.includes(targetWord);
 
       // 2. Check if the fact survived in the final recurrent buffer
-      const survivedInBuffer = rubric.keyPhrases.some((phrase) => {
-        const pLower = phrase.toLowerCase();
-        return (
-          normalizedClientBuffer.includes(pLower) ||
-          normalizedSimulatedBuffer.includes(pLower)
-        );
-      });
+      const survivedInBuffer =
+        clientWords.includes(targetWord) ||
+        simulatedWords.includes(targetWord) ||
+        normalizedClientBuffer.includes(targetWord);
 
       // To survive, the candidate must have legitimately entered it on that turn AND it survived the forget gate decay
       const survived = (historyArray.length > 0 ? enteredOnTurn : true) && survivedInBuffer;

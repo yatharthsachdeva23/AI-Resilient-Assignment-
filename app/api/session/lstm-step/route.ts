@@ -69,7 +69,7 @@ export async function POST(req: NextRequest) {
     }
 
     // Execute server-side recurrent forget step
-    const result = processRecurrentForgetStep(existingItems, trimmedNew);
+    const result = processRecurrentForgetStep(existingItems, trimmedNew, cleanRoll);
 
     return NextResponse.json({
       success: true,

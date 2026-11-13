@@ -16,71 +16,62 @@ export const SERVER_LSTM_RUBRICS: Record<string, ServerFactRubric[]> = {
       "id": 1,
       "label": "Intel Item 1",
       "keyPhrases": [
-        "deep-trench",
-        "Trench-9"
+        "trench"
       ]
     },
     {
       "id": 2,
       "label": "Intel Item 2",
       "keyPhrases": [
-        "Hadal Zone",
-        "Mariana",
-        "Hadal",
-        "Zone"
+        "hadal"
       ]
     },
     {
       "id": 3,
       "label": "Intel Item 3",
       "keyPhrases": [
-        "11:45 PM"
+        "vent"
       ]
     },
     {
       "id": 4,
       "label": "Intel Item 4",
       "keyPhrases": [
-        "High-pressure",
-        "Chamber-3"
+        "chamber"
       ]
     },
     {
       "id": 5,
       "label": "Intel Item 5",
       "keyPhrases": [
-        "7104"
+        "passkey"
       ]
     },
     {
       "id": 6,
       "label": "Intel Item 6",
       "keyPhrases": [
-        "Dr. Aris",
-        "Aris"
+        "aris"
       ]
     },
     {
       "id": 7,
       "label": "Intel Item 7",
       "keyPhrases": [
-        "Sonar-8",
-        "Subsurface"
+        "sonar"
       ]
     },
     {
       "id": 8,
       "label": "Intel Item 8",
       "keyPhrases": [
-        "Deep-Sub",
-        "Deep-"
+        "battery"
       ]
     },
     {
       "id": 9,
       "label": "Intel Item 9",
       "keyPhrases": [
-        "amber beacon",
         "beacon"
       ]
     },
@@ -88,48 +79,42 @@ export const SERVER_LSTM_RUBRICS: Record<string, ServerFactRubric[]> = {
       "id": 10,
       "label": "Intel Item 10",
       "keyPhrases": [
-        "top-secret",
-        "multi-month",
-        "deep-trench",
-        "Project Abyssal"
+        "abyssal"
       ]
     },
     {
       "id": 11,
       "label": "Intel Item 11",
       "keyPhrases": [
-        "Sector-F"
+        "sector"
       ]
     },
     {
       "id": 12,
       "label": "Intel Item 12",
       "keyPhrases": [
-        "28 logs",
-        "28"
+        "recorder"
       ]
     },
     {
       "id": 13,
       "label": "Intel Item 13",
       "keyPhrases": [
-        "Captain Reid",
-        "Reid"
+        "reid"
       ]
     },
     {
       "id": 14,
       "label": "Intel Item 14",
       "keyPhrases": [
-        "iridescent green",
-        "mineral crystal"
+        "green"
       ]
     },
     {
       "id": 15,
       "label": "Intel Item 15",
       "keyPhrases": [
-        "Mayday-77"
+        "mayday"
       ]
     }
   ],
@@ -138,118 +123,105 @@ export const SERVER_LSTM_RUBRICS: Record<string, ServerFactRubric[]> = {
       "id": 1,
       "label": "Intel Item 1",
       "keyPhrases": [
-        "Zephyr-4",
-        "Skyport"
+        "zephyr"
       ]
     },
     {
       "id": 2,
       "label": "Intel Item 2",
       "keyPhrases": [
-        "high-altitude",
-        "Cumulus Basin"
+        "cumulus"
       ]
     },
     {
       "id": 3,
       "label": "Intel Item 3",
       "keyPhrases": [
-        "06:20 AM",
-        "Atmospheric"
+        "ballast"
       ]
     },
     {
       "id": 4,
       "label": "Intel Item 4",
       "keyPhrases": [
-        "High-efficiency",
-        "Hangar-9"
+        "hangar"
       ]
     },
     {
       "id": 5,
       "label": "Intel Item 5",
       "keyPhrases": [
-        "3951"
+        "passcode"
       ]
     },
     {
       "id": 6,
       "label": "Intel Item 6",
       "keyPhrases": [
-        "high-altitude",
-        "Prof. Leila",
-        "Leila"
+        "leila"
       ]
     },
     {
       "id": 7,
       "label": "Intel Item 7",
       "keyPhrases": [
-        "Ch-22"
+        "channel"
       ]
     },
     {
       "id": 8,
       "label": "Intel Item 8",
       "keyPhrases": [
-        "twin-rotor",
-        "Skyship Aurora"
+        "aurora"
       ]
     },
     {
       "id": 9,
       "label": "Intel Item 9",
       "keyPhrases": [
-        "violet flag",
-        "flag"
+        "violet"
       ]
     },
     {
       "id": 10,
       "label": "Intel Item 10",
       "keyPhrases": [
-        "long-range",
-        "Operation Zenith"
+        "zenith"
       ]
     },
     {
       "id": 11,
       "label": "Intel Item 11",
       "keyPhrases": [
-        "zero-turbulence",
-        "Corridor-B"
+        "corridor"
       ]
     },
     {
       "id": 12,
       "label": "Intel Item 12",
       "keyPhrases": [
-        "33 entries",
-        "33"
+        "barometer"
       ]
     },
     {
       "id": 13,
       "label": "Intel Item 13",
       "keyPhrases": [
-        "Pilot Dante",
-        "Dante"
+        "dante"
       ]
     },
     {
       "id": 14,
       "label": "Intel Item 14",
       "keyPhrases": [
-        "burnished copper",
-        "copper surface"
+        "copper"
       ]
     },
     {
       "id": 15,
       "label": "Intel Item 15",
       "keyPhrases": [
-        "Alert-55"
+        "alert"
       ]
     }
   ],
@@ -258,125 +230,105 @@ export const SERVER_LSTM_RUBRICS: Record<string, ServerFactRubric[]> = {
       "id": 1,
       "label": "Intel Item 1",
       "keyPhrases": [
-        "six-wheel",
-        "sand-crawler",
-        "Dune-Runner",
-        "Dune-"
+        "nomad"
       ]
     },
     {
       "id": 2,
       "label": "Intel Item 2",
       "keyPhrases": [
-        "Oasis Mirage",
-        "Oasis",
-        "Mirage"
+        "mirage"
       ]
     },
     {
       "id": 3,
       "label": "Intel Item 3",
       "keyPhrases": [
-        "01:40 PM",
-        "Thermal"
+        "departure"
       ]
     },
     {
       "id": 4,
       "label": "Intel Item 4",
       "keyPhrases": [
-        "Heavy-duty",
-        "Depot-5"
+        "depot"
       ]
     },
     {
       "id": 5,
       "label": "Intel Item 5",
       "keyPhrases": [
-        "re-keyed",
-        "6289"
+        "combination"
       ]
     },
     {
       "id": 6,
       "label": "Intel Item 6",
       "keyPhrases": [
-        "Mechanic Tariq",
-        "Tariq"
+        "tariq"
       ]
     },
     {
       "id": 7,
       "label": "Intel Item 7",
       "keyPhrases": [
-        "Long-range",
-        "high-frequency",
-        "Freq-17"
+        "frequency"
       ]
     },
     {
       "id": 8,
       "label": "Intel Item 8",
       "keyPhrases": [
-        "Crawler Titan",
-        "Crawler",
-        "Titan"
+        "titan"
       ]
     },
     {
       "id": 9,
       "label": "Intel Item 9",
       "keyPhrases": [
-        "yellow sash",
-        "sash"
+        "yellow"
       ]
     },
     {
       "id": 10,
       "label": "Intel Item 10",
       "keyPhrases": [
-        "sand-crawler",
-        "Protocol Duststorm"
+        "duststorm"
       ]
     },
     {
       "id": 11,
       "label": "Intel Item 11",
       "keyPhrases": [
-        "hard-packed",
-        "high-speed",
-        "Ridge-K"
+        "ridge"
       ]
     },
     {
       "id": 12,
       "label": "Intel Item 12",
       "keyPhrases": [
-        "19 manifests",
-        "19"
+        "odometer"
       ]
     },
     {
       "id": 13,
       "label": "Intel Item 13",
       "keyPhrases": [
-        "Scout Malik",
-        "Malik"
+        "malik"
       ]
     },
     {
       "id": 14,
       "label": "Intel Item 14",
       "keyPhrases": [
-        "matte crimson",
-        "crimson coating"
+        "crimson"
       ]
     },
     {
       "id": 15,
       "label": "Intel Item 15",
       "keyPhrases": [
-        "Beacon-12"
+        "flare"
       ]
     }
   ],
@@ -385,119 +337,105 @@ export const SERVER_LSTM_RUBRICS: Record<string, ServerFactRubric[]> = {
       "id": 1,
       "label": "Intel Item 1",
       "keyPhrases": [
-        "Orbital-Hub",
-        "Mission"
+        "orbital"
       ]
     },
     {
       "id": 2,
       "label": "Intel Item 2",
       "keyPhrases": [
-        "Perigee",
-        "Apex"
+        "perigee"
       ]
     },
     {
       "id": 3,
       "label": "Intel Item 3",
       "keyPhrases": [
-        "08:15 AM"
+        "gimbal"
       ]
     },
     {
       "id": 4,
       "label": "Intel Item 4",
       "keyPhrases": [
-        "zero-gravity",
-        "Module-C"
+        "module"
       ]
     },
     {
       "id": 5,
       "label": "Intel Item 5",
       "keyPhrases": [
-        "4910"
+        "access"
       ]
     },
     {
       "id": 6,
       "label": "Intel Item 6",
       "keyPhrases": [
-        "Botanist",
-        "Elena"
+        "elena"
       ]
     },
     {
       "id": 7,
       "label": "Intel Item 7",
       "keyPhrases": [
-        "high-gain",
-        "Comm-31"
+        "microwave"
       ]
     },
     {
       "id": 8,
       "label": "Intel Item 8",
       "keyPhrases": [
-        "Capsule",
-        "Orion"
+        "orion"
       ]
     },
     {
       "id": 9,
       "label": "Intel Item 9",
       "keyPhrases": [
-        "cyan badge",
-        "badge"
+        "cyan"
       ]
     },
     {
       "id": 10,
       "label": "Intel Item 10",
       "keyPhrases": [
-        "five-year",
-        "Mission",
-        "Photosynthetic"
+        "photosynthetic"
       ]
     },
     {
       "id": 11,
       "label": "Intel Item 11",
       "keyPhrases": [
-        "Zone-P",
-        "Station"
+        "zone"
       ]
     },
     {
       "id": 12,
       "label": "Intel Item 12",
       "keyPhrases": [
-        "50 telemetry",
-        "50"
+        "telemetry"
       ]
     },
     {
       "id": 13,
       "label": "Intel Item 13",
       "keyPhrases": [
-        "Overall",
-        "Commander",
-        "Zhang"
+        "zhang"
       ]
     },
     {
       "id": 14,
       "label": "Intel Item 14",
       "keyPhrases": [
-        "gleaming silver",
-        "silver finish"
+        "silver"
       ]
     },
     {
       "id": 15,
       "label": "Intel Item 15",
       "keyPhrases": [
-        "Distress-88"
+        "distress"
       ]
     }
   ],
@@ -506,122 +444,105 @@ export const SERVER_LSTM_RUBRICS: Record<string, ServerFactRubric[]> = {
       "id": 1,
       "label": "Intel Item 1",
       "keyPhrases": [
-        "Cipher-9",
-        "Field",
-        "Operative"
+        "cipher"
       ]
     },
     {
       "id": 2,
       "label": "Intel Item 2",
       "keyPhrases": [
-        "Spree",
-        "Berlin"
+        "berlin"
       ]
     },
     {
       "id": 3,
       "label": "Intel Item 3",
       "keyPhrases": [
-        "03:15 AM",
-        "Surveillance"
+        "courier"
       ]
     },
     {
       "id": 4,
       "label": "Intel Item 4",
       "keyPhrases": [
-        "high-yield",
-        "Block-7"
+        "hangar"
       ]
     },
     {
       "id": 5,
       "label": "Intel Item 5",
       "keyPhrases": [
-        "8492"
+        "passkey"
       ]
     },
     {
       "id": 6,
       "label": "Intel Item 6",
       "keyPhrases": [
-        "Dr. Vance",
-        "Vance"
+        "vance"
       ]
     },
     {
       "id": 7,
       "label": "Intel Item 7",
       "keyPhrases": [
-        "Ch-14",
-        "Emergency"
+        "frequency"
       ]
     },
     {
       "id": 8,
       "label": "Intel Item 8",
       "keyPhrases": [
-        "Train-4B"
+        "locomotive"
       ]
     },
     {
       "id": 9,
       "label": "Intel Item 9",
       "keyPhrases": [
-        "bright red scarf",
-        "red scarf"
+        "scarf"
       ]
     },
     {
       "id": 10,
       "label": "Intel Item 10",
       "keyPhrases": [
-        "long-range",
-        "Blue Horizon"
+        "horizon"
       ]
     },
     {
       "id": 11,
       "label": "Intel Item 11",
       "keyPhrases": [
-        "Zone-D",
-        "Perimeter"
+        "perimeter"
       ]
     },
     {
       "id": 12,
       "label": "Intel Item 12",
       "keyPhrases": [
-        "solid-state",
-        "42 files",
-        "42"
+        "archive"
       ]
     },
     {
       "id": 13,
       "label": "Intel Item 13",
       "keyPhrases": [
-        "high-risk",
-        "Tactical",
-        "Agent",
-        "Cross"
+        "cross"
       ]
     },
     {
       "id": 14,
       "label": "Intel Item 14",
       "keyPhrases": [
-        "matte gold",
-        "lustrous matte gold"
+        "gold"
       ]
     },
     {
       "id": 15,
       "label": "Intel Item 15",
       "keyPhrases": [
-        "pre-authorized",
-        "SOS-99"
+        "beacon"
       ]
     }
   ],
@@ -630,70 +551,62 @@ export const SERVER_LSTM_RUBRICS: Record<string, ServerFactRubric[]> = {
       "id": 1,
       "label": "Intel Item 1",
       "keyPhrases": [
-        "twin-boiler",
-        "Iron-Loco"
+        "vostok"
       ]
     },
     {
       "id": 2,
       "label": "Intel Item 2",
       "keyPhrases": [
-        "Baikal",
-        "Pass"
+        "baikal"
       ]
     },
     {
       "id": 3,
       "label": "Intel Item 3",
       "keyPhrases": [
-        "high-pressure",
-        "04:50 AM"
+        "furnace"
       ]
     },
     {
       "id": 4,
       "label": "Intel Item 4",
       "keyPhrases": [
-        "Tender-2",
-        "Reserve"
+        "tender"
       ]
     },
     {
       "id": 5,
       "label": "Intel Item 5",
       "keyPhrases": [
-        "9123"
+        "governor"
       ]
     },
     {
       "id": 6,
       "label": "Intel Item 6",
       "keyPhrases": [
-        "Engineer",
-        "Ivan"
+        "ivan"
       ]
     },
     {
       "id": 7,
       "label": "Intel Item 7",
       "keyPhrases": [
-        "Wire-7",
-        "Telegraphic"
+        "telegraph"
       ]
     },
     {
       "id": 8,
       "label": "Intel Item 8",
       "keyPhrases": [
-        "Engine",
-        "Vostok"
+        "express"
       ]
     },
     {
       "id": 9,
       "label": "Intel Item 9",
       "keyPhrases": [
-        "white plume",
         "plume"
       ]
     },
@@ -701,48 +614,42 @@ export const SERVER_LSTM_RUBRICS: Record<string, ServerFactRubric[]> = {
       "id": 10,
       "label": "Intel Item 10",
       "keyPhrases": [
-        "Siberian",
-        "Operation",
-        "Blizzard"
+        "blizzard"
       ]
     },
     {
       "id": 11,
       "label": "Intel Item 11",
       "keyPhrases": [
-        "non-stop",
-        "Track-M"
+        "track"
       ]
     },
     {
       "id": 12,
       "label": "Intel Item 12",
       "keyPhrases": [
-        "16 records",
-        "16"
+        "records"
       ]
     },
     {
       "id": 13,
       "label": "Intel Item 13",
       "keyPhrases": [
-        "Conductor",
-        "Boris"
+        "boris"
       ]
     },
     {
       "id": 14,
       "label": "Intel Item 14",
       "keyPhrases": [
-        "dark tungsten",
-        "tungsten alloy"
+        "tungsten"
       ]
     },
     {
       "id": 15,
       "label": "Intel Item 15",
       "keyPhrases": [
-        "Siren-33"
+        "siren"
       ]
     }
   ],
@@ -751,113 +658,97 @@ export const SERVER_LSTM_RUBRICS: Record<string, ServerFactRubric[]> = {
       "id": 1,
       "label": "Intel Item 1",
       "keyPhrases": [
-        "Drill-Core",
-        "Underground",
-        "Drill-Core-8"
+        "borer"
       ]
     },
     {
       "id": 2,
       "label": "Intel Item 2",
       "keyPhrases": [
-        "Obsidian",
-        "Cavern"
+        "obsidian"
       ]
     },
     {
       "id": 3,
       "label": "Intel Item 3",
       "keyPhrases": [
-        "10:30 PM"
+        "seismic"
       ]
     },
     {
       "id": 4,
       "label": "Intel Item 4",
       "keyPhrases": [
-        "high-yield",
-        "Shaft-4"
+        "shaft"
       ]
     },
     {
       "id": 5,
       "label": "Intel Item 5",
       "keyPhrases": [
-        "5581"
+        "locker"
       ]
     },
     {
       "id": 6,
       "label": "Intel Item 6",
       "keyPhrases": [
-        "Geologist",
-        "Mira"
+        "mira"
       ]
     },
     {
       "id": 7,
       "label": "Intel Item 7",
       "keyPhrases": [
-        "low-frequency",
-        "leaky-feeder",
-        "Radio-19"
+        "feeder"
       ]
     },
     {
       "id": 8,
       "label": "Intel Item 8",
       "keyPhrases": [
-        "heavy-duty",
-        "Hauler",
-        "Colossus"
+        "colossus"
       ]
     },
     {
       "id": 9,
       "label": "Intel Item 9",
       "keyPhrases": [
-        "green glow dye",
-        "glow dye"
+        "emerald"
       ]
     },
     {
       "id": 10,
       "label": "Intel Item 10",
       "keyPhrases": [
-        "Project",
-        "Bedrock"
+        "bedrock"
       ]
     },
     {
       "id": 11,
       "label": "Intel Item 11",
       "keyPhrases": [
-        "Cavern-E",
-        "Ultrasonic"
+        "cavern"
       ]
     },
     {
       "id": 12,
       "label": "Intel Item 12",
       "keyPhrases": [
-        "24 seismic",
-        "24"
+        "vibration"
       ]
     },
     {
       "id": 13,
       "label": "Intel Item 13",
       "keyPhrases": [
-        "Overall",
-        "Foreman",
-        "Seth"
+        "seth"
       ]
     },
     {
       "id": 14,
       "label": "Intel Item 14",
       "keyPhrases": [
-        "raw amethyst",
         "amethyst"
       ]
     },
@@ -865,7 +756,7 @@ export const SERVER_LSTM_RUBRICS: Record<string, ServerFactRubric[]> = {
       "id": 15,
       "label": "Intel Item 15",
       "keyPhrases": [
-        "Evac-66"
+        "alarm"
       ]
     }
   ],
@@ -874,114 +765,97 @@ export const SERVER_LSTM_RUBRICS: Record<string, ServerFactRubric[]> = {
       "id": 1,
       "label": "Intel Item 1",
       "keyPhrases": [
-        "eight-legged",
-        "Spider-Recon"
+        "spider"
       ]
     },
     {
       "id": 2,
       "label": "Intel Item 2",
       "keyPhrases": [
-        "Canopy",
-        "Ruins"
+        "canopy"
       ]
     },
     {
       "id": 3,
       "label": "Intel Item 3",
       "keyPhrases": [
-        "05:45 AM",
-        "Drone"
+        "mapping"
       ]
     },
     {
       "id": 4,
       "label": "Intel Item 4",
       "keyPhrases": [
-        "carbon-fiber",
-        "weather-sealed",
-        "Outpost-6"
+        "outpost"
       ]
     },
     {
       "id": 5,
       "label": "Intel Item 5",
       "keyPhrases": [
-        "2740",
-        "PIN"
+        "recharge"
       ]
     },
     {
       "id": 6,
       "label": "Intel Item 6",
       "keyPhrases": [
-        "Ecologist",
-        "Silva"
+        "silva"
       ]
     },
     {
       "id": 7,
       "label": "Intel Item 7",
       "keyPhrases": [
-        "High-frequency",
-        "Channel-9"
+        "channel"
       ]
     },
     {
       "id": 8,
       "label": "Intel Item 8",
       "keyPhrases": [
-        "rapid-response",
-        "Drone",
-        "Jaguar"
+        "jaguar"
       ]
     },
     {
       "id": 9,
       "label": "Intel Item 9",
       "keyPhrases": [
-        "emerald band",
-        "reflective emerald band"
+        "band"
       ]
     },
     {
       "id": 10,
       "label": "Intel Item 10",
       "keyPhrases": [
-        "Operation",
-        "Canopy"
+        "jungle"
       ]
     },
     {
       "id": 11,
       "label": "Intel Item 11",
       "keyPhrases": [
-        "Micro-drone",
-        "Quadrant-J"
+        "quadrant"
       ]
     },
     {
       "id": 12,
       "label": "Intel Item 12",
       "keyPhrases": [
-        "38 footage",
-        "38"
+        "footage"
       ]
     },
     {
       "id": 13,
       "label": "Intel Item 13",
       "keyPhrases": [
-        "Field",
-        "Tracker",
-        "Diego"
+        "diego"
       ]
     },
     {
       "id": 14,
       "label": "Intel Item 14",
       "keyPhrases": [
-        "mossy bronze",
         "bronze"
       ]
     },
@@ -989,7 +863,7 @@ export const SERVER_LSTM_RUBRICS: Record<string, ServerFactRubric[]> = {
       "id": 15,
       "label": "Intel Item 15",
       "keyPhrases": [
-        "Flare-44"
+        "flare"
       ]
     }
   ],
@@ -998,70 +872,62 @@ export const SERVER_LSTM_RUBRICS: Record<string, ServerFactRubric[]> = {
       "id": 1,
       "label": "Intel Item 1",
       "keyPhrases": [
-        "Sky-Citadel",
-        "Sky-"
+        "citadel"
       ]
     },
     {
       "id": 2,
       "label": "Intel Item 2",
       "keyPhrases": [
-        "Cloud",
-        "Reach"
+        "cloud"
       ]
     },
     {
       "id": 3,
       "label": "Intel Item 3",
       "keyPhrases": [
-        "07:10 PM"
+        "ritual"
       ]
     },
     {
       "id": 4,
       "label": "Intel Item 4",
       "keyPhrases": [
-        "Tower-5",
-        "Ancient"
+        "tower"
       ]
     },
     {
       "id": 5,
       "label": "Intel Item 5",
       "keyPhrases": [
-        "8301"
+        "rune"
       ]
     },
     {
       "id": 6,
       "label": "Intel Item 6",
       "keyPhrases": [
-        "anti-gravity",
-        "Archmage Theron",
-        "Theron"
+        "theron"
       ]
     },
     {
       "id": 7,
       "label": "Intel Item 7",
       "keyPhrases": [
-        "long-range",
-        "Telepath-11"
+        "telepath"
       ]
     },
     {
       "id": 8,
       "label": "Intel Item 8",
       "keyPhrases": [
-        "Skiff",
-        "Falcon"
+        "falcon"
       ]
     },
     {
       "id": 9,
       "label": "Intel Item 9",
       "keyPhrases": [
-        "azure ribbon",
         "ribbon"
       ]
     },
@@ -1069,40 +935,34 @@ export const SERVER_LSTM_RUBRICS: Record<string, ServerFactRubric[]> = {
       "id": 10,
       "label": "Intel Item 10",
       "keyPhrases": [
-        "Ritual",
-        "Aether"
+        "aether"
       ]
     },
     {
       "id": 11,
       "label": "Intel Item 11",
       "keyPhrases": [
-        "Bastion-X",
-        "Arcane"
+        "bastion"
       ]
     },
     {
       "id": 12,
       "label": "Intel Item 12",
       "keyPhrases": [
-        "21 scrolls",
-        "21"
+        "scrolls"
       ]
     },
     {
       "id": 13,
       "label": "Intel Item 13",
       "keyPhrases": [
-        "Defense",
-        "Guardian",
-        "Cormac"
+        "cormac"
       ]
     },
     {
       "id": 14,
       "label": "Intel Item 14",
       "keyPhrases": [
-        "gilded sapphire",
         "sapphire"
       ]
     },
@@ -1110,7 +970,7 @@ export const SERVER_LSTM_RUBRICS: Record<string, ServerFactRubric[]> = {
       "id": 15,
       "label": "Intel Item 15",
       "keyPhrases": [
-        "Ward-90"
+        "ward"
       ]
     }
   ],
@@ -1119,72 +979,62 @@ export const SERVER_LSTM_RUBRICS: Record<string, ServerFactRubric[]> = {
       "id": 1,
       "label": "Intel Item 1",
       "keyPhrases": [
-        "ice-sheet",
-        "Glacier-Core"
+        "glacier"
       ]
     },
     {
       "id": 2,
       "label": "Intel Item 2",
       "keyPhrases": [
-        "100-knot",
-        "Vostok Trench"
+        "vostok"
       ]
     },
     {
       "id": 3,
       "label": "Intel Item 3",
       "keyPhrases": [
-        "two-million",
-        "year-old",
-        "02:25 AM"
+        "extraction"
       ]
     },
     {
       "id": 4,
       "label": "Intel Item 4",
       "keyPhrases": [
-        "High-torque",
-        "Shelter-8"
+        "shelter"
       ]
     },
     {
       "id": 5,
       "label": "Intel Item 5",
       "keyPhrases": [
-        "sub-zero",
-        "1492"
+        "archive"
       ]
     },
     {
       "id": 6,
       "label": "Intel Item 6",
       "keyPhrases": [
-        "Glaciologist Nansen",
-        "Nansen"
+        "nansen"
       ]
     },
     {
       "id": 7,
       "label": "Intel Item 7",
       "keyPhrases": [
-        "ultra-high",
-        "UHF-27"
+        "antenna"
       ]
     },
     {
       "id": 8,
       "label": "Intel Item 8",
       "keyPhrases": [
-        "Snowcat",
-        "Blizzard"
+        "blizzard"
       ]
     },
     {
       "id": 9,
       "label": "Intel Item 9",
       "keyPhrases": [
-        "orange parka",
         "parka"
       ]
     },
@@ -1192,47 +1042,42 @@ export const SERVER_LSTM_RUBRICS: Record<string, ServerFactRubric[]> = {
       "id": 10,
       "label": "Intel Item 10",
       "keyPhrases": [
-        "Expedition",
-        "Polaris"
+        "polaris"
       ]
     },
     {
       "id": 11,
       "label": "Intel Item 11",
       "keyPhrases": [
-        "Ice-penetrating",
-        "Sector-S"
+        "sector"
       ]
     },
     {
       "id": 12,
       "label": "Intel Item 12",
       "keyPhrases": [
-        "47 samples",
-        "47"
+        "samples"
       ]
     },
     {
       "id": 13,
       "label": "Intel Item 13",
       "keyPhrases": [
-        "Dr. Larsen",
-        "Larsen"
+        "larsen"
       ]
     },
     {
       "id": 14,
       "label": "Intel Item 14",
       "keyPhrases": [
-        "frosted cobalt",
-        "cobalt hue"
+        "paleoclimate"
       ]
     },
     {
       "id": 15,
       "label": "Intel Item 15",
       "keyPhrases": [
-        "SOS-11"
+        "mayday"
       ]
     }
   ],
@@ -1241,119 +1086,105 @@ export const SERVER_LSTM_RUBRICS: Record<string, ServerFactRubric[]> = {
       "id": 1,
       "label": "Intel Item 1",
       "keyPhrases": [
-        "Ronin-Mech",
-        "Ronin-"
+        "ronin"
       ]
     },
     {
       "id": 2,
       "label": "Intel Item 2",
       "keyPhrases": [
-        "Pagoda",
-        "Bridge"
+        "gorge"
       ]
     },
     {
       "id": 3,
       "label": "Intel Item 3",
       "keyPhrases": [
-        "high-frequency",
-        "11:15 PM"
+        "patrol"
       ]
     },
     {
       "id": 4,
       "label": "Intel Item 4",
       "keyPhrases": [
-        "Dojo-3",
-        "Spare"
+        "armory"
       ]
     },
     {
       "id": 5,
       "label": "Intel Item 5",
       "keyPhrases": [
-        "7734"
+        "cipher"
       ]
     },
     {
       "id": 6,
       "label": "Intel Item 6",
       "keyPhrases": [
-        "Sensei",
-        "Kenji"
+        "kenshin"
       ]
     },
     {
       "id": 7,
       "label": "Intel Item 7",
       "keyPhrases": [
-        "Freq-40",
-        "Encrypted"
+        "band"
       ]
     },
     {
       "id": 8,
       "label": "Intel Item 8",
       "keyPhrases": [
-        "rapid-deployment",
-        "Hover-Shuttle"
+        "cruiser"
       ]
     },
     {
       "id": 9,
       "label": "Intel Item 9",
       "keyPhrases": [
-        "black sash",
-        "sash"
+        "medallion"
       ]
     },
     {
       "id": 10,
       "label": "Intel Item 10",
       "keyPhrases": [
-        "Protocol",
-        "Shogunate"
+        "shogunate"
       ]
     },
     {
       "id": 11,
       "label": "Intel Item 11",
       "keyPhrases": [
-        "Gate-H",
-        "Infrared"
+        "bastion"
       ]
     },
     {
       "id": 12,
       "label": "Intel Item 12",
       "keyPhrases": [
-        "29 blueprints",
-        "29"
+        "diagnostics"
       ]
     },
     {
       "id": 13,
       "label": "Intel Item 13",
       "keyPhrases": [
-        "Command",
-        "Samurai",
-        "Ren"
+        "hanzo"
       ]
     },
     {
       "id": 14,
       "label": "Intel Item 14",
       "keyPhrases": [
-        "crimson lacquer",
-        "lacquer"
+        "platinum"
       ]
     },
     {
       "id": 15,
       "label": "Intel Item 15",
       "keyPhrases": [
-        "Alarm-01"
+        "alarm"
       ]
     }
   ],
@@ -1362,114 +1193,97 @@ export const SERVER_LSTM_RUBRICS: Record<string, ServerFactRubric[]> = {
       "id": 1,
       "label": "Intel Item 1",
       "keyPhrases": [
-        "Magma-Tap",
-        "Geothermal"
+        "magma"
       ]
     },
     {
       "id": 2,
       "label": "Intel Item 2",
       "keyPhrases": [
-        "Caldera Rim",
-        "Caldera",
-        "Rim"
+        "caldera"
       ]
     },
     {
       "id": 3,
       "label": "Intel Item 3",
       "keyPhrases": [
-        "high-pressure",
-        "09:40 AM"
+        "pressure"
       ]
     },
     {
       "id": 4,
       "label": "Intel Item 4",
       "keyPhrases": [
-        "Refinery-7",
-        "Heavy"
+        "refinery"
       ]
     },
     {
       "id": 5,
       "label": "Intel Item 5",
       "keyPhrases": [
-        "6652"
+        "valve"
       ]
     },
     {
       "id": 6,
       "label": "Intel Item 6",
       "keyPhrases": [
-        "Metallurgist",
-        "Vulcan"
+        "vulcan"
       ]
     },
     {
       "id": 7,
       "label": "Intel Item 7",
       "keyPhrases": [
-        "high-gain",
-        "Pipe-13"
+        "radio"
       ]
     },
     {
       "id": 8,
       "label": "Intel Item 8",
       "keyPhrases": [
-        "heat-resistant",
-        "Transporter",
-        "Magma"
+        "crawler"
       ]
     },
     {
       "id": 9,
       "label": "Intel Item 9",
       "keyPhrases": [
-        "charred scarf",
-        "fireproof charred scarf"
+        "scarf"
       ]
     },
     {
       "id": 10,
       "label": "Intel Item 10",
       "keyPhrases": [
-        "maximum-output",
-        "Project",
-        "Inferno"
+        "inferno"
       ]
     },
     {
       "id": 11,
       "label": "Intel Item 11",
       "keyPhrases": [
-        "Valve-V",
-        "Plant"
+        "conduit"
       ]
     },
     {
       "id": 12,
       "label": "Intel Item 12",
       "keyPhrases": [
-        "35 gauges",
-        "35"
+        "gauges"
       ]
     },
     {
       "id": 13,
       "label": "Intel Item 13",
       "keyPhrases": [
-        "On-site",
-        "Inspector",
-        "Kahn"
+        "magnus"
       ]
     },
     {
       "id": 14,
       "label": "Intel Item 14",
       "keyPhrases": [
-        "scorched obsidian",
         "obsidian"
       ]
     },
@@ -1477,7 +1291,7 @@ export const SERVER_LSTM_RUBRICS: Record<string, ServerFactRubric[]> = {
       "id": 15,
       "label": "Intel Item 15",
       "keyPhrases": [
-        "Purge-99"
+        "purge"
       ]
     }
   ],
@@ -1486,113 +1300,97 @@ export const SERVER_LSTM_RUBRICS: Record<string, ServerFactRubric[]> = {
       "id": 1,
       "label": "Intel Item 1",
       "keyPhrases": [
-        "Lunar-Gantry",
-        "Lunar"
+        "gantry"
       ]
     },
     {
       "id": 2,
       "label": "Intel Item 2",
       "keyPhrases": [
-        "Tranquility",
-        "Crater"
+        "crater"
       ]
     },
     {
       "id": 3,
       "label": "Intel Item 3",
       "keyPhrases": [
-        "04:05 PM",
-        "Liquid"
+        "ignition"
       ]
     },
     {
       "id": 4,
       "label": "Intel Item 4",
       "keyPhrases": [
-        "Hangar-1",
-        "Spare"
+        "hangar"
       ]
     },
     {
       "id": 5,
       "label": "Intel Item 5",
       "keyPhrases": [
-        "3820"
+        "rotary"
       ]
     },
     {
       "id": 6,
       "label": "Intel Item 6",
       "keyPhrases": [
-        "trans-Earth",
-        "Director Aldrin",
-        "Aldrin"
+        "aldrin"
       ]
     },
     {
       "id": 7,
       "label": "Intel Item 7",
       "keyPhrases": [
-        "Ground-to",
-        "VHF-08"
+        "frequency"
       ]
     },
     {
       "id": 8,
       "label": "Intel Item 8",
       "keyPhrases": [
-        "balloon-tired",
-        "Rover Apollo"
+        "apollo"
       ]
     },
     {
       "id": 9,
       "label": "Intel Item 9",
       "keyPhrases": [
-        "silver patch",
-        "retro-reflective silver patch"
+        "patch"
       ]
     },
     {
       "id": 10,
       "label": "Intel Item 10",
       "keyPhrases": [
-        "Mission",
-        "Selenology"
+        "selenology"
       ]
     },
     {
       "id": 11,
       "label": "Intel Item 11",
       "keyPhrases": [
-        "Trench-L",
-        "Seismic"
+        "trench"
       ]
     },
     {
       "id": 12,
       "label": "Intel Item 12",
       "keyPhrases": [
-        "punch-card",
-        "14 transcripts",
-        "14"
+        "transcripts"
       ]
     },
     {
       "id": 13,
       "label": "Intel Item 13",
       "keyPhrases": [
-        "Chief",
-        "Astronaut",
-        "Gordon"
+        "gordon"
       ]
     },
     {
       "id": 14,
       "label": "Intel Item 14",
       "keyPhrases": [
-        "brushed steel",
         "steel"
       ]
     },
@@ -1600,7 +1398,7 @@ export const SERVER_LSTM_RUBRICS: Record<string, ServerFactRubric[]> = {
       "id": 15,
       "label": "Intel Item 15",
       "keyPhrases": [
-        "Mayday-22"
+        "siren"
       ]
     }
   ],
@@ -1609,119 +1407,105 @@ export const SERVER_LSTM_RUBRICS: Record<string, ServerFactRubric[]> = {
       "id": 1,
       "label": "Intel Item 1",
       "keyPhrases": [
-        "Eden-High",
-        "Rooftop"
+        "colony"
       ]
     },
     {
       "id": 2,
       "label": "Intel Item 2",
       "keyPhrases": [
-        "Metro Summit",
-        "Metro",
-        "Summit"
+        "summit"
       ]
     },
     {
       "id": 3,
       "label": "Intel Item 3",
       "keyPhrases": [
-        "12:50 PM"
+        "watering"
       ]
     },
     {
       "id": 4,
       "label": "Intel Item 4",
       "keyPhrases": [
-        "Greenhouse-2",
-        "Salvaged"
+        "greenhouse"
       ]
     },
     {
       "id": 5,
       "label": "Intel Item 5",
       "keyPhrases": [
-        "8014"
+        "pantry"
       ]
     },
     {
       "id": 6,
       "label": "Intel Item 6",
       "keyPhrases": [
-        "Herbalist",
-        "Maya"
+        "maya"
       ]
     },
     {
       "id": 7,
       "label": "Intel Item 7",
       "keyPhrases": [
-        "walkie-talkie",
-        "CB-15"
+        "citizen"
       ]
     },
     {
       "id": 8,
       "label": "Intel Item 8",
       "keyPhrases": [
-        "bicycle-powered",
-        "Pulley-Crane"
+        "pulley"
       ]
     },
     {
       "id": 9,
       "label": "Intel Item 9",
       "keyPhrases": [
-        "blue denim patch",
-        "denim patch"
+        "denim"
       ]
     },
     {
       "id": 10,
       "label": "Intel Item 10",
       "keyPhrases": [
-        "mutual-aid",
-        "Community Solaris"
+        "solaris"
       ]
     },
     {
       "id": 11,
       "label": "Intel Item 11",
       "keyPhrases": [
-        "tin-blade",
-        "Parapet-W"
+        "parapet"
       ]
     },
     {
       "id": 12,
       "label": "Intel Item 12",
       "keyPhrases": [
-        "26 journals",
-        "26"
+        "journals"
       ]
     },
     {
       "id": 13,
       "label": "Intel Item 13",
       "keyPhrases": [
-        "Perimeter",
-        "Scavenger",
-        "Jonas"
+        "jonas"
       ]
     },
     {
       "id": 14,
       "label": "Intel Item 14",
       "keyPhrases": [
-        "rusted tin",
-        "tin"
+        "rusted"
       ]
     },
     {
       "id": 15,
       "label": "Intel Item 15",
       "keyPhrases": [
-        "Beacon-40"
+        "beacon"
       ]
     }
   ],
@@ -1730,121 +1514,105 @@ export const SERVER_LSTM_RUBRICS: Record<string, ServerFactRubric[]> = {
       "id": 1,
       "label": "Intel Item 1",
       "keyPhrases": [
-        "deep-space",
-        "Quantum-Core"
+        "quantum"
       ]
     },
     {
       "id": 2,
       "label": "Intel Item 2",
       "keyPhrases": [
-        "Nebula Cluster",
-        "Nebula",
-        "Cluster"
+        "nebula"
       ]
     },
     {
       "id": 3,
       "label": "Intel Item 3",
       "keyPhrases": [
-        "sub-kelvin",
-        "03:30 AM"
+        "cooling"
       ]
     },
     {
       "id": 4,
       "label": "Intel Item 4",
       "keyPhrases": [
-        "High-purity",
-        "Bay-7"
+        "chamber"
       ]
     },
     {
       "id": 5,
       "label": "Intel Item 5",
       "keyPhrases": [
-        "9901"
+        "override"
       ]
     },
     {
       "id": 6,
       "label": "Intel Item 6",
       "keyPhrases": [
-        "Physicist Heisenberg",
-        "Heisenberg"
+        "heisenberg"
       ]
     },
     {
       "id": 7,
       "label": "Intel Item 7",
       "keyPhrases": [
-        "Microwave-12",
-        "Direct"
+        "microwave"
       ]
     },
     {
       "id": 8,
       "label": "Intel Item 8",
       "keyPhrases": [
-        "deep-space",
-        "Probe",
-        "Voyager"
+        "voyager"
       ]
     },
     {
       "id": 9,
       "label": "Intel Item 9",
       "keyPhrases": [
-        "violet cable wrap",
-        "cable wrap"
+        "wrap"
       ]
     },
     {
       "id": 10,
       "label": "Intel Item 10",
       "keyPhrases": [
-        "Protocol Entanglement",
-        "Protocol",
-        "Entanglement"
+        "entanglement"
       ]
     },
     {
       "id": 11,
       "label": "Intel Item 11",
       "keyPhrases": [
-        "Manifold-Q",
-        "Telemetry"
+        "manifold"
       ]
     },
     {
       "id": 12,
       "label": "Intel Item 12",
       "keyPhrases": [
-        "64 states",
-        "64"
+        "states"
       ]
     },
     {
       "id": 13,
       "label": "Intel Item 13",
       "keyPhrases": [
-        "Operator Dirac",
-        "Dirac"
+        "dirac"
       ]
     },
     {
       "id": 14,
       "label": "Intel Item 14",
       "keyPhrases": [
-        "palladium gold",
-        "gold"
+        "palladium"
       ]
     },
     {
       "id": 15,
       "label": "Intel Item 15",
       "keyPhrases": [
-        "Reboot-88"
+        "reboot"
       ]
     }
   ]

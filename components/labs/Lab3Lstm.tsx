@@ -98,20 +98,24 @@ export default function Lab3Lstm({
 
       // Check overflow
       if (data.isOverflowed) {
-        setIsTerminated(true);
-        setTerminationReason(
+        await evaluateFinalBuffer(
+          newCombinedText,
+          true,
+          updatedHistory,
           data.overflowReason ||
             `💥 MEMORY OVERFLOW: Active buffer reached ${newCombinedText.length} bytes (Strict Limit: ${MAX_BUFFER_CHARS} bytes). Recurrent cell collapsed!`
         );
-        await evaluateFinalBuffer(newCombinedText, true, updatedHistory);
         return;
       }
 
       // Check completion
       if (turn >= 15) {
-        setIsTerminated(true);
-        setTerminationReason("✅ ALL 15 INTEL ITEMS ENCODED: Memory capacity preserved under limit. Auto-evaluating.");
-        await evaluateFinalBuffer(newCombinedText, false, updatedHistory);
+        await evaluateFinalBuffer(
+          newCombinedText,
+          false,
+          updatedHistory,
+          "✅ ALL 15 INTEL ITEMS ENCODED: Memory capacity preserved under limit. Evaluation complete."
+        );
         return;
       }
 
@@ -121,7 +125,12 @@ export default function Lab3Lstm({
     }
   };
 
-  const evaluateFinalBuffer = async (text: string, terminatedEarly: boolean, historyToSubmit?: Array<{ turn: number; input: string }>) => {
+  const evaluateFinalBuffer = async (
+    text: string,
+    terminatedEarly: boolean,
+    historyToSubmit?: Array<{ turn: number; input: string }>,
+    reasonMessage?: string
+  ) => {
     setIsEvaluating(true);
     try {
       const activeToken =
@@ -151,11 +160,23 @@ export default function Lab3Lstm({
 
       const data = await res.json();
       if (data.success) {
+        // FIRST calculate the scores and update results, THEN set termination and show results
         setEvalResult(data);
+        setIsTerminated(true);
+        setTerminationReason(
+          reasonMessage ||
+            data.message ||
+            (terminatedEarly ? "Memory overflow occurred." : "All 15 facts evaluated.")
+        );
         onAttemptCompleted();
+      } else {
+        setIsTerminated(true);
+        setTerminationReason(data.error || "Evaluation failed.");
       }
     } catch (e) {
       console.error("Evaluation error:", e);
+      setIsTerminated(true);
+      setTerminationReason("Network error during evaluation.");
     } finally {
       setIsEvaluating(false);
     }
@@ -198,7 +219,9 @@ export default function Lab3Lstm({
         <div className="flex items-center gap-4 text-xs font-mono">
           <div className="bg-slate-950 border border-slate-800 px-3 py-1.5 rounded-xl">
             <span className="text-slate-400">Personal Best: </span>
-            <span className="text-emerald-400 font-bold">{bestScore} / 100</span>
+            <span className="text-emerald-400 font-bold">
+              {Math.max(bestScore, evalResult?.personalBest ?? evalResult?.score ?? 0)} / 100
+            </span>
           </div>
           <div className="bg-slate-950 border border-slate-800 px-3 py-1.5 rounded-xl text-slate-400">
             Attempts: <span className="text-white font-bold">{attempts}</span>
@@ -216,8 +239,8 @@ export default function Lab3Lstm({
           <span className="text-emerald-400 font-bold">Capacity Cap: {MAX_BUFFER_CHARS} Bytes</span>
         </div>
         <p className="text-slate-400 leading-relaxed font-sans text-xs">
-          You are given <strong>15 long verbose intel reports</strong> unique to your mission. For each turn, identify the essential information and insert your distilled encoding into the finite memory cell. 
-          <strong> Beware:</strong> With <em>every prompt submission</em>, all previously stored items experience <strong>forget gate decay</strong> (recurrent hidden state compression). If your total memory buffer exceeds <strong className="text-red-400 font-mono">{MAX_BUFFER_CHARS} characters</strong> at ANY moment, the session <strong>terminates immediately</strong> and only surviving facts are scored.
+          You are given <strong>15 verbose intel reports</strong> unique to your mission with zero punctuation. For each turn, identify the single <strong>CAPITALIZED</strong> word in the report and store it in your memory cell.
+          <strong> Beware:</strong> With <em>every prompt submission</em>, all previously stored lines experience <strong>recurrent forget gate decay</strong> (the longest non-target word is removed first from every line, while your target word has last priority). If your total memory buffer exceeds <strong className="text-red-400 font-mono">{MAX_BUFFER_CHARS} characters</strong> at ANY moment, the session <strong>terminates immediately</strong> and only surviving facts are scored.
         </p>
       </div>
 
@@ -325,18 +348,28 @@ export default function Lab3Lstm({
             </div>
 
             <div className="text-[11px] text-slate-400 font-sans">
-              Extract and distill the key information from above. Type your formatted phrase below and commit to trigger the next recurrent step.
+              Find the single <strong className="text-cyan-300">CAPITALIZED</strong> word in the report above. Enter it into the memory cell below.
             </div>
 
             <AntiAiGuardNotice locationTag="Memory Intel Report" compact={true} />
           </div>
 
-          {/* Form */}
-          {!isTerminated ? (
+          {/* Form / Evaluation Loading / Termination State */}
+          {isEvaluating ? (
+            <div className="p-5 bg-slate-950/90 border border-cyan-500/40 rounded-2xl space-y-3 font-mono text-center shadow-lg shadow-cyan-950/20">
+              <div className="flex items-center justify-center gap-2 text-cyan-400 font-bold text-xs">
+                <RefreshCw className="w-4 h-4 animate-spin text-cyan-400" />
+                <span>Evaluating Recurrent Memory State & Calculating Scores...</span>
+              </div>
+              <div className="text-[11px] text-slate-400 font-sans">
+                Verifying forget gate retention across all 15 turns and computing final score...
+              </div>
+            </div>
+          ) : !isTerminated ? (
             <form onSubmit={handlePromptSubmit} className="space-y-2 font-mono">
               <input
                 type="text"
-                placeholder="Type your distilled point to store into memory..."
+                placeholder="Type the single CAPITALIZED word from above (e.g. TRENCH)..."
                 value={currentInput}
                 onChange={(e) => setCurrentInput(e.target.value)}
                 onPaste={(e) => {
@@ -380,11 +413,15 @@ export default function Lab3Lstm({
           <div>
             <div className="flex justify-between items-center mb-2.5">
               <span className="text-slate-300 font-bold">15 Intel Items Survival Matrix:</span>
-              {evalResult && (
+              {isEvaluating ? (
+                <span className="text-cyan-400 font-bold flex items-center gap-1.5 text-[11px] animate-pulse">
+                  <RefreshCw className="w-3.5 h-3.5 animate-spin" /> Calculating Scores...
+                </span>
+              ) : evalResult ? (
                 <span className="text-emerald-400 font-bold">
                   {evalResult.survivedCount} / 15 Survived ({evalResult.score} Pts)
                 </span>
-              )}
+              ) : null}
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 max-h-72 overflow-y-auto pr-1">
@@ -428,7 +465,9 @@ export default function Lab3Lstm({
           {evalResult && (
             <div className="pt-2 border-t border-slate-800 text-[11px] text-slate-400 flex justify-between items-center">
               <span>Personal Best Retained:</span>
-              <span className="text-emerald-400 font-bold">{bestScore} / 100</span>
+              <span className="text-emerald-400 font-bold">
+                {Math.max(bestScore, evalResult.personalBest ?? evalResult.score ?? 0)} / 100
+              </span>
             </div>
           )}
         </div>
