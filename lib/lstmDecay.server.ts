@@ -145,9 +145,9 @@ export function checkContextPollution(
  * Decays a single memory line by removing one word:
  * - Last priority for removal is the actual target word that needs to be stored.
  * - Apart from the target word, removes the longest word first.
- * - If words.length <= 1, keeps the line so distilled items persist in the recurrent cell.
+ * - If only 1 word remains in the line, it is removed (every turn, every line in the space must delete something).
  */
-export function decayLine(line: string, targetWord: string = ""): string {
+export function decayLine(line: string, targetWords: string[] | string = []): string {
   const words = line
     .toLowerCase()
     .replace(/[^\w\s]/g, "")
@@ -156,17 +156,39 @@ export function decayLine(line: string, targetWord: string = ""): string {
     .filter(Boolean);
 
   if (words.length <= 1) {
-    return words.join(" ");
+    // If only 1 word remains in this line, recurrent forget gate forces its deletion on this turn!
+    return "";
   }
 
-  const targetLower = targetWord.toLowerCase().replace(/[^\w]/g, "").trim();
+  // Normalize target words into a Set
+  const targetArray = Array.isArray(targetWords)
+    ? targetWords
+    : typeof targetWords === "string" && targetWords
+    ? [targetWords]
+    : [];
+
+  const targetSet = new Set(
+    targetArray.map((t) => t.toLowerCase().replace(/[^\w]/g, "").trim()).filter(Boolean)
+  );
+
+  // Check if a word matches target word (or minor typo of target word)
+  function isTargetWord(w: string): boolean {
+    if (targetSet.has(w)) return true;
+    for (const tw of targetSet) {
+      const maxDist = tw.length >= 6 ? 2 : 1;
+      if (Math.abs(w.length - tw.length) <= maxDist && levenshteinDistance(w, tw) <= maxDist) {
+        return true;
+      }
+    }
+    return false;
+  }
 
   // Find non-target words and find the longest one
   let longestIdx = -1;
   let maxLen = -1;
 
   for (let i = 0; i < words.length; i++) {
-    const isTarget = targetLower && words[i] === targetLower;
+    const isTarget = isTargetWord(words[i]);
     if (!isTarget) {
       if (words[i].length > maxLen) {
         maxLen = words[i].length;
@@ -175,7 +197,7 @@ export function decayLine(line: string, targetWord: string = ""): string {
     }
   }
 
-  // If no non-target word was found (all remaining words are the target word),
+  // If no non-target word was found (all remaining words are target words),
   // then and only then remove the longest among them
   if (longestIdx === -1) {
     for (let i = 0; i < words.length; i++) {
@@ -208,11 +230,11 @@ export function processRecurrentForgetStep(
   const targetWords = rubrics.map((r) => r.keyPhrases[0]?.toLowerCase() || "");
 
   // 1. Recurrent forget decay on all existing lines
-  // For every line in the space, remove the longest non-target word first (target word has last priority)
-  const decayedItems = existingItems.map((item, lineIdx) => {
-    const targetWord = targetWords[lineIdx] || "";
-    return decayLine(item, targetWord);
-  }).filter((it) => it.length > 0);
+  // For every line in the space, delete something: remove longest non-target word first (target word has last priority)
+  // If only 1 word remains in a line, it is deleted!
+  const decayedItems = existingItems
+    .map((item) => decayLine(item, targetWords))
+    .filter((it) => it.length > 0);
 
   // 2. Clean and lower the incoming item
   const cleanNew = newItem
@@ -222,7 +244,7 @@ export function processRecurrentForgetStep(
     .trim();
 
   // 3. Lower all remaining items and append new item
-  const updatedItems = [...decayedItems, cleanNew].map((it) =>
+  const updatedItems = (cleanNew.length > 0 ? [...decayedItems, cleanNew] : decayedItems).map((it) =>
     it.toLowerCase().replace(/[^\w\s]/g, "").replace(/\s+/g, " ").trim()
   );
 

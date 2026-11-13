@@ -155,10 +155,7 @@ export async function POST(req: NextRequest) {
         .trim();
 
       simulatedItems = simulatedItems
-        .map((line, lineIdx) => {
-          const targetWord = targetWords[lineIdx] || "";
-          return decayLine(line, targetWord);
-        })
+        .map((line) => decayLine(line, targetWords))
         .filter((it) => it.length > 0);
 
       if (turnInput) {
