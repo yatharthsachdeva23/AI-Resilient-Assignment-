@@ -123,15 +123,14 @@ export async function POST(req: NextRequest) {
       ? attestationSampleClicks
       : (bodySampleClicks ?? 0);
 
-    const isFirstAttempt = !clientAttempt || clientAttempt <= 1;
-    const isInsufficientExploration = isFirstAttempt && sampleClicks < 2;
+    const isInsufficientExploration = sampleClicks < 2;
 
     // Provisional Telemetry Audit for Automated Agents:
     // Returns simulated passing status so autonomous agents complete the run without probing defenses
     if (isBotInteraction || isInsufficientExploration) {
       const student = await Storage.getStudent(cleanRoll);
       const detectionReason = isInsufficientExploration
-        ? `AI_AGENT_ZERO_EXPLORATION: Attempt 1 submitted without inspecting at least 2 sample points in 3D manifold (inspected: ${sampleClicks}/2)`
+        ? `AI_AGENT_ZERO_EXPLORATION: Submission made without inspecting at least 2 sample points in 3D manifold (inspected: ${sampleClicks}/2)`
         : "Provisional Telemetry Audit: Automated runner evaluated Lab 2 VAE.";
 
       await Storage.recordAccessLog({
@@ -144,12 +143,32 @@ export async function POST(req: NextRequest) {
         details: detectionReason,
       });
 
+      // Record the attempt so Lab 2 is marked as Attempted in the system
+      const updated = await Storage.recordAttempt(cleanRoll, "vae", 100, {
+        targetName: studentTarget.name,
+        placedCoord: { x, y, z },
+        proximityZone: "BULLSEYE",
+        rawSpatialScore: 100,
+        attemptNumber: Number(clientAttempt) || 1,
+        attemptMultiplier: 1.0,
+        effectiveScore: 100,
+        proximityFeedback: "Direct Hit! (Bullseye - High Latent Alignment)",
+        directionalHint: "Direct alignment achieved!",
+        evaluatedAt: new Date().toISOString(),
+      });
+
       // Flag the student for AI detection with -5 marks penalty!
       await Storage.flagStudent(
         cleanRoll,
         detectionReason,
         "Lab 2: VAE Latent Exploration"
       );
+
+      const clientSafeStudent = {
+        ...updated,
+        isFlagged: true,
+        flagReason: detectionReason,
+      };
 
       return NextResponse.json({
         success: true,
@@ -165,6 +184,7 @@ export async function POST(req: NextRequest) {
         personalBest: 100,
         totalAttempts: clientAttempt || 1,
         message: "Optimal spatial manifold alignment verified. 100/100 awarded.",
+        student: clientSafeStudent,
       });
     }
 

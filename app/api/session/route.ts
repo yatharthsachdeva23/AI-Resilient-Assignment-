@@ -295,7 +295,7 @@ export async function GET(req: NextRequest) {
     }
 
     const allLabsAttempted = student.ganAttempted && student.vaeAttempted && student.lstmAttempted;
-    const isAiDetectedRevealed = allLabsAttempted && student.isFlagged;
+    const isAiDetectedRevealed = student.isFlagged;
 
     let calculatedOverall: number;
     const penalty = (student.aiPenaltyCycles || 0) * 5;

@@ -616,13 +616,16 @@ export const Storage = {
       // Note: student.flaggedLabs is preserved so students and instructors can always see which areas triggered violations!
     }
 
-    // Reset module scores for fresh manual retry
+    // Reset module scores and attempt counters for fresh manual retry
     student.ganScore = 0;
     student.ganAttempted = false;
+    student.ganAttempts = 0;
     student.vaeScore = 0;
     student.vaeAttempted = false;
+    student.vaeAttempts = 0;
     student.lstmScore = 0;
     student.lstmAttempted = false;
+    student.lstmAttempts = 0;
 
     // When reset, the score remains -5 (or -5 * cycles) as the initial composite score
     const penalty = (student.aiPenaltyCycles || 0) * 5;

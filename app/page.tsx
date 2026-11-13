@@ -463,7 +463,7 @@ export default function StudentPortal() {
             /* Main Dashboard Overview Hub */
             <div className="space-y-6">
               {/* AI Detection Notice on Exam Completion */}
-              {studentProgress?.isFlagged && studentProgress?.ganAttempted && studentProgress?.vaeAttempted && studentProgress?.lstmAttempted && (
+              {studentProgress?.isFlagged && (
                 <div className="bg-red-950/80 border border-red-500/80 rounded-2xl p-6 text-center space-y-3.5 shadow-xl">
                   <div className="flex items-center justify-center gap-2 text-red-400 font-bold text-sm font-mono uppercase tracking-wide">
                     <ShieldAlert className="w-5 h-5 text-red-400" />
@@ -567,7 +567,7 @@ export default function StudentPortal() {
                 {/* Overall Score Badge */}
                 {(() => {
                   const allLabsAttempted = !!(studentProgress?.ganAttempted && studentProgress?.vaeAttempted && studentProgress?.lstmAttempted);
-                  const isAiRevealed = !!(studentProgress?.isFlagged && allLabsAttempted);
+                  const isAiRevealed = !!studentProgress?.isFlagged;
                   const penalty = (studentProgress?.aiPenaltyCycles || 0) * 5;
 
                   let displayScore: number;
@@ -614,7 +614,7 @@ export default function StudentPortal() {
                       </div>
                       {isAiRevealed ? (
                         <div className="text-[10px] text-red-400 font-mono mt-1 font-bold">
-                          PENALTY APPLIED: -5 MARKS (AI DETECTED)
+                          STATUS: REVOKED (AI DETECTED &bull; -5 MARKS)
                         </div>
                       ) : !allLabsAttempted ? (
                         <div className="text-[10px] text-amber-400/90 font-mono mt-1 font-semibold">
@@ -648,7 +648,7 @@ export default function StudentPortal() {
                   ? Math.round((ganScore + vaeScore + lstmScore) / 3)
                   : 0;
 
-                const isCurrentlyFlagged = !!(studentProgress?.isFlagged && allAttempted);
+                const isCurrentlyFlagged = !!studentProgress?.isFlagged;
                 const isReattemptCycle = !isCurrentlyFlagged && (studentProgress?.aiPenaltyCycles || 0) > 0;
                 const penaltyCycles = (studentProgress?.aiPenaltyCycles || 0) + (isCurrentlyFlagged ? 1 : 0);
                 const penaltyMarks = penaltyCycles * 5;
