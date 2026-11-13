@@ -298,22 +298,19 @@ export async function GET(req: NextRequest) {
     const isAiDetectedRevealed = allLabsAttempted && student.isFlagged;
 
     let calculatedOverall: number;
+    const penalty = (student.aiPenaltyCycles || 0) * 5;
+
     if (isAiDetectedRevealed) {
       // The penalty attempt is purely marked as -5 only (not score - 5)!
-      const penalty = ((student.aiPenaltyCycles || 0) + 1) * 5;
+      const currentPenalty = ((student.aiPenaltyCycles || 0) + 1) * 5;
+      calculatedOverall = -currentPenalty;
+    } else if (!allLabsAttempted) {
+      // If other labs are not attempted yet, do not update composite score!
+      // Keep baseline penalty (-5) or 0 until every lab is done
       calculatedOverall = -penalty;
     } else {
-      // For next manual reattempts, composite score is (New Best Score - 5)
-      const attemptedScores = [];
-      if (student.ganAttempted) attemptedScores.push(student.ganScore);
-      if (student.vaeAttempted) attemptedScores.push(student.vaeScore);
-      if (student.lstmAttempted) attemptedScores.push(student.lstmScore);
-
-      const rawAverage = attemptedScores.length > 0
-        ? Math.round(attemptedScores.reduce((a, b) => a + b, 0) / (allLabsAttempted ? 3 : attemptedScores.length))
-        : 0;
-
-      const penalty = (student.aiPenaltyCycles || 0) * 5;
+      // All 3 labs completed: average across all 3 labs minus penalty
+      const rawAverage = Math.round((student.ganScore + student.vaeScore + student.lstmScore) / 3);
       calculatedOverall = rawAverage - penalty;
     }
 

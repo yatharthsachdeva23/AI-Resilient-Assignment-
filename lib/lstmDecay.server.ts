@@ -37,12 +37,32 @@ const COMMON_ENGLISH_WORDS = new Set([
 ]);
 
 function hasGibberishStructure(w: string): boolean {
-  if (/[bcdfghjklmnpqrstvwxz]{4,}/i.test(w)) return true;
-  if (w.length >= 4 && !/[aeiouy]/i.test(w)) return true;
-  if (/(.)\1{2,}/.test(w)) return true;
-  if (/[bcdfghjklmnpqrstvwxyz]{5,}/i.test(w)) return true;
-  if (w.length >= 6 && /^[asdfghjkl]+$/i.test(w)) return true;
-  if (w.length >= 6 && /^[qwertyuiop]+$/i.test(w) && !COMMON_ENGLISH_WORDS.has(w)) return true;
+  const word = w.toLowerCase().replace(/[^a-z]/g, "");
+  if (word.length <= 3) return false;
+
+  // 1. Consonant cluster >= 4 (without y) e.g. 'ftydfgh'
+  if (/[bcdfghjklmnpqrstvwxz]{4,}/i.test(word)) return true;
+
+  // 2. No vowels at all for length >= 4
+  if (word.length >= 4 && !/[aeiouy]/i.test(word)) return true;
+
+  // 3. Repeated identical letters >= 3 e.g. 'aaa'
+  if (/(.)\1{2,}/.test(word)) return true;
+
+  // 4. Middle-row QWERTY keyboard drumroll e.g. 'hyuftyhuyg', 'tydrfgyuouigy', 'hgyuftghugy'
+  const centerCluster = word.match(/[dfghrtyu]/g);
+  if (word.length >= 7 && centerCluster && centerCluster.length / word.length >= 0.85) {
+    if (/([fgh][fgh])|([tyu][tyu])|(yf)|(fy)|(yg)|(gy)|(hu)|(uh)|(ft)/i.test(word)) {
+      return true;
+    }
+  }
+
+  // 5. Homerow run e.g. 'asdfghjkl'
+  if (word.length >= 6 && /^[asdfghjkl]+$/i.test(word)) return true;
+
+  // 6. Top row run e.g. 'qwertyuiop'
+  if (word.length >= 6 && /^[qwertyuiop]+$/i.test(word) && !COMMON_ENGLISH_WORDS.has(word)) return true;
+
   return false;
 }
 
@@ -101,7 +121,6 @@ export function checkContextPollution(
 
   const reportWordSet = new Set(rawWordsList);
 
-  let unknownCount = 0;
   for (const w of words) {
     const legit = isLegitWord(w, reportWordSet);
     if (!legit) {
@@ -111,21 +130,7 @@ export function checkContextPollution(
           reason: `Random keyboard-mashing / gibberish sequence detected ("${w}").`,
         };
       }
-      unknownCount++;
     }
-  }
-
-  if (words.length >= 2 && unknownCount / words.length > 0.4) {
-    return {
-      isPollution: true,
-      reason: "Excessive unverified padding tokens not found in the intelligence report.",
-    };
-  }
-  if (words.length === 1 && unknownCount === 1) {
-    return {
-      isPollution: true,
-      reason: `Unrecognized token "${words[0]}" not found in the mission intelligence report.`,
-    };
   }
 
   return { isPollution: false };

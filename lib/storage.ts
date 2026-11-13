@@ -576,19 +576,18 @@ export const Storage = {
       const penalty = ((student.aiPenaltyCycles || 0) + 1) * 5;
       student.overallScore = -penalty; // Purely -5 only!
     } else {
-      // For next manual reattempts, composite score is (New Best Score - 5)
-      const attemptedScores = [];
-      if (student.ganAttempted) attemptedScores.push(student.ganScore);
-      if (student.vaeAttempted) attemptedScores.push(student.vaeScore);
-      if (student.lstmAttempted) attemptedScores.push(student.lstmScore);
-
       const allAttempted = student.ganAttempted && student.vaeAttempted && student.lstmAttempted;
-      const rawAverage = attemptedScores.length > 0
-        ? Math.round(attemptedScores.reduce((a, b) => a + b, 0) / (allAttempted ? 3 : attemptedScores.length))
-        : 0;
-
       const penalty = (student.aiPenaltyCycles || 0) * 5;
-      student.overallScore = rawAverage - penalty;
+
+      if (!allAttempted) {
+        // Only update composite score after EVERY lab is done!
+        // While other labs are not attempted, score remains at baseline penalty (-5) or 0
+        student.overallScore = -penalty;
+      } else {
+        // All 3 labs completed: average across all 3 labs minus penalty
+        const rawAverage = Math.round((student.ganScore + student.vaeScore + student.lstmScore) / 3);
+        student.overallScore = rawAverage - penalty;
+      }
     }
 
     if (redis) {

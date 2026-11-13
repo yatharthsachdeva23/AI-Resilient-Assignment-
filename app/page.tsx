@@ -566,10 +566,25 @@ export default function StudentPortal() {
 
                 {/* Overall Score Badge */}
                 {(() => {
-                  const isAiRevealed = !!(studentProgress?.isFlagged && studentProgress?.ganAttempted && studentProgress?.vaeAttempted && studentProgress?.lstmAttempted);
-                  const displayScore = isAiRevealed
-                    ? -(((studentProgress?.aiPenaltyCycles || 0) + 1) * 5)
-                    : (studentProgress?.overallScore ?? 0);
+                  const allLabsAttempted = !!(studentProgress?.ganAttempted && studentProgress?.vaeAttempted && studentProgress?.lstmAttempted);
+                  const isAiRevealed = !!(studentProgress?.isFlagged && allLabsAttempted);
+                  const penalty = (studentProgress?.aiPenaltyCycles || 0) * 5;
+
+                  let displayScore: number;
+                  if (isAiRevealed) {
+                    displayScore = -(((studentProgress?.aiPenaltyCycles || 0) + 1) * 5);
+                  } else if (!allLabsAttempted) {
+                    // While other labs are not attempted, score remains at baseline penalty (-5) or 0
+                    displayScore = -penalty;
+                  } else {
+                    displayScore = studentProgress?.overallScore ?? 0;
+                  }
+
+                  const attemptedCount = [
+                    studentProgress?.ganAttempted,
+                    studentProgress?.vaeAttempted,
+                    studentProgress?.lstmAttempted,
+                  ].filter(Boolean).length;
 
                   return (
                     <div className="bg-slate-950 border border-slate-800 px-6 py-4 rounded-2xl text-center min-w-[220px] shadow-inner relative">
@@ -601,12 +616,16 @@ export default function StudentPortal() {
                         <div className="text-[10px] text-red-400 font-mono mt-1 font-bold">
                           PENALTY APPLIED: -5 MARKS (AI DETECTED)
                         </div>
+                      ) : !allLabsAttempted ? (
+                        <div className="text-[10px] text-amber-400/90 font-mono mt-1 font-semibold">
+                          In Progress ({attemptedCount} of 3 Labs Done)
+                        </div>
                       ) : (studentProgress?.aiPenaltyCycles || 0) > 0 ? (
                         <div className="text-[10px] text-red-400 font-mono mt-1 font-bold">
                           Penalty Applied: -{(studentProgress?.aiPenaltyCycles || 0) * 5} Marks
                         </div>
                       ) : (
-                        <div className="text-[10px] text-slate-500 font-mono mt-1">Average across best attempts</div>
+                        <div className="text-[10px] text-slate-500 font-mono mt-1">Average across all 3 labs</div>
                       )}
                     </div>
                   );
@@ -625,8 +644,8 @@ export default function StudentPortal() {
                 const attemptedCount = [ganAttempted, vaeAttempted, lstmAttempted].filter(Boolean).length;
                 const allAttempted = ganAttempted && vaeAttempted && lstmAttempted;
 
-                const rawAverage = attemptedCount > 0
-                  ? Math.round((ganScore + vaeScore + lstmScore) / (allAttempted ? 3 : attemptedCount))
+                const rawAverage = allAttempted
+                  ? Math.round((ganScore + vaeScore + lstmScore) / 3)
                   : 0;
 
                 const isCurrentlyFlagged = !!(studentProgress?.isFlagged && allAttempted);
@@ -641,10 +660,13 @@ export default function StudentPortal() {
                   // Violating attempt is scored purely as -5 only (marks revoked)
                   finalScore = -penaltyMarks;
                   formulaExplanation = `Flagged Attempt Score: Purely -${penaltyMarks} Marks (Module credits revoked)`;
+                } else if (!allAttempted) {
+                  finalScore = -((studentProgress?.aiPenaltyCycles || 0) * 5);
+                  formulaExplanation = `Assessment In Progress: ${attemptedCount} of 3 labs done. Final score updates after every lab is done.`;
                 } else if (isReattemptCycle) {
                   // Reattempts scored as (New Best Score - 5)
                   finalScore = rawAverage - penaltyMarks;
-                  formulaExplanation = `Re-attempt Formula: Base (${rawAverage}) - Deduction (${penaltyMarks})`;
+                  formulaExplanation = `Re-attempt Formula: Base Average (${rawAverage}) - Deduction (${penaltyMarks})`;
                 } else {
                   finalScore = rawAverage;
                   formulaExplanation = `Standard Formula: Average of 3 modules (${rawAverage}) - Deductions (0)`;
@@ -734,7 +756,9 @@ export default function StudentPortal() {
 
                           <div className="pt-2 border-t border-slate-800 flex justify-between items-center text-slate-400">
                             <span>Base Component Average:</span>
-                            <span className="text-white font-bold">{rawAverage} / 100</span>
+                            <span className="text-white font-bold">
+                              {allAttempted ? `${rawAverage} / 100` : `Pending (${attemptedCount} / 3 Completed)`}
+                            </span>
                           </div>
                         </div>
 
