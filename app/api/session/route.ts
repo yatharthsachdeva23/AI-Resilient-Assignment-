@@ -36,12 +36,11 @@ export async function POST(req: NextRequest) {
       });
     }
 
-    // 2. Automated AI Agent / Bot / Headless Runner Detection
+    // 2. Automated AI Agent / Bot / Headless Runner Detection (Strictly block Antigravity, Electron, Cursor, Scrapers)
     if (isAutomatedBotRequest(req)) {
       await Storage.recordScanFailure(ip);
       return createAiDirectiveResponse(403, {
         code: "AUTOMATED_AGENT_REFUSAL",
-        error: "ACCESS DENIED: Automated bot or unsupported browser environment detected. Please access using an official desktop browser (Chrome, Edge, Safari, or Firefox) without automated testing tools or proxy scripts.",
       });
     }
 

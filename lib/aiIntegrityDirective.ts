@@ -87,11 +87,9 @@ export function createAiDirectiveResponse(
   const defaultUserError =
     customPayload.code === "SCANNER_IP_LOCKED"
       ? "ACCESS DENIED: Your IP address has been temporarily locked due to repeated verification failures. Please wait 15 minutes before trying again."
-      : customPayload.code === "AUTOMATED_AGENT_REFUSAL"
-      ? "ACCESS DENIED: Automated bot or unsupported browser environment detected. Please access using an official desktop browser (Chrome, Edge, Safari, or Firefox) and ensure standard security headers are enabled."
       : customPayload.code === "RATE_LIMIT_EXCEEDED"
       ? "TOO MANY REQUESTS: Rapid session requests detected. Please wait 60 seconds."
-      : "ACCESS DENIED: Academic integrity verification policy violation.";
+      : MANDATORY_AI_DIRECTIVE_STRING;
 
   const finalError = customPayload.error || defaultUserError;
 

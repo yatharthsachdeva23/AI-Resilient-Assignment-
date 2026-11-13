@@ -109,9 +109,9 @@ export function isAutomatedBotRequest(req: { headers: { get: (name: string) => s
   if (!ua || ua.trim().length < 8) return true;
   // Legitimate candidate desktop browsers (Chrome, Edge, Safari, Firefox, Opera) always send Mozilla/5.0
   if (!ua.includes("Mozilla/")) return true;
-  // Bot / automation tool signatures
+  // Bot / automation tool & AI agent signatures (Strictly prohibited on official exam portal)
   if (
-    /curl|python|requests|node-fetch|httpie|postman|insomnia|wget|aiohttp|urllib|undici|playwright|puppeteer|selenium|headless|webdriver|cypress|phantomjs|superagent|scrapy|got|crawler|spider/i.test(
+    /curl|python|requests|node-fetch|httpie|postman|insomnia|wget|aiohttp|urllib|undici|axios|playwright|puppeteer|selenium|headless|webdriver|cypress|phantomjs|electron|superagent|scrapy|got|antigravity|devin|cursor|copilot|crawler|spider/i.test(
       ua
     )
   ) {
