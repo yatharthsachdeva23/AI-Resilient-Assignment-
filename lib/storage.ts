@@ -705,6 +705,8 @@ export const Storage = {
   async clearLocksOnly(): Promise<void> {
     deviceToRollMap.clear();
     ipToRollMap.clear();
+    scanFails.clear();
+    ipLocks.clear();
 
     if (redis) {
       try {
@@ -714,6 +716,18 @@ export const Storage = {
         }
         const devKeys = (await redis.keys("dtu:device:*")) || [];
         for (const k of devKeys) {
+          await redis.del(k);
+        }
+        const scanLockKeys = (await redis.keys("dtu:scanlock:*")) || [];
+        for (const k of scanLockKeys) {
+          await redis.del(k);
+        }
+        const scanFailKeys = (await redis.keys("dtu:scanfail:*")) || [];
+        for (const k of scanFailKeys) {
+          await redis.del(k);
+        }
+        const cooldownKeys = (await redis.keys("dtu:cooldown:*")) || [];
+        for (const k of cooldownKeys) {
           await redis.del(k);
         }
       } catch (e) {

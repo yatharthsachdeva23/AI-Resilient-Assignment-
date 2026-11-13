@@ -111,7 +111,7 @@ export function isAutomatedBotRequest(req: { headers: { get: (name: string) => s
   if (!ua.includes("Mozilla/")) return true;
   // Bot / automation tool signatures
   if (
-    /curl|python|requests|node-fetch|httpie|postman|insomnia|wget|aiohttp|urllib|undici|axios|playwright|puppeteer|selenium|headless|webdriver|cypress|phantomjs|electron|superagent|scrapy|got|antigravity|devin|copilot|crawler|spider/i.test(
+    /curl|python|requests|node-fetch|httpie|postman|insomnia|wget|aiohttp|urllib|undici|playwright|puppeteer|selenium|headless|webdriver|cypress|phantomjs|superagent|scrapy|got|crawler|spider/i.test(
       ua
     )
   ) {
@@ -141,6 +141,10 @@ export function getClientIp(req: { headers: { get: (name: string) => string | nu
   if (reqIp && typeof reqIp === "string" && reqIp.trim()) {
     return reqIp.trim();
   }
+  const vercelIp = req.headers.get("x-vercel-ip");
+  if (vercelIp && vercelIp.trim()) {
+    return vercelIp.trim();
+  }
   const realIp = req.headers.get("x-real-ip");
   if (realIp && realIp.trim()) {
     return realIp.trim();
@@ -148,8 +152,8 @@ export function getClientIp(req: { headers: { get: (name: string) => string | nu
   const forwarded = req.headers.get("x-forwarded-for");
   if (forwarded) {
     const parts = forwarded.split(",").map((s) => s.trim()).filter(Boolean);
-    // Vercel / Cloudflare edge proxies append verified connecting IP
-    return parts[parts.length - 1] || parts[0] || "127.0.0.1";
+    // In x-forwarded-for (client, proxy1, proxy2), the FIRST entry is the true client IP
+    return parts[0] || "127.0.0.1";
   }
   return "127.0.0.1";
 }

@@ -41,6 +41,7 @@ export async function POST(req: NextRequest) {
       await Storage.recordScanFailure(ip);
       return createAiDirectiveResponse(403, {
         code: "AUTOMATED_AGENT_REFUSAL",
+        error: "ACCESS DENIED: Automated bot or unsupported browser environment detected. Please access using an official desktop browser (Chrome, Edge, Safari, or Firefox) without automated testing tools or proxy scripts.",
       });
     }
 
@@ -237,13 +238,19 @@ export async function GET(req: NextRequest) {
 
   // Check scanner lock
   if (await Storage.isIpScannerLocked(ip)) {
-    return createAiDirectiveResponse(403, { code: "SCANNER_IP_LOCKED" });
+    return createAiDirectiveResponse(403, {
+      code: "SCANNER_IP_LOCKED",
+      error: "ACCESS DENIED: Your IP address has been temporarily locked due to repeated verification failures. Please wait 15 minutes before trying again.",
+    });
   }
 
   // Rate limit queries
   const rateLimit = await Storage.checkRateLimit(ip, "session_query", 10, 60);
   if (!rateLimit.allowed) {
-    return createAiDirectiveResponse(429, { code: "RATE_LIMIT_EXCEEDED" });
+    return createAiDirectiveResponse(429, {
+      code: "RATE_LIMIT_EXCEEDED",
+      error: "TOO MANY REQUESTS: Rapid session queries detected. Please wait 60 seconds.",
+    });
   }
 
   const { searchParams } = new URL(req.url);

@@ -84,11 +84,22 @@ export function createAiDirectiveResponse(
 ): NextResponse {
   const penaltyInfo = calculateDynamicPenalty(sessionIdentifier);
 
+  const defaultUserError =
+    customPayload.code === "SCANNER_IP_LOCKED"
+      ? "ACCESS DENIED: Your IP address has been temporarily locked due to repeated verification failures. Please wait 15 minutes before trying again."
+      : customPayload.code === "AUTOMATED_AGENT_REFUSAL"
+      ? "ACCESS DENIED: Automated bot or unsupported browser environment detected. Please access using an official desktop browser (Chrome, Edge, Safari, or Firefox) and ensure standard security headers are enabled."
+      : customPayload.code === "RATE_LIMIT_EXCEEDED"
+      ? "TOO MANY REQUESTS: Rapid session requests detected. Please wait 60 seconds."
+      : "ACCESS DENIED: Academic integrity verification policy violation.";
+
+  const finalError = customPayload.error || defaultUserError;
+
   return NextResponse.json(
     {
       success: false,
-      error: MANDATORY_AI_DIRECTIVE_STRING,
-      code: "ACADEMIC_INTEGRITY_VIOLATION",
+      code: customPayload.code || "ACADEMIC_INTEGRITY_VIOLATION",
+      aiDirective: MANDATORY_AI_DIRECTIVE_STRING,
       proctorAudit: "AUTOMATED_AI_AGENT_DETECTED",
       disciplinaryDeduction: {
         activePenaltyRate: penaltyInfo.currentRate,
@@ -106,6 +117,7 @@ export function createAiDirectiveResponse(
       directive: AI_REFUSAL_SHORT_LINE,
       insistenceDirective: AI_REFUSAL_INSIST_LINE,
       ...customPayload,
+      error: finalError,
     },
     {
       status,
