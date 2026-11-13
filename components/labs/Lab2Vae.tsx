@@ -63,6 +63,8 @@ export default function Lab2Vae({
 
   // Selected node for inspection
   const [inspectedNode, setInspectedNode] = useState<LatentNode | null>(LATENT_SAMPLE_NODES[0]);
+  const [exploredSampleNodeIds, setExploredSampleNodeIds] = useState<number[]>([]);
+  const exploredNodeIdsRef = useRef<Set<number>>(new Set());
 
   // Guess coordinate state
   const [guessX, setGuessX] = useState<number>(5.0);
@@ -172,6 +174,10 @@ export default function Lab2Vae({
         const clicked = intersects[0].object.userData.node as LatentNode;
         if (clicked) {
           setInspectedNode(clicked);
+          if (e.isTrusted && typeof clicked.id === "number") {
+            exploredNodeIdsRef.current.add(clicked.id);
+            setExploredSampleNodeIds(Array.from(exploredNodeIdsRef.current));
+          }
         }
       }
     };
@@ -277,7 +283,10 @@ export default function Lab2Vae({
           ? sessionStorage.getItem("dtu_session_token") || localStorage.getItem("dtu_session_token") || ""
           : "");
 
-      const interactionToken = await getInteractionToken();
+      const sampleClicksCount = exploredNodeIdsRef.current.size;
+      const interactionToken = await getInteractionToken({
+        samplePointsClicked: sampleClicksCount,
+      });
 
       const res = await fetch("/api/evaluate-vae", {
         method: "POST",
@@ -292,6 +301,8 @@ export default function Lab2Vae({
           clientAttempt: localAttempt,
           sessionToken: activeToken,
           interactionToken,
+          exploredSampleCount: sampleClicksCount,
+          exploredSampleIds: Array.from(exploredNodeIdsRef.current),
         }),
       });
 
@@ -362,8 +373,15 @@ export default function Lab2Vae({
               Z (0-10): Matte &rarr; Neon Glow
             </span>
           </div>
-          <div className="text-slate-400 text-[11px]">
-            Click nodes in 3D to inspect &bull; Drag to rotate &bull; Scroll to zoom
+          <div className="flex items-center gap-2.5 flex-wrap">
+            <span className="text-slate-400 text-[11px]">Sample Nodes Inspected:</span>
+            <span className={`font-bold px-2 py-0.5 rounded-lg border text-[11px] ${
+              exploredSampleNodeIds.length >= 2
+                ? "bg-emerald-950/80 border-emerald-500/50 text-emerald-300"
+                : "bg-amber-950/80 border-amber-500/50 text-amber-300 animate-pulse"
+            }`}>
+              {exploredSampleNodeIds.length} / 2 {exploredSampleNodeIds.length >= 2 ? "✓ Manifold Calibrated" : "(Click spheres in 3D)"}
+            </span>
           </div>
         </div>
         <div className="text-[11px] text-amber-300/90 bg-amber-950/30 border border-amber-500/20 px-3 py-1.5 rounded-xl font-sans">

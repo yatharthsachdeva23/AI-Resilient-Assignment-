@@ -10,6 +10,7 @@ export interface BehavioralMetrics {
   clickCount: number;
   tabSwitches: number;
   pasteEvents: number;
+  samplePointsClicked?: number;
 }
 
 // Lightweight client-side HMAC-SHA256 using Web Crypto API
@@ -167,7 +168,7 @@ export function useBehavioralTelemetry(sessionToken?: string, attestationSeed?: 
    * Generates a cryptographically signed interaction attestation token to accompany
    * any evaluation request, proving it was driven by physical human gestures in the browser.
    */
-  const getInteractionToken = useCallback(async (): Promise<string | null> => {
+  const getInteractionToken = useCallback(async (extraMetrics?: Partial<BehavioralMetrics>): Promise<string | null> => {
     const activeToken =
       sessionToken ||
       (typeof window !== "undefined"
@@ -196,6 +197,7 @@ export function useBehavioralTelemetry(sessionToken?: string, attestationSeed?: 
       clickCount: Math.max(metricsRef.current.clickCount, 1),
       tabSwitches: metricsRef.current.tabSwitches || 0,
       pasteEvents: metricsRef.current.pasteEvents || 0,
+      samplePointsClicked: extraMetrics?.samplePointsClicked ?? metricsRef.current.samplePointsClicked ?? 0,
     };
 
     const payload = {

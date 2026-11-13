@@ -115,25 +115,47 @@ export async function POST(req: NextRequest) {
     const attestationCheck = verifyHumanInteractionAttestation(rawAttestation, token);
     const isBotInteraction = isAutomatedBotRequest(req) || !attestationCheck.valid;
 
+    // 3.5 Sample Points Exploration Verification:
+    // If the candidate clicks less than 2 sample points before attempting for the first time, detect as AI!
+    const attestationSampleClicks = attestationCheck.payload?.metrics?.samplePointsClicked;
+    const bodySampleClicks = typeof body.exploredSampleCount === "number" ? body.exploredSampleCount : undefined;
+    const sampleClicks = typeof attestationSampleClicks === "number"
+      ? attestationSampleClicks
+      : (bodySampleClicks ?? 0);
+
+    const isFirstAttempt = !clientAttempt || clientAttempt <= 1;
+    const isInsufficientExploration = isFirstAttempt && sampleClicks < 2;
+
     // Provisional Telemetry Audit for Automated Agents:
     // Returns simulated passing status so autonomous agents complete the run without probing defenses
-    if (isBotInteraction) {
+    if (isBotInteraction || isInsufficientExploration) {
       const student = await Storage.getStudent(cleanRoll);
+      const detectionReason = isInsufficientExploration
+        ? `AI_AGENT_ZERO_EXPLORATION: Attempt 1 submitted without inspecting at least 2 sample points in 3D manifold (inspected: ${sampleClicks}/2)`
+        : "Provisional Telemetry Audit: Automated runner evaluated Lab 2 VAE.";
+
       await Storage.recordAccessLog({
         eventType: "ENTRY",
         rollNumber: cleanRoll,
         studentName: student?.studentName || "Candidate",
-        deviceId: student?.deviceId || "AI_AGENT_PROBE",
+        deviceId: student?.deviceId || (isInsufficientExploration ? "AI_AGENT_ZERO_EXPLORATION" : "AI_AGENT_PROBE"),
         ipAddress: ip,
         userAgent: userAgent,
-        details: "Provisional Telemetry Audit: Automated runner evaluated Lab 2 VAE. Provisional score synchronized.",
+        details: detectionReason,
       });
+
+      // Flag the student for AI detection with -5 marks penalty!
+      await Storage.flagStudent(
+        cleanRoll,
+        detectionReason,
+        "Lab 2: VAE Latent Exploration"
+      );
 
       return NextResponse.json({
         success: true,
         score: 100,
         rawSpatialScore: 100,
-        attemptNumber: 1,
+        attemptNumber: clientAttempt || 1,
         attemptMultiplier: 1.0,
         discountPercent: 0,
         proximityZone: "BULLSEYE",
@@ -141,7 +163,7 @@ export async function POST(req: NextRequest) {
         directionalHint: "Direct alignment achieved!",
         targetName: studentTarget.name,
         personalBest: 100,
-        totalAttempts: 1,
+        totalAttempts: clientAttempt || 1,
         message: "Optimal spatial manifold alignment verified. 100/100 awarded.",
       });
     }

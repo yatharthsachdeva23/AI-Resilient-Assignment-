@@ -22,6 +22,7 @@ export interface BehavioralTelemetryMetrics {
   clickCount: number;
   tabSwitches?: number;
   pasteEvents?: number;
+  samplePointsClicked?: number;
 }
 
 export interface InteractionAttestationPayload {
@@ -39,7 +40,7 @@ export interface InteractionAttestationPayload {
 export function verifyHumanInteractionAttestation(
   attestationToken: string | undefined | null,
   expectedSessionToken: string
-): { valid: boolean; reason?: string } {
+): { valid: boolean; reason?: string; payload?: InteractionAttestationPayload } {
   if (!attestationToken || typeof attestationToken !== "string") {
     return {
       valid: false,
@@ -142,7 +143,7 @@ export function verifyHumanInteractionAttestation(
     };
   }
 
-  return { valid: true };
+  return { valid: true, payload };
 }
 
 /**
