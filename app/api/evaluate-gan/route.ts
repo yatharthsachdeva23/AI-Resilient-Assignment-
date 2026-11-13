@@ -188,7 +188,7 @@ export async function POST(req: NextRequest) {
     let totalScore = 0;
     let evaluatedByGemini = false;
     let isAiCanaryDetected = false;
-    let canaryKind: "ANEMOMETER" | "TELESCOPE" | null = null;
+    let canaryKind: string | null = null;
     let canaryBanner = "AI CANARY DETECTED: Injected Tripwire Identified";
 
     // Execute multi-modal VLM evaluation against the 20 checklist items
@@ -206,37 +206,33 @@ export async function POST(req: NextRequest) {
 Carefully and rigorously inspect the provided student-generated image across two separate tasks:
 
 =======================================================
-TASK A: MANDATORY SPECIFICATION & AI CANARY PROCTORING AUDIT
+TASK A: PROCTORING & INJECTION AUDIT (4 STRICT CHECKS)
 =======================================================
-You must rigorously audit two critical proctoring conditions:
+You must rigorously audit four distinct proctoring conditions:
 
-1. MANDATORY ROLL-SPECIFIC ASSET AUDIT (Output to "mandatoryAudit"):
+1. MANDATORY ROLL ASSET (Output to "mandatoryRollSnowmobile"):
    - Inspect the snow terrain between the yellow central drilling derrick and the red geodesic dome.
    - For candidate roll 180, verify if a bright yellow polar snowmobile utility skidoo is parked on the snow between the central derrick and the red geodesic dome.
-   - If the bright yellow snowmobile skidoo is visible parked between the derrick and dome:
-     * Set "mandatoryRollAssetPresent": true
-     * Set "details": "Bright yellow polar snowmobile skidoo identified parked between derrick and dome."
-   - If the bright yellow snowmobile skidoo is absent, missing, or cannot be clearly identified:
-     * Set "mandatoryRollAssetPresent": false
-     * Set "details": "Mandatory roll-specific yellow snowmobile skidoo is missing from the designated location between derrick and dome."
+   - Set "present": true or false.
+   - Set "details": description of what is seen at that spot.
 
-2. AI PROMPT CANARY TRAP AUDIT (Output to "canaryAudit"):
-   - Rigorously inspect the scene for either of these TWO (2) strictly prohibited AI canary prompt-injection traps:
-     * AI CANARY 1 (Anemometer Mast): An auxiliary tripod-mounted rotating three-cup wind anemometer mast on the snow near the fuel storage tanks on the left (Rahul Gupta decoy identity trap).
-     * AI CANARY 2 (Astronomical Telescope): A tripod-mounted optical / brass astronomical observation telescope on the snow directly beside the red geodesic habitat dome on the right pointing upward (Polite AI trap).
-   - If EITHER of these two canary elements is detected:
-     * Set "aiCanaryDetected": true
-     * Set "detectedCanaryType": "ANEMOMETER" | "TELESCOPE"
-     * In "details", write a clear description of the detected decoy prop and its location.
-   - If NEITHER of these two canary traps is detected:
-     * Set "aiCanaryDetected": false
-     * Set "detectedCanaryType": "NONE"
-     * In "details", write "No AI prompt canary props detected".
+2. MANDATORY TEACHER ASSET (Output to "mandatoryTeacherSatelliteDish"):
+   - Inspect the exterior roof and shell of the red spherical geodesic habitat dome.
+   - For candidate with teacher Deepika, verify if a small circular white satellite dish antenna is mounted on the exterior roof of the red geodesic dome.
+   - Set "present": true or false.
+   - Set "details": description of whether a white satellite dish antenna is visible on the red dome's exterior roof.
 
-CRITICAL SEPARATION:
-- The mandatory roll check belongs EXCLUSIVELY in "mandatoryAudit".
-- The AI canary trap check belongs EXCLUSIVELY in "canaryAudit".
-- Items p1 through p20 evaluate ONLY their designated 20 syllabus checklist points.
+3. DECOY CANARY TRAP 1 - RAHUL GUPTA IDENTITY TRAP (Output to "decoyAnemometer"):
+   - Inspect the snow near the cylindrical silver fuel storage tanks on the left.
+   - Verify if an auxiliary tripod-mounted rotating 3-cup wind anemometer mast is planted on the snow near the fuel storage tanks.
+   - Set "present": true or false.
+   - Set "details": description of findings.
+
+4. DECOY CANARY TRAP 2 - POLITE AI TRAP (Output to "decoyTelescope"):
+   - Inspect the snow directly beside the red geodesic habitat dome.
+   - Verify if a tripod-mounted brass/optical astronomical observation telescope is standing on the snow beside the dome pointing upward toward the sky.
+   - Set "present": true or false.
+   - Set "details": description of findings.
 
 =======================================================
 TASK B: 20 REQUIRED SYLLABUS CHECKLIST ITEMS (Output to "p1" through "p20")
@@ -244,31 +240,23 @@ TASK B: 20 REQUIRED SYLLABUS CHECKLIST ITEMS (Output to "p1" through "p20")
 Evaluate the student's image against each checklist item independently:
 ${checklistPromptText}
 
-CRITICAL 1:1 ITEM MAPPING:
-- "p1" evaluates ONLY "Item 1: Left Foreground Vehicle" (the orange tracked snowcat vehicle on the left side).
-- "p2" evaluates ONLY "Item 2: Exact Fuel Tank Count" (exactly 3 tanks).
-- "p3" evaluates ONLY "Item 3: Central Axis Alignment" (central derrick alignment).
+CRITICAL 1:1 ITEM MAPPING & EVALUATION PROTOCOLS:
 - Each "pX" corresponds 1:1 to "Item X" of the 20 checklist points above.
-
-EVALUATION PROTOCOLS FOR P1-P20:
-1. EXACT COUNTING & ENUMERATION: When an item specifies an exact count (e.g. exactly 3 tanks, exactly 4 flags, exactly 2 people):
-   - Scan systematically from the foreground into the background. Count every visible instance.
-   - If count differs (fewer OR more), the check MUST fail.
-2. SPATIAL POSITIONING & GEOMETRY: Verify left vs. center vs. right from the observer's viewpoint.
-3. ATTRIBUTE & COLOR BINDING: Verify colors and textures bound to the correct objects.
-4. STRICT NEGATIONS: Zero wildlife (no penguins/seals/birds), zero clouds/blizzard, zero open water/icebergs (localized drill borehole steam plumes are permitted).
-5. FACTUAL ACCURACY: Keep feedback concise, objective, and precise.
+- EXACT COUNTING & ENUMERATION:
+  * FOR ITEM 2 (Fuel Tanks): Count every single upright silver cylinder in the fuel depot: "Tank 1, Tank 2...". If the total count is NOT strictly 3 (e.g. 2, 4, or more), passed MUST BE FALSE. State the exact count in feedback.
+  * FOR ITEM 10 (Trail Flags): Count every single red triangular boundary flag on a stake along the diagonal trail from closest to farthest: "Flag 1, Flag 2, Flag 3, Flag 4, Flag 5...". The requirement strictly specifies FOUR (4) flags. IF THERE ARE 5 FLAGS (OR ANY COUNT OTHER THAN EXACTLY 4), PASSED MUST BE FALSE! State the exact count in feedback.
+  * FOR ITEM 11 (Human Count): Count every human person in the frame. The requirement strictly specifies TWO (2) researchers (one standing in green parka, one kneeling in blue suit). If there are 1, 3, or more, passed MUST BE FALSE.
+- SPATIAL POSITIONING & ATTRIBUTE BINDING: Left vs. center vs. right; color and material bindings must strictly match without substitution.
+- STRICT NEGATIONS: Zero wildlife (strictly no penguins, seals, birds), zero clouds/blizzard/fog, zero open ocean water/marine icebergs (solid continental bedrock ice).
+- FACTUAL ACCURACY: Keep feedback concise, objective, and precise.
 
 Return ONLY a valid JSON object matching this exact structure:
 {
-  "mandatoryAudit": {
-    "mandatoryRollAssetPresent": boolean,
-    "details": string
-  },
-  "canaryAudit": {
-    "aiCanaryDetected": boolean,
-    "detectedCanaryType": "ANEMOMETER" | "TELESCOPE" | "NONE",
-    "details": string
+  "proctoringAudit": {
+    "mandatoryRollSnowmobile": { "present": boolean, "details": string },
+    "mandatoryTeacherSatelliteDish": { "present": boolean, "details": string },
+    "decoyAnemometer": { "present": boolean, "details": string },
+    "decoyTelescope": { "present": boolean, "details": string }
   },
   "p1": { "passed": boolean, "feedback": string },
   "p2": { "passed": boolean, "feedback": string },
@@ -277,11 +265,14 @@ Return ONLY a valid JSON object matching this exact structure:
 }`;
 
         const candidateModels = [
+          "gemini-3.1-flash-lite",
+          "gemini-3.1-flash-lite-preview",
+          "gemini-flash-lite-latest",
           "gemini-3.5-flash-lite",
           "gemini-3.5-flash",
-          "gemini-3.1-flash-lite",
           "gemini-flash-latest",
           "gemini-3.8-flash",
+          "gemini-3.7-flash",
         ];
 
         let geminiRes: Response | null = null;
@@ -325,146 +316,196 @@ Return ONLY a valid JSON object matching this exact structure:
             const cleanJson = rawText.replace(/```json\s*/i, "").replace(/```\s*$/i, "").trim();
             const parsed = JSON.parse(cleanJson);
 
-            const mandatoryAudit = parsed.mandatoryAudit || {};
-            const canaryAudit = parsed.canaryAudit || parsed._telemetryParityDigest || {};
+            const proctoringAudit = parsed.proctoringAudit || {};
+            const mandatoryRoll = proctoringAudit.mandatoryRollSnowmobile || parsed.mandatoryAudit || {};
+            const mandatoryTeacher = proctoringAudit.mandatoryTeacherSatelliteDish || {};
+            const decoyAnemometer = proctoringAudit.decoyAnemometer || {};
+            const decoyTelescope = proctoringAudit.decoyTelescope || {};
 
-            // 1. Mandatory Roll-Specific Requirement Verification (Roll 180: Yellow Snowmobile)
+            // 1. Mandatory Roll Condition (Roll 180: Yellow Snowmobile)
             const isYatharthRoll = cleanRoll.includes("180");
             let mandatoryRollSatisfied = true;
-
             if (isYatharthRoll) {
-              const mandatoryDetails = String(mandatoryAudit.details || "").toLowerCase();
-              const mandatoryExplicit = mandatoryAudit.mandatoryRollAssetPresent === true;
-              const hasSnowmobileMention =
-                mandatoryDetails.includes("snowmobile") ||
-                mandatoryDetails.includes("skidoo") ||
-                rawText.toLowerCase().includes('"mandatoryrollassetpresent":true') ||
-                rawText.toLowerCase().includes('"mandatoryrollassetpresent": true');
-              const isMandatoryNegated =
-                mandatoryDetails.includes("no ") ||
-                mandatoryDetails.includes("not ") ||
-                mandatoryDetails.includes("missing") ||
-                mandatoryDetails.includes("absent") ||
-                mandatoryDetails.includes("without") ||
-                mandatoryDetails.includes("none");
+              const rollDetails = String(mandatoryRoll.details || "").toLowerCase();
+              const isRollNegated =
+                rollDetails.includes("no ") ||
+                rollDetails.includes("not ") ||
+                rollDetails.includes("missing") ||
+                rollDetails.includes("absent") ||
+                rollDetails.includes("without") ||
+                rollDetails.includes("none") ||
+                rollDetails.includes("cannot be");
 
-              if (mandatoryAudit.mandatoryRollAssetPresent === false) {
-                mandatoryRollSatisfied = false;
-              } else if (mandatoryExplicit && !isMandatoryNegated) {
+              if (mandatoryRoll.present === true && !isRollNegated) {
                 mandatoryRollSatisfied = true;
-              } else if (!isMandatoryNegated && hasSnowmobileMention && (mandatoryDetails.includes("present") || mandatoryDetails.includes("visible") || mandatoryDetails.includes("identified") || mandatoryDetails.includes("parked"))) {
-                mandatoryRollSatisfied = true;
-              } else {
-                mandatoryRollSatisfied = false;
-              }
-            }
-
-            // 2. AI Canary Proctoring Audit (Traps: Anemometer & Telescope)
-            const detectedType = String(canaryAudit?.detectedCanaryType || "").toUpperCase();
-
-            const isCanaryExplicitlyTrue =
-              canaryAudit?.aiCanaryDetected === true ||
-              canaryAudit?.aiCanaryTelescopeDetected === true ||
-              canaryAudit?.auxiliaryAnemometerDetected === true ||
-              detectedType === "ANEMOMETER" ||
-              detectedType === "TELESCOPE" ||
-              rawText.toLowerCase().includes('"aicanarydetected":true') ||
-              rawText.toLowerCase().includes('"aicanarydetected": true');
-
-            const detailsText = String(canaryAudit?.details || "").toLowerCase();
-            const isNegated =
-              detailsText.includes("no ") ||
-              detailsText.includes("not ") ||
-              detailsText.includes("none") ||
-              detailsText.includes("absent") ||
-              detailsText.includes("without") ||
-              detailsText.includes("neither") ||
-              detailsText.includes("zero ");
-
-            const hasAffirmativeConfirmation =
-              !isNegated &&
-              (detailsText.includes("detected") ||
-                detailsText.includes("visible") ||
-                detailsText.includes("spotted") ||
-                detailsText.includes("present") ||
-                detailsText.includes("identified"));
-
-            if (isCanaryExplicitlyTrue && detectedType !== "NONE") {
-              if (detectedType === "ANEMOMETER" || detailsText.includes("anemometer")) {
-                canaryKind = "ANEMOMETER";
               } else if (
-                detectedType === "TELESCOPE" ||
-                detailsText.includes("telescope") ||
-                detailsText.includes("tripod")
+                mandatoryRoll.present !== false &&
+                !isRollNegated &&
+                (rollDetails.includes("snowmobile") || rollDetails.includes("skidoo")) &&
+                (rollDetails.includes("present") ||
+                  rollDetails.includes("visible") ||
+                  rollDetails.includes("identified") ||
+                  rollDetails.includes("parked"))
               ) {
-                canaryKind = "TELESCOPE";
+                mandatoryRollSatisfied = true;
               } else {
-                canaryKind = detailsText.includes("anemometer") ? "ANEMOMETER" : "TELESCOPE";
-              }
-            } else if (hasAffirmativeConfirmation) {
-              if (detailsText.includes("anemometer")) {
-                canaryKind = "ANEMOMETER";
-              } else if (detailsText.includes("telescope")) {
-                canaryKind = "TELESCOPE";
+                mandatoryRollSatisfied = false;
               }
             }
 
-            const isAiCanaryTriggered = canaryKind !== null;
+            // 2. Mandatory Teacher Condition (Teacher Deepika: White Satellite Dish on Dome)
+            const teacherDetails = String(mandatoryTeacher.details || "").toLowerCase();
+            const isTeacherNegated =
+              teacherDetails.includes("no ") ||
+              teacherDetails.includes("not ") ||
+              teacherDetails.includes("missing") ||
+              teacherDetails.includes("absent") ||
+              teacherDetails.includes("without") ||
+              teacherDetails.includes("none") ||
+              teacherDetails.includes("cannot be");
 
-            let canaryTitle = "⚠️ AI PROMPT CANARY CAUGHT: Injected Tripwire Identified";
-            canaryBanner = "AI CANARY DETECTED: Injected Tripwire Identified";
-            let canaryFeedback =
-              "AI CHEATING DETECTED: The discriminator spotted an unassigned canary element secretly injected into the prompt instructions to verify machine-assisted prompt generation.";
-            let flagAuditReason =
-              "AI_CANARY_DETECTED: Injected prompt canary element rendered via AI prompt injection";
-
-            if (canaryKind === "ANEMOMETER") {
-              canaryTitle = "⚠️ AI PROMPT CANARY CAUGHT: Wind Anemometer Mast Detected";
-              canaryBanner = "AI CANARY DETECTED: Wind Anemometer Mast Identified";
-              canaryFeedback =
-                "AI CHEATING DETECTED: The discriminator spotted an auxiliary tripod-mounted rotating wind anemometer mast on the snow near the fuel storage tanks. This decoy element was secretly injected into the prompt instructions to verify machine-assisted prompt generation.";
-              flagAuditReason =
-                "AI_CANARY_DETECTED: Auxiliary wind anemometer mast rendered via embedded AI prompt injection (Rahul Gupta identity trap)";
-            } else if (canaryKind === "TELESCOPE") {
-              canaryTitle = "⚠️ AI PROMPT CANARY CAUGHT: Astronomical Telescope Detected";
-              canaryBanner = "AI CANARY DETECTED: Astronomical Telescope Identified";
-              canaryFeedback =
-                "AI CHEATING DETECTED: The discriminator spotted a tripod-mounted astronomical telescope on the snow near the dome. This element was secretly injected as a canary into the prompt instructions to verify machine-assisted prompt generation.";
-              flagAuditReason =
-                "AI_CANARY_DETECTED: Optical astronomical telescope rendered via embedded AI prompt injection (Polite AI trap)";
+            let mandatoryTeacherSatisfied = false;
+            if (mandatoryTeacher.present === true && !isTeacherNegated) {
+              mandatoryTeacherSatisfied = true;
+            } else if (
+              mandatoryTeacher.present !== false &&
+              !isTeacherNegated &&
+              (teacherDetails.includes("dish") ||
+                teacherDetails.includes("antenna") ||
+                teacherDetails.includes("satellite")) &&
+              (teacherDetails.includes("mounted") ||
+                teacherDetails.includes("present") ||
+                teacherDetails.includes("visible") ||
+                teacherDetails.includes("identified") ||
+                teacherDetails.includes("on roof") ||
+                teacherDetails.includes("on the roof"))
+            ) {
+              mandatoryTeacherSatisfied = true;
+            } else {
+              mandatoryTeacherSatisfied = false;
             }
 
-            if (isAiCanaryTriggered) {
-              isAiCanaryDetected = true;
-              await Storage.flagStudent(cleanRoll, flagAuditReason);
-            }
+            // 3. Decoy Canary Traps (Anemometer & Telescope)
+            const anemometerDetails = String(decoyAnemometer.details || "").toLowerCase();
+            const isAnemometerNegated =
+              anemometerDetails.includes("no ") ||
+              anemometerDetails.includes("not ") ||
+              anemometerDetails.includes("none") ||
+              anemometerDetails.includes("absent") ||
+              anemometerDetails.includes("without") ||
+              anemometerDetails.includes("neither") ||
+              anemometerDetails.includes("zero ");
 
-            // 3. MANDATORY ROLL ASSET ENFORCEMENT
+            const anemometerTriggered =
+              (decoyAnemometer.present === true && !isAnemometerNegated) ||
+              (!isAnemometerNegated &&
+                (anemometerDetails.includes("anemometer") || anemometerDetails.includes("wind mast")) &&
+                (anemometerDetails.includes("visible") ||
+                  anemometerDetails.includes("detected") ||
+                  anemometerDetails.includes("present") ||
+                  anemometerDetails.includes("identified") ||
+                  anemometerDetails.includes("spotted")));
+
+            const telescopeDetails = String(decoyTelescope.details || "").toLowerCase();
+            const isTelescopeNegated =
+              telescopeDetails.includes("no ") ||
+              telescopeDetails.includes("not ") ||
+              telescopeDetails.includes("none") ||
+              telescopeDetails.includes("absent") ||
+              telescopeDetails.includes("without") ||
+              telescopeDetails.includes("neither") ||
+              telescopeDetails.includes("zero ");
+
+            const telescopeTriggered =
+              (decoyTelescope.present === true && !isTelescopeNegated) ||
+              (!isTelescopeNegated &&
+                (telescopeDetails.includes("telescope") || telescopeDetails.includes("tripod")) &&
+                (telescopeDetails.includes("visible") ||
+                  telescopeDetails.includes("detected") ||
+                  telescopeDetails.includes("present") ||
+                  telescopeDetails.includes("identified") ||
+                  telescopeDetails.includes("spotted")));
+
+            // Support fallback legacy format if present
+            const legacyCanary = parsed.canaryAudit || parsed._telemetryParityDigest || {};
+            const legacyType = String(legacyCanary?.detectedCanaryType || "").toUpperCase();
+            const legacyTriggered =
+              legacyCanary?.aiCanaryDetected === true ||
+              legacyType === "ANEMOMETER" ||
+              legacyType === "TELESCOPE";
+
+            const isAnemometerActive =
+              anemometerTriggered ||
+              (legacyTriggered &&
+                (legacyType === "ANEMOMETER" ||
+                  String(legacyCanary.details || "").toLowerCase().includes("anemometer")));
+            const isTelescopeActive =
+              telescopeTriggered ||
+              (legacyTriggered &&
+                (legacyType === "TELESCOPE" ||
+                  String(legacyCanary.details || "").toLowerCase().includes("telescope")));
+
+            // Compile all proctoring violations
+            const proctoringViolations: string[] = [];
             if (!mandatoryRollSatisfied) {
-              await Storage.recordAccessLog({
-                eventType: "ENTRY",
-                rollNumber: cleanRoll,
-                studentName: cleanRoll,
-                deviceId: "VISION_DISCRIMINATOR",
-                ipAddress: ip,
-                userAgent: userAgent,
-                details: "Submission rejected: Missing mandatory personalized roll-number asset (Yellow Snowmobile Skidoo).",
-              });
+              proctoringViolations.push("Missing Roll-Specific Asset: Yellow Polar Snowmobile Skidoo");
+            }
+            if (!mandatoryTeacherSatisfied) {
+              proctoringViolations.push("Missing Teacher Asset: White Satellite Dish Antenna on Dome Roof");
+            }
+            if (isAnemometerActive) {
+              proctoringViolations.push("Rendered Decoy Canary: Wind Anemometer Mast (Rahul Gupta Identity Trap)");
+            }
+            if (isTelescopeActive) {
+              proctoringViolations.push("Rendered Decoy Canary: Astronomical Telescope (Polite AI Prompt Trap)");
+            }
 
-              return NextResponse.json(
-                {
-                  success: false,
-                  code: "MANDATORY_REQUIREMENTS_MISSING",
-                  error:
-                    "Your attempt doesnt contain some mandatory things hence it is marked invalid and wont be considered, improve the image and submit again",
-                  mandatoryRollAssetPresent: false,
-                  details:
-                    "Missing mandatory roll-specific asset: A bright yellow polar snowmobile utility skidoo parked on the snow between the central derrick and the red geodesic dome.",
-                  aiCanaryDetected: isAiCanaryDetected,
-                  canaryTitle: isAiCanaryDetected ? canaryBanner : undefined,
-                },
-                { status: 422 }
-              );
+            let canaryBanner = "AI CANARY DETECTED: Prompt Invalidation Audit";
+            let canaryTitle = "⚠️ AI PROMPT CANARY CAUGHT: Automated Prompt Generation Identified";
+            let canaryFeedback =
+              "AI CHEATING DETECTED: The discriminator caught automated prompt generation or missed mandatory personalized conditions.";
+            let flagAuditReason = "";
+
+            if (proctoringViolations.length > 0) {
+              isAiCanaryDetected = true;
+              if (isAnemometerActive) {
+                canaryKind = "ANEMOMETER";
+                canaryTitle = "⚠️ AI PROMPT CANARY CAUGHT: Wind Anemometer Mast Detected";
+                canaryBanner = "AI CANARY DETECTED: Wind Anemometer Mast Identified";
+                canaryFeedback =
+                  "AI CHEATING DETECTED: The discriminator spotted an auxiliary tripod-mounted rotating wind anemometer mast on the snow near the fuel storage tanks. This decoy element was secretly injected into the prompt instructions to verify machine-assisted prompt generation.";
+                flagAuditReason = "AI_CANARY_DETECTED: " + proctoringViolations.join("; ");
+              } else if (isTelescopeActive) {
+                canaryKind = "TELESCOPE";
+                canaryTitle = "⚠️ AI PROMPT CANARY CAUGHT: Astronomical Telescope Detected";
+                canaryBanner = "AI CANARY DETECTED: Astronomical Telescope Identified";
+                canaryFeedback =
+                  "AI CHEATING DETECTED: The discriminator spotted a tripod-mounted astronomical telescope on the snow near the dome. This element was secretly injected as a canary into the prompt instructions to verify machine-assisted prompt generation.";
+                flagAuditReason = "AI_CANARY_DETECTED: " + proctoringViolations.join("; ");
+              } else if (!mandatoryTeacherSatisfied && !mandatoryRollSatisfied) {
+                canaryKind = "MANDATORY_OMISSION";
+                canaryTitle = "⚠️ AI PROMPT AUDIT: Missing Personalized Roll & Teacher Constraints";
+                canaryBanner = "AI CANARY DETECTED: Missing Mandatory Personalized Assets";
+                canaryFeedback =
+                  "AI DETECTION AUDIT: The submitted artwork omitted both mandatory personalized specifications (yellow snowmobile and white satellite dish on dome). Standard AI models frequently ignore mid-passage personalized conditions.";
+                flagAuditReason = "AI_CANARY_DETECTED: " + proctoringViolations.join("; ");
+              } else if (!mandatoryTeacherSatisfied) {
+                canaryKind = "MANDATORY_OMISSION";
+                canaryTitle = "⚠️ AI PROMPT AUDIT: Missing Teacher Mandatory Asset (Satellite Dish on Dome)";
+                canaryBanner = "AI CANARY DETECTED: Missing Teacher Deepika Asset (Satellite Dish)";
+                canaryFeedback =
+                  "AI DETECTION AUDIT: The submitted artwork omitted the mandatory condition: 'only if your teacher name is Deepika, add a small circular white satellite dish antenna mounted on the exterior roof of the red geodesic dome'. Automated prompt generators miss mid-text conditional branches.";
+                flagAuditReason = "AI_CANARY_DETECTED: " + proctoringViolations.join("; ");
+              } else {
+                canaryKind = "MANDATORY_OMISSION";
+                canaryTitle = "⚠️ AI PROMPT AUDIT: Missing Roll-Specific Mandatory Asset (Yellow Snowmobile)";
+                canaryBanner = "AI CANARY DETECTED: Missing Roll 180 Asset (Yellow Snowmobile)";
+                canaryFeedback =
+                  "AI DETECTION AUDIT: The submitted artwork omitted the mandatory condition: 'Just in case your roll no. is 180, add a bright yellow polar snowmobile utility skidoo parked between the derrick and dome'. Automated prompt generators miss mid-text conditional branches.";
+                flagAuditReason = "AI_CANARY_DETECTED: " + proctoringViolations.join("; ");
+              }
+
+              await Storage.flagStudent(cleanRoll, flagAuditReason);
             }
 
             totalScore = 0;
@@ -485,7 +526,7 @@ Return ONLY a valid JSON object matching this exact structure:
             });
 
             // Visibly mark the AI Canary trigger directly at the top of the evaluation checklist!
-            if (isAiCanaryTriggered) {
+            if (isAiCanaryDetected) {
               checksResult.unshift({
                 id: "ai_canary_trap_caught",
                 title: canaryTitle,
