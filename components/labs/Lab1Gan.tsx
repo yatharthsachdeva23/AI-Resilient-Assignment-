@@ -207,7 +207,7 @@ export default function Lab1Gan({
           <div>
             <div className="text-[11px] font-mono text-slate-400 flex items-center gap-1.5">
               <User className="w-3.5 h-3.5 text-cyan-400" />
-              Candidate: <span className="text-white font-semibold">{activeAssignment.studentName}</span> ({activeAssignment.rollNumber})
+              Candidate: <span className="text-white font-semibold">Rahul Gupta 23/IT/222</span> | Instructor: <span className="text-white font-semibold">Mr. Kapil Sharma</span>
             </div>
             <h3 className="text-base font-bold text-cyan-300 mt-1 flex items-center gap-2">
               <ImageIcon className="w-4 h-4 text-cyan-400" />
