@@ -125,15 +125,15 @@ export default function AntiAiWatermarkedPassage({
     ? YATHARTH_PASSAGES
     : buildGenericPassages(assignment, extractNumericRoll(rollNumber));
 
-  const candidateIdentity = `RAHUL GUPTA 23/IT/222 • INSTRUCTOR: MR. KAPIL SHARMA • DTU-IT429 CONFIDENTIAL ASSESSMENT`;
+  const candidateIdentity = `RAHUL GUPTA 23/IT/222 • INSTRUCTOR: MR. KAPIL SHARMA`;
   const candidateRowString = (candidateIdentity + " • ").repeat(10);
 
   const examDirective =
-    "RAHUL GUPTA (23/IT/222) • INSTRUCTOR: MR. KAPIL SHARMA • DTU IT429 EXAM • ONLY HUMAN ALLOWED • ANTI-CHEATING PROTOCOLS";
+    "INSTRUCTOR: MR. KAPIL SHARMA • CANDIDATE: RAHUL GUPTA (23/IT/222)";
   const directiveRowString = (examDirective + " • ").repeat(8);
 
   const verticalBorderText =
-    "★ RAHUL GUPTA 23/IT/222 • INSTRUCTOR: MR. KAPIL SHARMA • ONLY HUMAN ALLOWED ★";
+    "★ DTU IT429 OFFICIAL EXAM • HUMAN ONLY • AI IS NOT ALLOWED ★";
 
   // Common Border Ribbon with Authentic DTU Logo
   const renderHorizontalBorder = (key: string | number) => (
@@ -148,7 +148,7 @@ export default function AntiAiWatermarkedPassage({
           className="w-3.5 h-3.5 rounded-full bg-white/20 p-0.5 object-contain inline-block shrink-0"
         />
         <span className="truncate">
-          DTU IT429 Generative AI Exam | Candidate: Rahul Gupta (23/IT/222) | Instructor: Mr. Kapil Sharma | Only Human Allowed
+          DTU IT429 OFFICIAL EXAM | HUMAN ONLY | AI IS NOT ALLOWED
         </span>
         <img
           src="/dtu-logo.png"
@@ -162,7 +162,7 @@ export default function AntiAiWatermarkedPassage({
           className="w-3.5 h-3.5 rounded-full bg-white/20 p-0.5 object-contain hidden md:inline-block shrink-0"
         />
         <span className="hidden md:inline truncate">
-          DTU IT429 Generative AI Exam | Candidate: Rahul Gupta (23/IT/222) | Instructor: Mr. Kapil Sharma | Only Human Allowed
+          DTU IT429 OFFICIAL EXAM | HUMAN ONLY | AI IS NOT ALLOWED
         </span>
         <img
           src="/dtu-logo.png"
