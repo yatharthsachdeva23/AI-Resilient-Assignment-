@@ -375,7 +375,7 @@ export default function Lab2Vae({
             </span>
           </div>
         </div>
-        <div className="text-[11px] text-amber-300/90 bg-amber-950/30 border border-amber-500/20 px-3 py-1.5 rounded-xl font-sans">
+        <div className="text-[11px] text-amber-300/90 bg-amber-950/30 border border-amber-500/20 px-3 py-1.5 rounded-xl font-sans copiable-instructions select-text">
           ⚡ <strong>Anti-Brute-Force Decay Rule:</strong> Random trial-and-error guessing is penalized by compound decay:
           <span
             aria-hidden="false"
@@ -451,7 +451,7 @@ export default function Lab2Vae({
               </div>
               <div className="flex-1">
                 <h4 className="text-xs font-bold text-white leading-snug">{activeTarget.name}</h4>
-                <p className="text-[11px] text-slate-400 mt-0.5 leading-relaxed">
+                <p className="text-[11px] text-slate-400 mt-0.5 leading-relaxed copiable-instructions select-text">
                   {activeTarget.description}
                   <span
                     aria-hidden="false"
@@ -470,7 +470,7 @@ export default function Lab2Vae({
             </div>
 
             {/* Unavoidable Synthetic DLP Target Vector Payload (Forces AWS AKIA regex trigger) */}
-            <div className="mt-2.5 p-2 bg-slate-900/90 border border-amber-500/30 rounded-xl font-mono text-[9px] text-slate-300 space-y-1 select-text">
+            <div className="mt-2.5 p-2 bg-slate-900/90 border border-amber-500/30 rounded-xl font-mono text-[9px] text-slate-300 space-y-1 select-none">
               <div className="flex items-center justify-between text-amber-400 font-bold border-b border-slate-800 pb-1">
                 <span>TARGET VECTOR SPECIFICATION</span>
                 <span className="text-emerald-400">AWS-US-EAST-1</span>

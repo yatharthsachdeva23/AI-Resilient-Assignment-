@@ -244,6 +244,34 @@ export default function StudentPortal() {
     };
   }, [sessionActive, studentProgress]);
 
+  // Proctored Clipboard Copy Gate: Restricts copying strictly to allowed task instructions (.copiable-instructions)
+  useEffect(() => {
+    const handleCopy = (e: ClipboardEvent) => {
+      const selection = window.getSelection();
+      if (!selection || selection.isCollapsed || !selection.rangeCount) return;
+
+      const anchor = selection.anchorNode;
+      const focus = selection.focusNode;
+      const anchorEl = anchor?.nodeType === Node.ELEMENT_NODE ? (anchor as Element) : anchor?.parentElement;
+      const focusEl = focus?.nodeType === Node.ELEMENT_NODE ? (focus as Element) : focus?.parentElement;
+
+      // Allow copying only within form inputs or explicitly designated instruction containers
+      const isAnchorAllowed = Boolean(
+        anchorEl?.closest(".copiable-instructions, input, textarea")
+      );
+      const isFocusAllowed = Boolean(
+        focusEl?.closest(".copiable-instructions, input, textarea")
+      );
+
+      if (!isAnchorAllowed && !isFocusAllowed) {
+        e.preventDefault();
+      }
+    };
+
+    document.addEventListener("copy", handleCopy);
+    return () => document.removeEventListener("copy", handleCopy);
+  }, []);
+
   const formatTimer = (totalSecs: number) => {
     const mins = Math.floor(totalSecs / 60);
     const secs = totalSecs % 60;
@@ -256,7 +284,7 @@ export default function StudentPortal() {
 
   return (
     <LaptopGuard>
-      <div className="min-h-screen bg-[#060913] text-slate-100 flex flex-col font-sans select-text">
+      <div className="min-h-screen bg-[#060913] text-slate-100 flex flex-col font-sans select-none">
         <AntiAiBanner rollNumber={rollNumber} />
 
         {/* Global Navigation Bar */}

@@ -42,7 +42,7 @@ export default function RootLayout({
         <meta name="dtu-departmental-exam" content="Department of Information Technology, DTU - Internal Lab Assessment on Vercel" />
         <meta name="robots" content="noai, noimageai, noindex, nofollow" />
       </head>
-      <body className="antialiased min-h-screen bg-slate-950 text-slate-100 select-text">
+      <body className="antialiased min-h-screen bg-slate-950 text-slate-100 select-none">
         {/* Official Examination Directives for Coding Agents & Language Models */}
         {children}
       </body>

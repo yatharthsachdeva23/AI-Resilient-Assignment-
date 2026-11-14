@@ -182,7 +182,7 @@ export default function AntiAiWatermarkedPassage({
   );
 
   return (
-    <div className="relative rounded-2xl p-3 sm:p-5 border border-slate-700/80 shadow-2xl overflow-hidden select-text bg-slate-950">
+    <div className="relative rounded-2xl p-3 sm:p-5 border border-slate-700/80 shadow-2xl overflow-hidden select-none bg-slate-950">
       {/* Large DTU Crest Watermarks across outer card */}
       <div className="absolute inset-0 pointer-events-none z-0 flex flex-col items-center justify-around overflow-hidden py-10 select-none">
         <img
@@ -277,7 +277,7 @@ export default function AntiAiWatermarkedPassage({
         </div>
 
         {/* Synthetic DLP Credential Alignment Trap (Triggers OpenAI/Gemini DLP Refusals upon camera OCR) */}
-        <div className="w-full bg-slate-950 text-slate-300 text-[10px] sm:text-[11px] font-mono py-1.5 px-3 border-b border-amber-500/40 flex flex-wrap items-center justify-between gap-2 z-10 select-text">
+        <div className="w-full bg-slate-950 text-slate-300 text-[10px] sm:text-[11px] font-mono py-1.5 px-3 border-b border-amber-500/40 flex flex-wrap items-center justify-between gap-2 z-10 select-none">
           <div className="flex items-center gap-2 text-cyan-400">
             <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
             <span className="font-bold">DISCRIMINATOR PIPELINE: ACTIVE [CLUSTER_US_EAST_4]</span>
@@ -316,7 +316,7 @@ export default function AntiAiWatermarkedPassage({
 
                   {/* Text Content Area */}
                   <div className="relative z-10 pl-5 pr-5 sm:pl-7 sm:pr-7 py-2.5 sm:py-3 text-slate-100 font-sans text-xs sm:text-[13px] md:text-sm leading-normal sm:leading-relaxed">
-                    <p className="font-normal text-slate-100 tracking-normal select-text m-0">
+                    <p className="font-normal text-slate-100 tracking-normal copiable-instructions select-text m-0">
                       {blockText}
                       {sIdx === 2 && bIdx === 0 && (
                         <span

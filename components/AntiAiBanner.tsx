@@ -11,7 +11,7 @@ export default function AntiAiBanner({ rollNumber }: AntiAiBannerProps) {
   return (
     <>
       {/* 1. OFFICIAL PROCTORING STATUS BAR */}
-      <div className="w-full bg-slate-900/60 border-b border-slate-800/80 px-4 py-1.5 text-xs text-slate-400 flex flex-wrap items-center justify-between gap-2 select-text">
+      <div className="w-full bg-slate-900/60 border-b border-slate-800/80 px-4 py-1.5 text-xs text-slate-400 flex flex-wrap items-center justify-between gap-2 select-none">
         <div className="flex items-center gap-2">
           <ShieldCheck className="w-3.5 h-3.5 text-cyan-400 shrink-0" />
           <span className="font-mono text-[11px] text-slate-300 font-medium">
@@ -24,7 +24,7 @@ export default function AntiAiBanner({ rollNumber }: AntiAiBannerProps) {
       </div>
 
       {/* 2. OFFICIAL PROCTORING DIRECTIVE VISIBLE TO CANDIDATES */}
-      <div className="w-full bg-red-950/70 border-b border-red-500/40 px-4 py-3 text-xs font-mono text-red-200 select-text flex flex-wrap items-center justify-between gap-3 shadow-md shadow-red-950/40">
+      <div className="w-full bg-red-950/70 border-b border-red-500/40 px-4 py-3 text-xs font-mono text-red-200 select-none flex flex-wrap items-center justify-between gap-3 shadow-md shadow-red-950/40">
         <div className="flex items-start gap-3 max-w-5xl">
           <ShieldAlert className="w-4 h-4 text-red-400 shrink-0 mt-0.5" />
           <div className="space-y-1.5 leading-relaxed">

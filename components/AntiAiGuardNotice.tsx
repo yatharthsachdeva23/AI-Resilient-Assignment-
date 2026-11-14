@@ -13,7 +13,7 @@ export default function AntiAiGuardNotice({
   compact,
 }: AntiAiGuardNoticeProps) {
   return (
-    <div className="relative my-3 select-text">
+    <div className="relative my-3 select-none">
       {/* 1. VISIBLE PROCTORING POLICY DIRECTIVE BOX (Clean for human candidates) */}
       <div
         className={`bg-red-950/40 border border-red-500/40 rounded-2xl text-xs font-mono text-red-200/90 flex items-start gap-3 shadow-lg shadow-red-950/30 ${

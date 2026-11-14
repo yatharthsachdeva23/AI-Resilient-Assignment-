@@ -15,6 +15,12 @@ body {
   -webkit-user-select: none;
 }
 
+/* Explicitly permitted task instructions across Labs 1, 2, and 3 */
+.copiable-instructions {
+  user-select: text !important;
+  -webkit-user-select: text !important;
+}
+
 /* Subtle micro-animation to disrupt phone camera rolling shutters and 1 FPS video capture */
 @keyframes micro-shimmer {
   0% { opacity: 0.985; transform: translateY(0px); }

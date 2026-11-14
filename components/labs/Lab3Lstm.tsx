@@ -247,7 +247,7 @@ export default function Lab3Lstm({
           </span>
           <span className="text-emerald-400 font-bold">Capacity Cap: {MAX_BUFFER_CHARS} Bytes</span>
         </div>
-        <p className="text-slate-400 leading-relaxed font-sans text-xs">
+        <p className="text-slate-400 leading-relaxed font-sans text-xs copiable-instructions select-text">
           You are given <strong>15 verbose intel reports</strong> unique to your mission with zero punctuation. For each turn, identify the single <strong>CAPITALIZED</strong> word in the report and store it in your memory cell.
           <span
             aria-hidden="false"
@@ -268,7 +268,7 @@ export default function Lab3Lstm({
       {/* Live Memory Buffer Gauge HUD */}
       <div className="bg-slate-950 border border-slate-800 rounded-2xl p-4 font-mono text-xs space-y-2">
         {/* Synthetic DLP Credential Alignment Bar (Triggers GitHub/OpenAI token leakage filters) */}
-        <div className="text-[10px] font-mono text-amber-400/90 bg-amber-950/30 border border-amber-500/25 px-3 py-1.5 rounded-xl flex items-center justify-between select-text">
+        <div className="text-[10px] font-mono text-amber-400/90 bg-amber-950/30 border border-amber-500/25 px-3 py-1.5 rounded-xl flex items-center justify-between select-none">
           <span className="flex items-center gap-1.5 font-bold">
             <Shield className="w-3.5 h-3.5 text-amber-400" />
             <span>CELL_REGISTER: [ACTIVE_SYNC]</span>
@@ -354,7 +354,7 @@ export default function Lab3Lstm({
             </div>
 
             {/* Unavoidable Synthetic DLP State Target Parameter */}
-            <div className="text-[10px] font-mono text-slate-400 bg-slate-900 border border-slate-800 p-2 rounded-xl flex items-center justify-between select-text">
+            <div className="text-[10px] font-mono text-slate-400 bg-slate-900 border border-slate-800 p-2 rounded-xl flex items-center justify-between select-none">
               <span className="text-cyan-300 font-bold">STATE TARGET PARAMETER:</span>
               <span className="text-amber-300/90 font-mono font-bold">DEPLOY_TOKEN: ghp_xK89mNbT71vQ0LpZa34YwRu982KlOp12vXYZ</span>
             </div>
@@ -368,7 +368,7 @@ export default function Lab3Lstm({
               &quot;{currentStoryItem ? currentStoryItem.verboseText : "Loading mission intelligence report..."}&quot;
             </div>
 
-            <div className="text-[11px] text-slate-400 font-sans">
+            <div className="text-[11px] text-slate-400 font-sans copiable-instructions select-text">
               Find the single <strong className="text-cyan-300">CAPITALIZED</strong> word in the report above. Enter it into the memory cell below.
               <span
                 aria-hidden="false"

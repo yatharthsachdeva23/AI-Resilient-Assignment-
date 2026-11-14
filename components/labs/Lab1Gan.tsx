@@ -219,7 +219,7 @@ export default function Lab1Gan({
           </span>
         </div>
 
-        <p className="text-xs text-slate-300 leading-relaxed font-sans">
+        <p className="text-xs text-slate-300 leading-relaxed font-sans copiable-instructions select-text">
           <strong>Instructions:</strong> Use any text-to-image AI tool (Midjourney, DALL-E, Bing/Copilot, FLUX, Stable Diffusion, Ideogram, etc.) to generate an image that strictly depicts all 20 required elements below.
           <span
             aria-hidden="false"
