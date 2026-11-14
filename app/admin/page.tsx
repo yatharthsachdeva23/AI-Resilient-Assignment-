@@ -1153,7 +1153,9 @@ export default function AdminDashboard() {
                               </td>
                               <td className="p-3 text-center">
                                 <span className="text-slate-400 text-[11px]">
-                                  {event.labAttemptNumber ? `Lab #${event.labAttemptNumber}` : "—"}
+                                  {event.labAttemptNumber != null && Number(event.labAttemptNumber) > 0
+                                    ? `Lab #${event.labAttemptNumber}`
+                                    : "Lab #1"}
                                 </span>
                               </td>
                               <td className="p-3 text-[11px] text-slate-400">

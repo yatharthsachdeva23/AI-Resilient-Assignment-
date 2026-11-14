@@ -932,13 +932,20 @@ export const Storage = {
       globalRecords.set(clean, student);
 
       // Record detailed event in AI Detection registry
+      const labAttemptsRaw = lab.includes("Lab 1")
+        ? student.ganAttempts
+        : lab.includes("Lab 2")
+        ? student.vaeAttempts
+        : student.lstmAttempts;
+      const currentLabAttempt = Math.max(1, Number(labAttemptsRaw) || 1);
+
       await Storage.recordAiDetection({
         rollNumber: clean,
         studentName: student.studentName,
         labName: lab,
         detectionReason: reason,
         systemAttemptNumber: student.systemAttemptNumber || (student.aiPenaltyCycles || 0) + 1,
-        labAttemptNumber: lab.includes("Lab 1") ? student.ganAttempts : lab.includes("Lab 2") ? student.vaeAttempts : student.lstmAttempts,
+        labAttemptNumber: currentLabAttempt,
         ipAddress: student.ipAddress,
         deviceId: student.deviceId,
         userAgent: student.userAgent,
