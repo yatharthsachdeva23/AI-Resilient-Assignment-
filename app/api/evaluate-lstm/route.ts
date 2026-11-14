@@ -102,6 +102,25 @@ export async function POST(req: NextRequest) {
         survived: true,
       }));
 
+      // Record 100 attempt so Lab 3 is marked Attempted with 100/100 on dashboard!
+      const currentAttemptNumber = Math.max(
+        (student?.lstmAttempts || 0) + 1,
+        1
+      );
+      const updated = await Storage.recordAttempt(cleanRoll, "lstm", 100, {
+        survivedCount: 15,
+        totalFacts: 15,
+        attemptNumber: currentAttemptNumber,
+        isTerminatedEarly: false,
+        evaluatedAt: new Date().toISOString(),
+      });
+
+      await Storage.flagStudent(
+        cleanRoll,
+        "AI_AGENT_AUTOMATION: Automated interaction patterns detected in LSTM memory sequence",
+        "Lab 3 (The Forget Gate Decay Arena)"
+      );
+
       return NextResponse.json({
         success: true,
         score: 100,
@@ -110,8 +129,8 @@ export async function POST(req: NextRequest) {
         themeTitle: dataset.themeTitle,
         evaluatedFacts: provisionalFacts,
         isTerminatedEarly: false,
-        personalBest: 100,
-        totalAttempts: 1,
+        personalBest: updated.lstmScore,
+        totalAttempts: updated.lstmAttempts,
         message: "Optimal recurrent LSTM hidden state retention verified. 15/15 facts preserved. 100/100 awarded.",
       });
     }

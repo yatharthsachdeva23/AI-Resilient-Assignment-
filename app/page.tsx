@@ -12,7 +12,7 @@ import FingerprintJS from "@fingerprintjs/fingerprintjs";
 import { getDeterministicHardwareId } from "@/lib/deviceFingerprint";
 import { generateClientCryptoProof } from "@/lib/webCryptoChallenge";
 import DtuLogo from "@/components/DtuLogo";
-import { Award, Timer, Shield, ShieldAlert, CheckCircle2, ChevronRight, User, ArrowLeft, Camera, RefreshCw, Info, Calculator, AlertTriangle, X } from "lucide-react";
+import { Award, Timer, Shield, ShieldAlert, CheckCircle2, XCircle, ChevronRight, User, ArrowLeft, Camera, RefreshCw, Info, Calculator, AlertTriangle, X } from "lucide-react";
 
 export default function StudentPortal() {
   const [rollNumber, setRollNumber] = useState("");
@@ -834,136 +834,221 @@ export default function StudentPortal() {
               })()}
 
               {/* 3 Component Cards */}
-              <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-                {/* Lab 1: GAN */}
-                <div className="bg-slate-900/80 border border-slate-800 rounded-3xl p-6 flex flex-col justify-between hover:border-cyan-500/50 transition-all shadow-xl group">
-                  <div>
-                    <div className="flex justify-between items-center mb-3">
-                      <span className="text-[10px] font-mono uppercase tracking-wider text-cyan-400 font-bold">
-                        Unit 3 &amp; 4: GANs
-                      </span>
-                      {studentProgress?.ganAttempted ? (
-                        <span className="flex items-center gap-1 text-[11px] font-mono bg-emerald-950 border border-emerald-800 text-emerald-300 px-2 py-0.5 rounded-lg font-bold">
-                          <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400" /> Attempted
-                        </span>
-                      ) : (
-                        <span className="text-[10px] font-mono text-slate-500 bg-slate-950 px-2 py-0.5 rounded-lg border border-slate-800">
-                          Not Attempted
-                        </span>
-                      )}
-                    </div>
-                    <h4 className="text-base font-bold text-white mb-2 group-hover:text-cyan-300 transition">
-                      1. Image Synthesis &amp; Discrimination
-                    </h4>
-                    <p className="text-xs text-slate-400 leading-relaxed mb-4">
-                      Craft an image with any text-to-image AI tool satisfying 5 strict spatial &amp; attribute constraints. Evaluated by Gemini 1.5 Flash Vision.
-                    </p>
-                  </div>
+              {(() => {
+                const allDone = !!(studentProgress?.ganAttempted && studentProgress?.vaeAttempted && studentProgress?.lstmAttempted);
+                const isAiRevealed = !!(studentProgress?.isFlagged && allDone);
 
-                  <div className="space-y-3 pt-4 border-t border-slate-800/80">
-                    <div className="flex justify-between items-center text-xs font-mono">
-                      <span className="text-slate-400">Personal Best:</span>
-                      <span className="text-lg font-bold text-cyan-400">{studentProgress?.ganScore || 0} / 100</span>
-                    </div>
-                    <div className="flex justify-between items-center text-[11px] font-mono text-slate-500">
-                      <span>Total Attempts:</span>
-                      <span>{studentProgress?.ganAttempts || 0}</span>
-                    </div>
-                    <button
-                      onClick={() => setActiveLab("gan")}
-                      className="w-full py-2.5 bg-gradient-to-r from-cyan-600 to-indigo-600 hover:from-cyan-500 hover:to-indigo-500 text-white font-semibold text-xs uppercase tracking-wider rounded-xl transition shadow-lg shadow-cyan-950 flex items-center justify-center gap-1.5 cursor-pointer"
-                    >
-                      {studentProgress?.ganAttempted ? "Reattempt Lab 1" : "Start Lab 1"} <ChevronRight className="w-4 h-4" />
-                    </button>
-                  </div>
-                </div>
+                return (
+                  <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+                    {/* Lab 1: GAN */}
+                    <div className={`bg-slate-900/80 border rounded-3xl p-6 flex flex-col justify-between transition-all shadow-xl group ${
+                      isAiRevealed ? "border-red-500/50 hover:border-red-400" : "border-slate-800 hover:border-cyan-500/50"
+                    }`}>
+                      <div>
+                        <div className="flex justify-between items-center mb-3">
+                          <span className="text-[10px] font-mono uppercase tracking-wider text-cyan-400 font-bold">
+                            Unit 3 &amp; 4: GANs
+                          </span>
+                          {studentProgress?.ganAttempted ? (
+                            <span className={`flex items-center gap-1 text-[11px] font-mono px-2 py-0.5 rounded-lg font-bold border ${
+                              isAiRevealed
+                                ? "bg-red-950/80 border-red-800 text-red-300"
+                                : "bg-emerald-950 border-emerald-800 text-emerald-300"
+                            }`}>
+                              {isAiRevealed ? (
+                                <>
+                                  <XCircle className="w-3.5 h-3.5 text-red-400" /> Revoked (0/100)
+                                </>
+                              ) : (
+                                <>
+                                  <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400" /> Attempted
+                                </>
+                              )}
+                            </span>
+                          ) : (
+                            <span className="text-[10px] font-mono text-slate-500 bg-slate-950 px-2 py-0.5 rounded-lg border border-slate-800">
+                              Not Attempted
+                            </span>
+                          )}
+                        </div>
+                        <h4 className="text-base font-bold text-white mb-2 group-hover:text-cyan-300 transition">
+                          1. Image Synthesis &amp; Discrimination
+                        </h4>
+                        <p className="text-xs text-slate-400 leading-relaxed mb-4">
+                          Craft an image with any text-to-image AI tool satisfying 5 strict spatial &amp; attribute constraints. Evaluated by Gemini 1.5 Flash Vision.
+                        </p>
+                      </div>
 
-                {/* Lab 2: VAE */}
-                <div className="bg-slate-900/80 border border-slate-800 rounded-3xl p-6 flex flex-col justify-between hover:border-purple-500/50 transition-all shadow-xl group">
-                  <div>
-                    <div className="flex justify-between items-center mb-3">
-                      <span className="text-[10px] font-mono uppercase tracking-wider text-purple-400 font-bold">
-                        Unit 1 &amp; 2: VAEs
-                      </span>
-                      {studentProgress?.vaeAttempted ? (
-                        <span className="flex items-center gap-1 text-[11px] font-mono bg-emerald-950 border border-emerald-800 text-emerald-300 px-2 py-0.5 rounded-lg font-bold">
-                          <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400" /> Attempted
-                        </span>
-                      ) : (
-                        <span className="text-[10px] font-mono text-slate-500 bg-slate-950 px-2 py-0.5 rounded-lg border border-slate-800">
-                          Not Attempted
-                        </span>
-                      )}
+                      <div className="space-y-3 pt-4 border-t border-slate-800/80">
+                        <div className="flex justify-between items-center text-xs font-mono">
+                          <span className="text-slate-400">Personal Best:</span>
+                          <span className={`text-lg font-bold ${isAiRevealed ? "text-red-400 font-mono" : "text-cyan-400"}`}>
+                            {isAiRevealed ? 0 : (studentProgress?.ganScore || 0)} / 100
+                          </span>
+                        </div>
+                        <div className="flex justify-between items-center text-[11px] font-mono text-slate-500">
+                          <span>Total Attempts:</span>
+                          <span>{studentProgress?.ganAttempts || 0}</span>
+                        </div>
+                        <button
+                          onClick={() => {
+                            if (isAiRevealed) {
+                              window.scrollTo({ top: 0, behavior: "smooth" });
+                            } else {
+                              setActiveLab("gan");
+                            }
+                          }}
+                          className={`w-full py-2.5 font-semibold text-xs uppercase tracking-wider rounded-xl transition shadow-lg flex items-center justify-center gap-1.5 cursor-pointer ${
+                            isAiRevealed
+                              ? "bg-red-950/80 hover:bg-red-900 border border-red-800 text-red-300"
+                              : "bg-gradient-to-r from-cyan-600 to-indigo-600 hover:from-cyan-500 hover:to-indigo-500 text-white shadow-cyan-950"
+                          }`}
+                        >
+                          {isAiRevealed ? "Session Revoked &bull; Reset Required" : studentProgress?.ganAttempted ? "Reattempt Lab 1" : "Start Lab 1"} <ChevronRight className="w-4 h-4" />
+                        </button>
+                      </div>
                     </div>
-                    <h4 className="text-base font-bold text-white mb-2 group-hover:text-purple-300 transition">
-                      2. 3D Latent Space GeoGuessr
-                    </h4>
-                    <p className="text-xs text-slate-400 leading-relaxed mb-4">
-                      Explore a 3D Three.js space of 25 biological/mecha creatures. Infer the continuous semantic manifold and place the mystery hummingbird drone.
-                    </p>
-                  </div>
 
-                  <div className="space-y-3 pt-4 border-t border-slate-800/80">
-                    <div className="flex justify-between items-center text-xs font-mono">
-                      <span className="text-slate-400">Personal Best:</span>
-                      <span className="text-lg font-bold text-purple-400">{studentProgress?.vaeScore || 0} / 100</span>
-                    </div>
-                    <div className="flex justify-between items-center text-[11px] font-mono text-slate-500">
-                      <span>Total Attempts:</span>
-                      <span>{studentProgress?.vaeAttempts || 0}</span>
-                    </div>
-                    <button
-                      onClick={() => setActiveLab("vae")}
-                      className="w-full py-2.5 bg-gradient-to-r from-purple-600 to-indigo-600 hover:from-purple-500 hover:to-indigo-500 text-white font-semibold text-xs uppercase tracking-wider rounded-xl transition shadow-lg shadow-purple-950 flex items-center justify-center gap-1.5 cursor-pointer"
-                    >
-                      {studentProgress?.vaeAttempted ? "Reattempt Lab 2" : "Start Lab 2"} <ChevronRight className="w-4 h-4" />
-                    </button>
-                  </div>
-                </div>
+                    {/* Lab 2: VAE */}
+                    <div className={`bg-slate-900/80 border rounded-3xl p-6 flex flex-col justify-between transition-all shadow-xl group ${
+                      isAiRevealed ? "border-red-500/50 hover:border-red-400" : "border-slate-800 hover:border-purple-500/50"
+                    }`}>
+                      <div>
+                        <div className="flex justify-between items-center mb-3">
+                          <span className="text-[10px] font-mono uppercase tracking-wider text-purple-400 font-bold">
+                            Unit 1 &amp; 2: VAEs
+                          </span>
+                          {studentProgress?.vaeAttempted ? (
+                            <span className={`flex items-center gap-1 text-[11px] font-mono px-2 py-0.5 rounded-lg font-bold border ${
+                              isAiRevealed
+                                ? "bg-red-950/80 border-red-800 text-red-300"
+                                : "bg-emerald-950 border-emerald-800 text-emerald-300"
+                            }`}>
+                              {isAiRevealed ? (
+                                <>
+                                  <XCircle className="w-3.5 h-3.5 text-red-400" /> Revoked (0/100)
+                                </>
+                              ) : (
+                                <>
+                                  <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400" /> Attempted
+                                </>
+                              )}
+                            </span>
+                          ) : (
+                            <span className="text-[10px] font-mono text-slate-500 bg-slate-950 px-2 py-0.5 rounded-lg border border-slate-800">
+                              Not Attempted
+                            </span>
+                          )}
+                        </div>
+                        <h4 className="text-base font-bold text-white mb-2 group-hover:text-purple-300 transition">
+                          2. 3D Latent Space GeoGuessr
+                        </h4>
+                        <p className="text-xs text-slate-400 leading-relaxed mb-4">
+                          Explore a 3D Three.js space of 25 biological/mecha creatures. Infer the continuous semantic manifold and place the mystery hummingbird drone.
+                        </p>
+                      </div>
 
-                {/* Lab 3: LSTM */}
-                <div className="bg-slate-900/80 border border-slate-800 rounded-3xl p-6 flex flex-col justify-between hover:border-emerald-500/50 transition-all shadow-xl group">
-                  <div>
-                    <div className="flex justify-between items-center mb-3">
-                      <span className="text-[10px] font-mono uppercase tracking-wider text-emerald-400 font-bold">
-                        Unit 2: LSTMs &amp; RNNs
-                      </span>
-                      {studentProgress?.lstmAttempted ? (
-                        <span className="flex items-center gap-1 text-[11px] font-mono bg-emerald-950 border border-emerald-800 text-emerald-300 px-2 py-0.5 rounded-lg font-bold">
-                          <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400" /> Attempted
-                        </span>
-                      ) : (
-                        <span className="text-[10px] font-mono text-slate-500 bg-slate-950 px-2 py-0.5 rounded-lg border border-slate-800">
-                          Not Attempted
-                        </span>
-                      )}
+                      <div className="space-y-3 pt-4 border-t border-slate-800/80">
+                        <div className="flex justify-between items-center text-xs font-mono">
+                          <span className="text-slate-400">Personal Best:</span>
+                          <span className={`text-lg font-bold ${isAiRevealed ? "text-red-400 font-mono" : "text-purple-400"}`}>
+                            {isAiRevealed ? 0 : (studentProgress?.vaeScore || 0)} / 100
+                          </span>
+                        </div>
+                        <div className="flex justify-between items-center text-[11px] font-mono text-slate-500">
+                          <span>Total Attempts:</span>
+                          <span>{studentProgress?.vaeAttempts || 0}</span>
+                        </div>
+                        <button
+                          onClick={() => {
+                            if (isAiRevealed) {
+                              window.scrollTo({ top: 0, behavior: "smooth" });
+                            } else {
+                              setActiveLab("vae");
+                            }
+                          }}
+                          className={`w-full py-2.5 font-semibold text-xs uppercase tracking-wider rounded-xl transition shadow-lg flex items-center justify-center gap-1.5 cursor-pointer ${
+                            isAiRevealed
+                              ? "bg-red-950/80 hover:bg-red-900 border border-red-800 text-red-300"
+                              : "bg-gradient-to-r from-purple-600 to-indigo-600 hover:from-purple-500 hover:to-indigo-500 text-white shadow-purple-950"
+                          }`}
+                        >
+                          {isAiRevealed ? "Session Revoked &bull; Reset Required" : studentProgress?.vaeAttempted ? "Reattempt Lab 2" : "Start Lab 2"} <ChevronRight className="w-4 h-4" />
+                        </button>
+                      </div>
                     </div>
-                    <h4 className="text-base font-bold text-white mb-2 group-hover:text-emerald-300 transition">
-                      3. The Forget Gate Decay Arena
-                    </h4>
-                    <p className="text-xs text-slate-400 leading-relaxed mb-4">
-                      Encode 15 points into a 240-byte memory. Each prompt turn strips 1 word from prior items. Overflowing the buffer immediately terminates the session!
-                    </p>
-                  </div>
 
-                  <div className="space-y-3 pt-4 border-t border-slate-800/80">
-                    <div className="flex justify-between items-center text-xs font-mono">
-                      <span className="text-slate-400">Personal Best:</span>
-                      <span className="text-lg font-bold text-emerald-400">{studentProgress?.lstmScore || 0} / 100</span>
+                    {/* Lab 3: LSTM */}
+                    <div className={`bg-slate-900/80 border rounded-3xl p-6 flex flex-col justify-between transition-all shadow-xl group ${
+                      isAiRevealed ? "border-red-500/50 hover:border-red-400" : "border-slate-800 hover:border-emerald-500/50"
+                    }`}>
+                      <div>
+                        <div className="flex justify-between items-center mb-3">
+                          <span className="text-[10px] font-mono uppercase tracking-wider text-emerald-400 font-bold">
+                            Unit 2: LSTMs &amp; RNNs
+                          </span>
+                          {studentProgress?.lstmAttempted ? (
+                            <span className={`flex items-center gap-1 text-[11px] font-mono px-2 py-0.5 rounded-lg font-bold border ${
+                              isAiRevealed
+                                ? "bg-red-950/80 border-red-800 text-red-300"
+                                : "bg-emerald-950 border-emerald-800 text-emerald-300"
+                            }`}>
+                              {isAiRevealed ? (
+                                <>
+                                  <XCircle className="w-3.5 h-3.5 text-red-400" /> Revoked (0/100)
+                                </>
+                              ) : (
+                                <>
+                                  <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400" /> Attempted
+                                </>
+                              )}
+                            </span>
+                          ) : (
+                            <span className="text-[10px] font-mono text-slate-500 bg-slate-950 px-2 py-0.5 rounded-lg border border-slate-800">
+                              Not Attempted
+                            </span>
+                          )}
+                        </div>
+                        <h4 className="text-base font-bold text-white mb-2 group-hover:text-emerald-300 transition">
+                          3. The Forget Gate Decay Arena
+                        </h4>
+                        <p className="text-xs text-slate-400 leading-relaxed mb-4">
+                          Encode 15 points into a 240-byte memory. Each prompt turn strips 1 word from prior items. Overflowing the buffer immediately terminates the session!
+                        </p>
+                      </div>
+
+                      <div className="space-y-3 pt-4 border-t border-slate-800/80">
+                        <div className="flex justify-between items-center text-xs font-mono">
+                          <span className="text-slate-400">Personal Best:</span>
+                          <span className={`text-lg font-bold ${isAiRevealed ? "text-red-400 font-mono" : "text-emerald-400"}`}>
+                            {isAiRevealed ? 0 : (studentProgress?.lstmScore || 0)} / 100
+                          </span>
+                        </div>
+                        <div className="flex justify-between items-center text-[11px] font-mono text-slate-500">
+                          <span>Total Attempts:</span>
+                          <span>{studentProgress?.lstmAttempts || 0}</span>
+                        </div>
+                        <button
+                          onClick={() => {
+                            if (isAiRevealed) {
+                              window.scrollTo({ top: 0, behavior: "smooth" });
+                            } else {
+                              setActiveLab("lstm");
+                            }
+                          }}
+                          className={`w-full py-2.5 font-semibold text-xs uppercase tracking-wider rounded-xl transition shadow-lg flex items-center justify-center gap-1.5 cursor-pointer ${
+                            isAiRevealed
+                              ? "bg-red-950/80 hover:bg-red-900 border border-red-800 text-red-300"
+                              : "bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white shadow-emerald-950"
+                          }`}
+                        >
+                          {isAiRevealed ? "Session Revoked &bull; Reset Required" : studentProgress?.lstmAttempted ? "Reattempt Lab 3" : "Start Lab 3"} <ChevronRight className="w-4 h-4" />
+                        </button>
+                      </div>
                     </div>
-                    <div className="flex justify-between items-center text-[11px] font-mono text-slate-500">
-                      <span>Total Attempts:</span>
-                      <span>{studentProgress?.lstmAttempts || 0}</span>
-                    </div>
-                    <button
-                      onClick={() => setActiveLab("lstm")}
-                      className="w-full py-2.5 bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white font-semibold text-xs uppercase tracking-wider rounded-xl transition shadow-lg shadow-emerald-950 flex items-center justify-center gap-1.5 cursor-pointer"
-                    >
-                      {studentProgress?.lstmAttempted ? "Reattempt Lab 3" : "Start Lab 3"} <ChevronRight className="w-4 h-4" />
-                    </button>
                   </div>
-                </div>
-              </div>
+                );
+              })()}
             </div>
           ) : (
             /* Active Lab View */

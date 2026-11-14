@@ -823,20 +823,29 @@ export const Storage = {
       if (score > student.lstmScore) student.lstmScore = score;
     }
 
-    // If student is currently flagged for AI in this attempt cycle, the attempt is purely marked as -5 only!
-    if (student.isFlagged) {
-      const penalty = ((student.aiPenaltyCycles || 0) + 1) * 5;
-      student.overallScore = -penalty; // Purely -5 only!
-    } else {
-      const allAttempted = student.ganAttempted && student.vaeAttempted && student.lstmAttempted;
-      const penalty = (student.aiPenaltyCycles || 0) * 5;
+    const allAttempted = student.ganAttempted && student.vaeAttempted && student.lstmAttempted;
 
-      if (!allAttempted) {
-        // Only update composite score after EVERY lab is done!
-        // While other labs are not attempted, score remains at baseline penalty (-5) or 0
+    if (!allAttempted) {
+      // While other labs are not attempted yet, compute running average of attempted labs so dashboard shows positive score (e.g. 100/100)
+      const attemptedScores = [
+        student.ganAttempted ? student.ganScore : null,
+        student.vaeAttempted ? student.vaeScore : null,
+        student.lstmAttempted ? student.lstmScore : null,
+      ].filter((s): s is number => s !== null);
+
+      const runningAvg = attemptedScores.length > 0
+        ? Math.round(attemptedScores.reduce((a, b) => a + b, 0) / attemptedScores.length)
+        : 0;
+
+      student.overallScore = runningAvg;
+    } else {
+      // All 3 labs completed!
+      if (student.isFlagged) {
+        // AI detection triggered: all module marks are revoked and flat penalty applied
+        const penalty = ((student.aiPenaltyCycles || 0) + 1) * 5;
         student.overallScore = -penalty;
       } else {
-        // All 3 labs completed: average across all 3 labs minus penalty
+        const penalty = (student.aiPenaltyCycles || 0) * 5;
         const rawAverage = Math.round((student.ganScore + student.vaeScore + student.lstmScore) / 3);
         student.overallScore = rawAverage - penalty;
       }

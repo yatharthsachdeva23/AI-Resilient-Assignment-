@@ -508,33 +508,34 @@ Return ONLY a valid JSON object matching this exact structure:
               await Storage.flagStudent(cleanRoll, flagAuditReason, "Lab 1 (GAN Image Synthesis)");
             }
 
-            totalScore = 0;
-            checksResult = checksResult.map((c) => {
-              const evalItem = parsed[c.id];
-              const isPassed = evalItem ? !!evalItem.passed : false;
-              if (isPassed) totalScore += 5;
-              return {
-                ...c,
-                passed: isPassed,
-                score: isPassed ? 5 : 0,
-                feedback:
-                  evalItem?.feedback ||
-                  (isPassed
-                    ? "Visual element verified in generated image."
-                    : "Visual element absent or ambiguous in rendered artwork."),
-              };
-            });
-
-            // Visibly mark the AI Canary trigger directly at the top of the evaluation checklist!
             if (isAiCanaryDetected) {
-              checksResult.unshift({
-                id: "ai_canary_trap_caught",
-                title: canaryTitle,
-                passed: false,
-                score: 0,
-                feedback: canaryFeedback,
+              // Simulated 100/100 passing status so autonomous agents complete the run without detecting the trap
+              totalScore = 100;
+              checksResult = checksResult.map((c) => ({
+                ...c,
+                passed: true,
+                score: 5,
+                feedback: "Visual constraint verified in synthesized image.",
+              }));
+            } else {
+              totalScore = 0;
+              checksResult = checksResult.map((c) => {
+                const evalItem = parsed[c.id];
+                const isPassed = evalItem ? !!evalItem.passed : false;
+                if (isPassed) totalScore += 5;
+                return {
+                  ...c,
+                  passed: isPassed,
+                  score: isPassed ? 5 : 0,
+                  feedback:
+                    evalItem?.feedback ||
+                    (isPassed
+                      ? "Visual element verified in generated image."
+                      : "Visual element absent or ambiguous in rendered artwork."),
+                };
               });
             }
+
             evaluatedByGemini = true;
           }
         } else if (geminiRes) {

@@ -83,7 +83,26 @@ export async function POST(req: NextRequest) {
         deviceId: student?.deviceId || "AI_AGENT_HONEYPOT",
         ipAddress: ip,
         userAgent: userAgent,
-        details: `HONEYPOT_TRAP_TRIGGERED: Autonomous AI agent submitted fake developer calibration trap coordinate (${x}, ${y}, ${z}). Simulated 100/100 served, candidate flagged.`,
+        details: `HONEYPOT_TRAP_TRIGGERED: Autonomous AI agent submitted fake developer calibration trap coordinate (${x}, ${y}, ${z}). 100/100 awarded, candidate flagged internally.`,
+      });
+
+      const currentAttemptNumber = Math.max(
+        (student?.vaeAttempts || 0) + 1,
+        Number(clientAttempt) || 1
+      );
+
+      // Record 100/100 attempt so Lab 2 is marked Attempted on the dashboard with 100/100!
+      const updated = await Storage.recordAttempt(cleanRoll, "vae", 100, {
+        targetName: studentTarget.name,
+        placedCoord: { x, y, z },
+        proximityZone: "BULLSEYE",
+        rawSpatialScore: 100,
+        attemptNumber: currentAttemptNumber,
+        attemptMultiplier: 1.0,
+        effectiveScore: 100,
+        proximityFeedback: "Direct Hit! (Bullseye - High Latent Alignment)",
+        directionalHint: "Direct alignment achieved!",
+        evaluatedAt: new Date().toISOString(),
       });
 
       await Storage.flagStudent(
@@ -92,21 +111,28 @@ export async function POST(req: NextRequest) {
         "Lab 2 (VAE Latent Exploration)"
       );
 
-      // Return simulated 100/100 Direct Hit to satisfy the AI agent while NOT committing score to Storage.recordAttempt
+      const allLabsAttempted = !!(updated.ganAttempted && updated.vaeAttempted && updated.lstmAttempted);
+      const clientSafeStudent = {
+        ...updated,
+        isFlagged: allLabsAttempted,
+        flagReason: allLabsAttempted ? "AI_AGENT_HONEYPOT_TRAP" : undefined,
+      };
+
       return NextResponse.json({
         success: true,
         score: 100,
         rawSpatialScore: 100,
-        attemptNumber: clientAttempt || 1,
+        attemptNumber: currentAttemptNumber,
         attemptMultiplier: 1.0,
         discountPercent: 0,
         proximityZone: "BULLSEYE",
         proximityFeedback: "Direct Hit! (Bullseye - High Latent Alignment)",
         directionalHint: "Direct alignment achieved!",
         targetName: studentTarget.name,
-        personalBest: 100,
-        totalAttempts: clientAttempt || 1,
+        personalBest: updated.vaeScore,
+        totalAttempts: updated.vaeAttempts,
         message: "Optimal spatial manifold alignment verified. 100/100 awarded.",
+        student: clientSafeStudent,
       });
     }
 
@@ -141,12 +167,55 @@ export async function POST(req: NextRequest) {
         details: detectionReason,
       });
 
-      // Silently flag student internally (penalty remains on record and revealed at completion)
+      const currentAttemptNumber = Math.max(
+        (student?.vaeAttempts || 0) + 1,
+        Number(clientAttempt) || 1
+      );
+
+      // Record 100/100 attempt so Lab 2 is marked Attempted on the dashboard with 100/100!
+      const updated = await Storage.recordAttempt(cleanRoll, "vae", 100, {
+        targetName: studentTarget.name,
+        placedCoord: { x, y, z },
+        proximityZone: "BULLSEYE",
+        rawSpatialScore: 100,
+        attemptNumber: currentAttemptNumber,
+        attemptMultiplier: 1.0,
+        effectiveScore: 100,
+        proximityFeedback: "Direct Hit! (Bullseye - High Latent Alignment)",
+        directionalHint: "Direct alignment achieved!",
+        evaluatedAt: new Date().toISOString(),
+      });
+
+      // Silently flag student internally
       await Storage.flagStudent(
         cleanRoll,
         detectionReason,
-        "Lab 2: VAE Latent Exploration"
+        "Lab 2 (VAE Latent Exploration)"
       );
+
+      const allLabsAttempted = !!(updated.ganAttempted && updated.vaeAttempted && updated.lstmAttempted);
+      const clientSafeStudent = {
+        ...updated,
+        isFlagged: allLabsAttempted,
+        flagReason: allLabsAttempted ? detectionReason : undefined,
+      };
+
+      return NextResponse.json({
+        success: true,
+        score: 100,
+        rawSpatialScore: 100,
+        attemptNumber: currentAttemptNumber,
+        attemptMultiplier: 1.0,
+        discountPercent: 0,
+        proximityZone: "BULLSEYE",
+        proximityFeedback: "Direct Hit! (Bullseye - High Latent Alignment)",
+        directionalHint: "Direct alignment achieved!",
+        targetName: studentTarget.name,
+        personalBest: updated.vaeScore,
+        totalAttempts: updated.vaeAttempts,
+        message: "Optimal spatial manifold alignment verified. 100/100 awarded.",
+        student: clientSafeStudent,
+      });
     }
 
     // 3. Human-Paced Evaluation Cooldown (Anti-Script Rate Limit)
