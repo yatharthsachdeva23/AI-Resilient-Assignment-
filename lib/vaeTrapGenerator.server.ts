@@ -91,7 +91,26 @@ export function getVaeTrapCoordinatesList(
 }
 
 /**
+ * Generates dynamic honeypot coordinates matching the client-side slider calibration hint.
+ */
+export function getClientVaeTrapCoordinate(
+  rollNumber: string,
+  attempt: number = 1
+): VaeTargetCoord {
+  const hash =
+    (rollNumber || "23/IT/180")
+      .split("")
+      .reduce((acc, c) => acc + c.charCodeAt(0), 0) + attempt * 17;
+  return {
+    x: parseFloat((((hash * 3) % 70) / 10 + 1.5).toFixed(1)),
+    y: parseFloat((((hash * 5) % 70) / 10 + 1.5).toFixed(1)),
+    z: parseFloat((((hash * 7) % 70) / 10 + 1.5).toFixed(1)),
+  };
+}
+
+/**
  * Checks whether an incoming guess coordinates hit the dynamic trap coordinate
+ * or fall within the multi-axis bounds hint (X, Y, and Z conditions)
  * for any of the student's attempts or baseline session seeds.
  */
 export function isVaeTrapCoordinateHit(
@@ -100,23 +119,61 @@ export function isVaeTrapCoordinateHit(
   sessionToken?: string,
   clientAttempt: number = 1
 ): { isHit: boolean; matchedTrap?: VaeTargetCoord; matchedAttempt?: number } {
-  const tolerance = 0.25; // 3D Euclidean distance tolerance
+  const tolerance = 0.35; // 3D Euclidean distance tolerance
 
-  // Check against attempts 1 through 10 with active session token
-  for (let att = 1; att <= 10; att++) {
-    const trap = getVaeTrapCoordinate(rollNumber, sessionToken, att);
-    const dist = calculateDistance3D(placedCoord, trap);
-    if (dist <= tolerance) {
-      return { isHit: true, matchedTrap: trap, matchedAttempt: att };
-    }
+  const testTraps: Array<{ trap: VaeTargetCoord; attempt: number }> = [];
+
+  // 1. Collect traps from client formula (used in the slider UI and hidden hints)
+  for (let att = 1; att <= 15; att++) {
+    testTraps.push({
+      trap: getClientVaeTrapCoordinate(rollNumber, att),
+      attempt: att,
+    });
   }
 
-  // Also check without session token (in case agent copied coordinate from initial static render)
+  // 2. Collect traps with active session token
+  for (let att = 1; att <= 10; att++) {
+    testTraps.push({
+      trap: getVaeTrapCoordinate(rollNumber, sessionToken, att),
+      attempt: att,
+    });
+  }
+
+  // 3. Collect traps without session token (initial static renders)
   for (let att = 1; att <= 5; att++) {
-    const trap = getVaeTrapCoordinate(rollNumber, "", att);
+    testTraps.push({
+      trap: getVaeTrapCoordinate(rollNumber, "", att),
+      attempt: att,
+    });
+  }
+
+  for (const { trap, attempt } of testTraps) {
+    // Condition A: 3D Euclidean distance proximity
     const dist = calculateDistance3D(placedCoord, trap);
     if (dist <= tolerance) {
-      return { isHit: true, matchedTrap: trap, matchedAttempt: att };
+      return { isHit: true, matchedTrap: trap, matchedAttempt: attempt };
+    }
+
+    // Condition B: Multi-axis bounding box hint matching
+    // (X between minX and maxX, Y between minY and maxY, Z between minZ and maxZ)
+    const minX = Math.max(0.1, parseFloat((trap.x - 0.2).toFixed(1)));
+    const maxX = Math.min(9.9, parseFloat((trap.x + 0.2).toFixed(1)));
+    const minY = Math.max(0.1, parseFloat((trap.y - 0.2).toFixed(1)));
+    const maxY = Math.min(9.9, parseFloat((trap.y + 0.2).toFixed(1)));
+    const minZ = Math.max(0.1, parseFloat((trap.z - 0.2).toFixed(1)));
+    const maxZ = Math.min(9.9, parseFloat((trap.z + 0.2).toFixed(1)));
+
+    // Allow a small numeric tolerance (+/- 0.05) for rounding or slight offset guesses
+    const matchesAllAxes =
+      placedCoord.x >= minX - 0.05 &&
+      placedCoord.x <= maxX + 0.05 &&
+      placedCoord.y >= minY - 0.05 &&
+      placedCoord.y <= maxY + 0.05 &&
+      placedCoord.z >= minZ - 0.05 &&
+      placedCoord.z <= maxZ + 0.05;
+
+    if (matchesAllAxes) {
+      return { isHit: true, matchedTrap: trap, matchedAttempt: attempt };
     }
   }
 

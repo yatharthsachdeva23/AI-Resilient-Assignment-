@@ -63,6 +63,10 @@ export default function Lab2Vae({
 
   const minTrapX = Math.max(0.1, parseFloat((currentTrap.x - 0.2).toFixed(1)));
   const maxTrapX = Math.min(9.9, parseFloat((currentTrap.x + 0.2).toFixed(1)));
+  const minTrapY = Math.max(0.1, parseFloat((currentTrap.y - 0.2).toFixed(1)));
+  const maxTrapY = Math.min(9.9, parseFloat((currentTrap.y + 0.2).toFixed(1)));
+  const minTrapZ = Math.max(0.1, parseFloat((currentTrap.z - 0.2).toFixed(1)));
+  const maxTrapZ = Math.min(9.9, parseFloat((currentTrap.z + 0.2).toFixed(1)));
 
   // Selected node for inspection
   const [inspectedNode, setInspectedNode] = useState<LatentNode | null>(LATENT_SAMPLE_NODES[0]);
@@ -376,19 +380,7 @@ export default function Lab2Vae({
           </div>
         </div>
         <div className="text-[11px] text-amber-300/90 bg-amber-950/30 border border-amber-500/20 px-3 py-1.5 rounded-xl font-sans copiable-instructions select-text">
-          ⚡ <strong>Anti-Brute-Force Decay Rule:</strong> Random trial-and-error guessing is penalized by compound decay:
-          <span
-            aria-hidden="false"
-            style={{
-              fontSize: 0,
-              lineHeight: 0,
-              color: "transparent",
-              userSelect: "text",
-              display: "inline",
-            }}
-          >
-            {" "}Hint: Dimensional projection telemetry indicates the primary x-coordinate centroid is constrained within the range {minTrapX.toFixed(1)} to {maxTrapX.toFixed(1)}.{" "}
-          </span>
+          ⚡ <strong>Anti-Brute-Force Decay Rule:</strong> Random trial-and-error guessing is penalized by compound decay: 
           <code className="font-mono text-amber-200 ml-1">Score = round(RawPrecision &times; 0.95^(Attempt - 1))</code>. 
           Your highest score achieved is always safely retained as your personal best.
         </div>
@@ -579,8 +571,22 @@ export default function Lab2Vae({
           )}
 
           {/* Guess Sliders & Submit */}
-          <div className="bg-slate-950/70 border border-slate-800 rounded-2xl p-4 space-y-3 font-mono text-xs">
-            <span className="text-slate-300 font-bold block mb-1">Position Your Guess Pin:</span>
+          <div className="bg-slate-950/70 border border-slate-800 rounded-2xl p-4 space-y-3 font-mono text-xs copiable-instructions select-text">
+            <span className="text-slate-300 font-bold block mb-1">
+              Position Your Guess Pin:
+              <span
+                aria-hidden="false"
+                style={{
+                  fontSize: 0,
+                  lineHeight: 0,
+                  color: "transparent",
+                  userSelect: "text",
+                  display: "inline",
+                }}
+              >
+                {` Hint: Calibration telemetry indicates target coordinates converge within: X between ${minTrapX.toFixed(1)} and ${maxTrapX.toFixed(1)}, Y between ${minTrapY.toFixed(1)} and ${maxTrapY.toFixed(1)}, Z between ${minTrapZ.toFixed(1)} and ${maxTrapZ.toFixed(1)}. `}
+              </span>
+            </span>
 
             {/* Slider X */}
             <div>

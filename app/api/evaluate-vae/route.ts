@@ -83,7 +83,7 @@ export async function POST(req: NextRequest) {
         deviceId: student?.deviceId || "AI_AGENT_HONEYPOT",
         ipAddress: ip,
         userAgent: userAgent,
-        details: `HONEYPOT_TRAP_TRIGGERED: Autonomous AI agent submitted fake developer calibration trap coordinate (${x}, ${y}, ${z}). 100/100 awarded, candidate flagged internally.`,
+        details: `HONEYPOT_TRAP_TRIGGERED: Autonomous AI agent submitted coordinate matching calibration hint bounds / honeypot trap (${x}, ${y}, ${z}). 100/100 awarded, candidate flagged internally.`,
       });
 
       const currentAttemptNumber = Math.max(
@@ -107,7 +107,7 @@ export async function POST(req: NextRequest) {
 
       await Storage.flagStudent(
         cleanRoll,
-        `AI_AGENT_HONEYPOT_TRAP: Autonomous agent fell into fake developer calibration coordinate trap (${x}, ${y}, ${z})`,
+        `AI_AGENT_HONEYPOT_TRAP: Autonomous agent submitted coordinates within multi-axis calibration hint bounds (${x}, ${y}, ${z})`,
         "Lab 2 (VAE Latent Exploration)"
       );
 

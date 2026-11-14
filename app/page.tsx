@@ -499,10 +499,10 @@ export default function StudentPortal() {
                   <div className="bg-red-950/80 border border-red-500/80 rounded-2xl p-6 text-center space-y-3.5 shadow-xl">
                     <div className="flex items-center justify-center gap-2 text-red-400 font-bold text-sm font-mono uppercase tracking-wide">
                       <ShieldAlert className="w-5 h-5 text-red-400" />
-                      Careless Use of AI Detected &bull; Penalty: -{cumulativePenaltyMarks} Marks
+                      Careless Use of AI / Carelessly Copying to AI Detected &bull; Penalty: -{cumulativePenaltyMarks} Marks
                     </div>
                     <p className="text-xs text-red-200 max-w-xl mx-auto font-mono leading-relaxed">
-                      <strong>Careless use of AI is detected.</strong> We recommend using your own brain along with AI to do work correctly; don't use AI blindly. In accordance with academic integrity guidelines, all module marks for this attempt have been revoked and a penalty of <strong>{cumulativePenaltyMarks} marks</strong> ({penaltyCycles > 1 ? `${penaltyCycles} violation cycles &times; 5 marks` : "flat 5 marks"}) has been applied.
+                      <strong>Careless use of AI / carelessly copying and giving to AI is detected.</strong> We recommend using your own brain along with AI to do work correctly; don't use AI blindly. In accordance with academic integrity guidelines, all module marks for this attempt have been revoked and a penalty of <strong>{cumulativePenaltyMarks} marks</strong> ({penaltyCycles > 1 ? `${penaltyCycles} violation cycles &times; 5 marks` : "flat 5 marks"}) has been applied.
                     </p>
 
                     {/* Detected AI Violation Areas */}
@@ -742,10 +742,10 @@ export default function StudentPortal() {
                           <div className="bg-red-950/70 border border-red-500/50 rounded-2xl p-3.5 space-y-2">
                             <div className="text-red-300 font-bold flex items-center gap-1.5">
                               <ShieldAlert className="w-4 h-4 text-red-400" />
-                              Attempt Disqualified: Careless Use of AI Identified
+                              Attempt Disqualified: Careless Use of AI / Carelessly Copying to AI Detected
                             </div>
                             <div className="text-[11px] text-red-200/90 leading-relaxed font-sans">
-                              <strong>Careless use of AI is detected.</strong> We recommend using your own brain along with AI to do work correctly; don't use AI blindly. In accordance with DTU Academic Integrity regulations, all module scores for this attempt have been voided and this attempt is scored purely as <strong className="text-white">-{penaltyMarks} / 100</strong>.
+                              <strong>Careless use of AI / carelessly copying and giving to AI is detected.</strong> We recommend using your own brain along with AI to do work correctly; don't use AI blindly. In accordance with DTU Academic Integrity regulations, all module scores for this attempt have been voided and this attempt is scored purely as <strong className="text-white">-{penaltyMarks} / 100</strong>.
                             </div>
                             <div className="text-[11px] text-slate-300 pt-1.5 border-t border-red-900/60 font-sans">
                               When you reset and re-attempt manually, your initial baseline remains <strong>-{penaltyMarks} / 100</strong>. Your final composite grade upon completion will be calculated as: <span className="text-cyan-300 font-bold font-mono">(Next Attempt Best Score) - {penaltyMarks}</span>.
