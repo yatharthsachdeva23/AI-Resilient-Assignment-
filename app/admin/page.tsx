@@ -3,6 +3,7 @@
 import React, { useState, useEffect } from "react";
 import {
   ShieldCheck,
+  ShieldAlert,
   AlertTriangle,
   RefreshCw,
   Users,
@@ -22,21 +23,55 @@ import {
   Eye,
   ChevronDown,
   ChevronUp,
+  Info,
+  X,
+  Layers,
+  Table,
+  Image as ImageIcon,
+  FileText,
+  AlertOctagon,
+  RotateCcw,
+  Sparkles,
+  Images,
 } from "lucide-react";
+import { ERROR_INDEX } from "@/lib/storage";
 
 export default function AdminDashboard() {
   const [passkey, setPasskey] = useState("");
   const [isAuthenticated, setIsAuthenticated] = useState(false);
   const [redisInfo, setRedisInfo] = useState<{ connected: boolean; urlHost?: string | null } | null>(null);
-  const [activeTab, setActiveTab] = useState<"results" | "logs">("results");
+  const [activeTab, setActiveTab] = useState<"results" | "ai_detect" | "error_detect" | "logs">("results");
   const [students, setStudents] = useState<any[]>([]);
   const [accessLogs, setAccessLogs] = useState<any[]>([]);
+  const [aiDetections, setAiDetections] = useState<any[]>([]);
+  const [errorLogs, setErrorLogs] = useState<any[]>([]);
   const [lastUpdated, setLastUpdated] = useState<string>("");
   const [isRefreshing, setIsRefreshing] = useState(false);
   const [isResetting, setIsResetting] = useState(false);
   const [isClearingLocks, setIsClearingLocks] = useState(false);
   const [authError, setAuthError] = useState<string | null>(null);
   const [zoomedPhoto, setZoomedPhoto] = useState<{ url: string; title: string } | null>(null);
+
+  // All Images Gallery Modal state
+  const [selectedImageGallery, setSelectedImageGallery] = useState<{
+    studentName: string;
+    rollNumber: string;
+    facePhotos: any[];
+    lab1Images: any[];
+  } | null>(null);
+  const [activeGalleryTab, setActiveGalleryTab] = useState<"face" | "lab1">("face");
+
+  // AI Detect filters & sorting
+  const [aiFilterLab, setAiFilterLab] = useState<string>("ALL");
+  const [aiSearch, setAiSearch] = useState<string>("");
+  const [aiSortField, setAiSortField] = useState<"timestamp" | "student" | "lab" | "systemAttempt">("timestamp");
+  const [aiSortOrder, setAiSortOrder] = useState<"desc" | "asc">("desc");
+
+  // Error Detection filters & sorting
+  const [errorFilterCode, setErrorFilterCode] = useState<string>("ALL");
+  const [errorSearch, setErrorSearch] = useState<string>("");
+  const [errorSortOrder, setErrorSortOrder] = useState<"desc" | "asc">("desc");
+  const [showErrorIndexTable, setShowErrorIndexTable] = useState<boolean>(true);
 
   // Restore authenticated session from sessionStorage
   useEffect(() => {
@@ -89,6 +124,8 @@ export default function AdminDashboard() {
         }
         setStudents(data.students || []);
         setAccessLogs(data.accessLogs || []);
+        setAiDetections(data.aiDetections || []);
+        setErrorLogs(data.errorLogs || []);
         if (data.redisInfo) {
           setRedisInfo(data.redisInfo);
         }
@@ -195,10 +232,11 @@ export default function AdminDashboard() {
     }
   };
 
-  const handleDeleteStudent = async (rollNumber: string) => {
+  const handleResetStudent = async (rollNumber: string, studentName?: string) => {
+    const displayName = studentName ? `${studentName} (${rollNumber})` : rollNumber;
     if (
       !window.confirm(
-        `Wipe record and attempt history for ${rollNumber}? This will allow the student to start fresh with a new photo and session.`
+        `Reset attempt records, artwork, and photos for candidate ${displayName}?\n\n• The candidate will REMAIN registered in the roster with 0 attempts.\n• Their AI artwork, scores, webcam photos, and device bindings will be cleared.\n• The candidate can log in fresh from camera verification.\n\nProceed?`
       )
     ) {
       return;
@@ -218,7 +256,7 @@ export default function AdminDashboard() {
       );
       const data = await res.json();
       if (res.ok) {
-        alert(data.message || `Record for ${rollNumber} has been reset.`);
+        alert(data.message || `Attempts and artwork for ${displayName} have been reset.`);
         fetchStudents(keyToUse);
       } else {
         alert(data.error || "Failed to reset student record.");
@@ -227,6 +265,8 @@ export default function AdminDashboard() {
       alert("Network error while trying to reset student record.");
     }
   };
+
+  const handleDeleteStudent = handleResetStudent;
 
   useEffect(() => {
     let interval: any = null;
@@ -487,11 +527,11 @@ export default function AdminDashboard() {
               </div>
             </div>
 
-            {/* Section Tabs: Results & Leaderboard vs Access Telemetry Logs */}
-            <div className="flex border-b border-slate-800 gap-4">
+            {/* Section Tabs: Results & Leaderboard, AI Detect, Error Detection, and Access Telemetry Logs */}
+            <div className="flex border-b border-slate-800 gap-2 sm:gap-4 overflow-x-auto">
               <button
                 onClick={() => setActiveTab("results")}
-                className={`pb-3 px-2 font-mono text-sm font-semibold flex items-center gap-2 border-b-2 transition cursor-pointer ${
+                className={`pb-3 px-2 font-mono text-xs sm:text-sm font-semibold flex items-center gap-1.5 sm:gap-2 border-b-2 transition cursor-pointer whitespace-nowrap ${
                   activeTab === "results"
                     ? "border-amber-400 text-amber-300"
                     : "border-transparent text-slate-400 hover:text-slate-200"
@@ -505,15 +545,45 @@ export default function AdminDashboard() {
               </button>
 
               <button
+                onClick={() => setActiveTab("ai_detect")}
+                className={`pb-3 px-2 font-mono text-xs sm:text-sm font-semibold flex items-center gap-1.5 sm:gap-2 border-b-2 transition cursor-pointer whitespace-nowrap ${
+                  activeTab === "ai_detect"
+                    ? "border-red-400 text-red-300"
+                    : "border-transparent text-slate-400 hover:text-slate-200"
+                }`}
+              >
+                <ShieldAlert className="w-4 h-4 text-red-400" />
+                <span>AI Detect</span>
+                <span className="text-[10px] bg-red-950/80 border border-red-800/80 text-red-300 px-2 py-0.5 rounded-full">
+                  {aiDetections.length} Incidents
+                </span>
+              </button>
+
+              <button
+                onClick={() => setActiveTab("error_detect")}
+                className={`pb-3 px-2 font-mono text-xs sm:text-sm font-semibold flex items-center gap-1.5 sm:gap-2 border-b-2 transition cursor-pointer whitespace-nowrap ${
+                  activeTab === "error_detect"
+                    ? "border-orange-400 text-orange-300"
+                    : "border-transparent text-slate-400 hover:text-slate-200"
+                }`}
+              >
+                <AlertTriangle className="w-4 h-4 text-orange-400" />
+                <span>Error Detection</span>
+                <span className="text-[10px] bg-orange-950/80 border border-orange-800/80 text-orange-300 px-2 py-0.5 rounded-full">
+                  {errorLogs.length} Events
+                </span>
+              </button>
+
+              <button
                 onClick={() => setActiveTab("logs")}
-                className={`pb-3 px-2 font-mono text-sm font-semibold flex items-center gap-2 border-b-2 transition cursor-pointer ${
+                className={`pb-3 px-2 font-mono text-xs sm:text-sm font-semibold flex items-center gap-1.5 sm:gap-2 border-b-2 transition cursor-pointer whitespace-nowrap ${
                   activeTab === "logs"
                     ? "border-cyan-400 text-cyan-300"
                     : "border-transparent text-slate-400 hover:text-slate-200"
                 }`}
               >
                 <Activity className="w-4 h-4" />
-                <span>Access &amp; Telemetry Logs</span>
+                <span>Telemetry Logs</span>
                 <span className="text-[10px] bg-cyan-950/80 border border-cyan-800/80 text-cyan-300 px-2 py-0.5 rounded-full">
                   {accessLogs.length} Events
                 </span>
@@ -605,30 +675,78 @@ export default function AdminDashboard() {
                                 )}
                               </td>
 
-                              {/* Photo Avatar */}
+                              {/* Photo Avatar & All Images Archive Button */}
                               <td className="p-3.5 text-center">
-                                {st.photoBase64 ? (
+                                <div className="flex flex-col items-center gap-1">
+                                  {st.photoBase64 ? (
+                                    <button
+                                      onClick={() =>
+                                        setZoomedPhoto({
+                                          url: st.photoBase64,
+                                          title: `Verified Identity Snapshot • ${st.studentName} (${st.rollNumber})`,
+                                        })
+                                      }
+                                      className="w-9 h-9 rounded-full border border-cyan-500/60 overflow-hidden inline-block cursor-pointer hover:scale-110 transition shadow"
+                                      title="Click to zoom verified snapshot"
+                                    >
+                                      <img
+                                        src={st.photoBase64}
+                                        alt="Snapshot"
+                                        className="w-full h-full object-cover"
+                                      />
+                                    </button>
+                                  ) : (
+                                    <div className="w-9 h-9 rounded-full bg-slate-800 text-slate-500 flex items-center justify-center mx-auto text-[10px]">
+                                      <Camera className="w-3.5 h-3.5" />
+                                    </div>
+                                  )}
+
                                   <button
                                     onClick={() =>
-                                      setZoomedPhoto({
-                                        url: st.photoBase64,
-                                        title: `Verified Identity Snapshot • ${st.studentName} (${st.rollNumber})`,
+                                      setSelectedImageGallery({
+                                        studentName: st.studentName,
+                                        rollNumber: st.rollNumber,
+                                        facePhotos:
+                                          st.allFacePhotos && st.allFacePhotos.length > 0
+                                            ? st.allFacePhotos
+                                            : st.photoBase64
+                                            ? [
+                                                {
+                                                  id: "1",
+                                                  photoBase64: st.photoBase64,
+                                                  timestamp: st.startedAt,
+                                                  systemAttemptNumber: st.systemAttemptNumber || 1,
+                                                  eventType: "INITIAL_REGISTRATION",
+                                                },
+                                              ]
+                                            : [],
+                                        lab1Images:
+                                          st.allLab1Images && st.allLab1Images.length > 0
+                                            ? st.allLab1Images
+                                            : st.lab1ImageBase64
+                                            ? [
+                                                {
+                                                  id: "1",
+                                                  imageBase64: st.lab1ImageBase64,
+                                                  timestamp: st.completedAt || st.startedAt,
+                                                  attemptNumber: st.ganAttempts,
+                                                  systemAttemptNumber: st.systemAttemptNumber || 1,
+                                                  score: st.ganScore,
+                                                },
+                                              ]
+                                            : [],
                                       })
                                     }
-                                    className="w-9 h-9 rounded-full border border-cyan-500/60 overflow-hidden inline-block cursor-pointer hover:scale-110 transition shadow"
-                                    title="View verified snapshot"
+                                    className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-indigo-950/80 hover:bg-indigo-900 border border-indigo-700/60 text-indigo-300 text-[9px] font-mono cursor-pointer transition shadow whitespace-nowrap"
+                                    title="View all verification photos & Lab 1 artwork submissions across attempts"
                                   >
-                                    <img
-                                      src={st.photoBase64}
-                                      alt="Snapshot"
-                                      className="w-full h-full object-cover"
-                                    />
+                                    <Camera className="w-2.5 h-2.5" />
+                                    <span>
+                                      Images ({(st.allFacePhotos?.length || (st.photoBase64 ? 1 : 0))}F,{" "}
+                                      {(st.allLab1Images?.length || (st.lab1ImageBase64 ? 1 : 0))}A)
+                                    </span>
                                   </button>
-                                ) : (
-                                  <div className="w-9 h-9 rounded-full bg-slate-800 text-slate-500 flex items-center justify-center mx-auto text-[10px]">
-                                    <Camera className="w-3.5 h-3.5" />
-                                  </div>
-                                )}
+                                </div>
                               </td>
 
                               <td className="p-3.5 font-bold text-cyan-300">
@@ -641,7 +759,12 @@ export default function AdminDashboard() {
                               </td>
 
                               <td className="p-3.5 text-slate-200 font-sans font-medium">
-                                {st.studentName}
+                                <div>{st.studentName}</div>
+                                <div className="text-[10px] text-emerald-400 font-mono mt-0.5">
+                                  <span className="bg-emerald-950/70 border border-emerald-800/60 px-1.5 py-0.2 rounded font-bold">
+                                    System Attempt #{st.systemAttemptNumber || (st.aiPenaltyCycles || 0) + 1}
+                                  </span>
+                                </div>
                               </td>
 
                               {/* Lab 1 (GAN) */}
@@ -774,11 +897,11 @@ export default function AdminDashboard() {
                                     )}
                                   </button>
                                   <button
-                                    onClick={() => handleDeleteStudent(st.rollNumber)}
-                                    className="p-1 bg-slate-900 hover:bg-red-950/80 text-slate-500 hover:text-red-400 border border-slate-800 hover:border-red-800 rounded transition cursor-pointer"
-                                    title={`Reset record and wipe test attempts for ${st.rollNumber}`}
+                                    onClick={() => handleResetStudent(st.rollNumber, st.studentName)}
+                                    className="p-1 bg-slate-900 hover:bg-purple-950/80 text-slate-400 hover:text-purple-300 border border-slate-800 hover:border-purple-800 rounded transition cursor-pointer flex items-center justify-center"
+                                    title={`Reset candidate attempt, clear artwork & photos for ${st.studentName} (${st.rollNumber}) while keeping candidate in roster`}
                                   >
-                                    <Trash2 className="w-3 h-3" />
+                                    <RotateCcw className="w-3.5 h-3.5 text-purple-400" />
                                   </button>
                                 </div>
                               </td>
@@ -854,7 +977,435 @@ export default function AdminDashboard() {
               </div>
             )}
 
-            {/* TAB 2: ACCESS & TELEMETRY LOGS */}
+            {/* TAB: AI DETECT SECTION */}
+            {activeTab === "ai_detect" && (() => {
+              const filteredAiDetections = aiDetections
+                .filter((item) => {
+                  if (aiFilterLab !== "ALL") {
+                    if (!item.labName?.toLowerCase().includes(aiFilterLab.toLowerCase())) {
+                      return false;
+                    }
+                  }
+                  if (aiSearch.trim()) {
+                    const q = aiSearch.toLowerCase().trim();
+                    const matchRoll = item.rollNumber?.toLowerCase().includes(q);
+                    const matchName = item.studentName?.toLowerCase().includes(q);
+                    const matchReason = item.detectionReason?.toLowerCase().includes(q);
+                    const matchIp = item.ipAddress?.toLowerCase().includes(q);
+                    if (!matchRoll && !matchName && !matchReason && !matchIp) return false;
+                  }
+                  return true;
+                })
+                .sort((a, b) => {
+                  if (aiSortField === "timestamp") {
+                    const tA = new Date(a.timestamp).getTime();
+                    const tB = new Date(b.timestamp).getTime();
+                    return aiSortOrder === "desc" ? tB - tA : tA - tB;
+                  }
+                  if (aiSortField === "student") {
+                    return aiSortOrder === "desc"
+                      ? (b.studentName || "").localeCompare(a.studentName || "")
+                      : (a.studentName || "").localeCompare(b.studentName || "");
+                  }
+                  if (aiSortField === "lab") {
+                    return aiSortOrder === "desc"
+                      ? (b.labName || "").localeCompare(a.labName || "")
+                      : (a.labName || "").localeCompare(b.labName || "");
+                  }
+                  if (aiSortField === "systemAttempt") {
+                    const sA = a.systemAttemptNumber || 1;
+                    const sB = b.systemAttemptNumber || 1;
+                    return aiSortOrder === "desc" ? sB - sA : sA - sB;
+                  }
+                  return 0;
+                });
+
+              return (
+                <div className="bg-slate-900/70 border border-slate-800 rounded-3xl overflow-hidden shadow-2xl space-y-4">
+                  {/* Toolbar */}
+                  <div className="p-4 border-b border-slate-800 flex flex-wrap items-center justify-between gap-3 bg-slate-950/60">
+                    <div className="flex items-center gap-2">
+                      <ShieldAlert className="w-5 h-5 text-red-400" />
+                      <div>
+                        <h3 className="text-sm font-bold text-white font-mono flex items-center gap-2">
+                          <span>AI Integrity Audit &amp; Detection Logs</span>
+                          <span className="text-[10px] bg-red-950 border border-red-800 text-red-300 px-2 py-0.5 rounded-full">
+                            {filteredAiDetections.length} Detected Events
+                          </span>
+                        </h3>
+                        <div className="text-[11px] text-slate-400 font-sans">
+                          Real-time audit tracking of automated agents, zero-exploration guessing, honeypot traps, and prompt manipulation.
+                        </div>
+                      </div>
+                    </div>
+
+                    <div className="flex flex-wrap items-center gap-3">
+                      {/* Lab Filters */}
+                      <div className="flex bg-slate-900 border border-slate-800 p-1 rounded-xl text-xs font-mono">
+                        {["ALL", "Lab 1", "Lab 2", "Lab 3"].map((lab) => (
+                          <button
+                            key={lab}
+                            onClick={() => setAiFilterLab(lab)}
+                            className={`px-2.5 py-1 rounded-lg transition cursor-pointer ${
+                              aiFilterLab === lab
+                                ? "bg-red-600 text-white font-bold"
+                                : "text-slate-400 hover:text-white"
+                            }`}
+                          >
+                            {lab === "ALL" ? "All Labs" : lab}
+                          </button>
+                        ))}
+                      </div>
+
+                      {/* Sort Dropdown */}
+                      <div className="flex items-center gap-1.5 text-xs font-mono bg-slate-900 border border-slate-800 px-2.5 py-1 rounded-xl">
+                        <span className="text-slate-500">Sort:</span>
+                        <select
+                          value={aiSortField}
+                          onChange={(e: any) => setAiSortField(e.target.value)}
+                          className="bg-transparent text-cyan-300 focus:outline-none cursor-pointer"
+                        >
+                          <option value="timestamp" className="bg-slate-900 text-white">Timestamp</option>
+                          <option value="student" className="bg-slate-900 text-white">Student</option>
+                          <option value="lab" className="bg-slate-900 text-white">Lab</option>
+                          <option value="systemAttempt" className="bg-slate-900 text-white">System Attempt</option>
+                        </select>
+                        <button
+                          onClick={() => setAiSortOrder((o) => (o === "desc" ? "asc" : "desc"))}
+                          className="text-slate-400 hover:text-white ml-1 p-0.5 rounded"
+                          title="Toggle ascending / descending"
+                        >
+                          {aiSortOrder === "desc" ? <ChevronDown className="w-3.5 h-3.5" /> : <ChevronUp className="w-3.5 h-3.5" />}
+                        </button>
+                      </div>
+
+                      {/* Search Input */}
+                      <div className="relative">
+                        <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                        <input
+                          type="text"
+                          placeholder="Search student, roll, or trigger..."
+                          value={aiSearch}
+                          onChange={(e) => setAiSearch(e.target.value)}
+                          className="bg-slate-900 border border-slate-800 rounded-xl pl-9 pr-3 py-1.5 text-xs font-mono text-white placeholder-slate-500 focus:outline-none focus:border-red-500 w-60"
+                        />
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Table */}
+                  <div className="overflow-x-auto max-h-[600px]">
+                    <table className="w-full text-left border-collapse text-xs">
+                      <thead className="sticky top-0 bg-slate-950 border-b border-slate-800 font-mono text-slate-400 z-10">
+                        <tr>
+                          <th className="p-3">Timestamp</th>
+                          <th className="p-3">Student Roll &amp; Name</th>
+                          <th className="p-3 text-center">Flagged Lab Area</th>
+                          <th className="p-3">Detected AI Work / Pattern</th>
+                          <th className="p-3 text-center">System Attempt #</th>
+                          <th className="p-3 text-center">Lab Attempt #</th>
+                          <th className="p-3">Network &amp; Device</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-slate-800/80 font-mono">
+                        {filteredAiDetections.length === 0 ? (
+                          <tr>
+                            <td colSpan={7} className="p-8 text-center text-slate-500">
+                              {aiSearch || aiFilterLab !== "ALL"
+                                ? "No AI detection events match the current filter criteria."
+                                : "No careless AI detection incidents recorded yet. All submissions verified clean."}
+                            </td>
+                          </tr>
+                        ) : (
+                          filteredAiDetections.map((event) => (
+                            <tr key={event.id} className="hover:bg-slate-800/30 transition">
+                              <td className="p-3 text-slate-400 whitespace-nowrap text-[11px]">
+                                {new Date(event.timestamp).toLocaleString()}
+                              </td>
+                              <td className="p-3">
+                                <div className="font-bold text-cyan-300">{event.rollNumber}</div>
+                                <div className="text-[11px] text-slate-300 font-sans">{event.studentName}</div>
+                              </td>
+                              <td className="p-3 text-center">
+                                <span
+                                  className={`inline-block px-2.5 py-0.5 rounded text-[10px] font-bold ${
+                                    event.labName?.includes("Lab 1")
+                                      ? "bg-cyan-950 text-cyan-300 border border-cyan-800"
+                                      : event.labName?.includes("Lab 2")
+                                      ? "bg-purple-950 text-purple-300 border border-purple-800"
+                                      : event.labName?.includes("Lab 3")
+                                      ? "bg-emerald-950 text-emerald-300 border border-emerald-800"
+                                      : "bg-red-950 text-red-300 border border-red-800"
+                                  }`}
+                                >
+                                  {event.labName}
+                                </span>
+                              </td>
+                              <td className="p-3 max-w-xs">
+                                <div className="text-red-300 font-mono text-[11px] font-semibold break-words">
+                                  {event.detectionReason}
+                                </div>
+                              </td>
+                              <td className="p-3 text-center">
+                                <span className="inline-block px-2 py-0.5 rounded bg-emerald-950/70 border border-emerald-800/60 text-emerald-300 font-bold text-[10px]">
+                                  System #{event.systemAttemptNumber || 1}
+                                </span>
+                              </td>
+                              <td className="p-3 text-center">
+                                <span className="text-slate-400 text-[11px]">
+                                  {event.labAttemptNumber ? `Lab #${event.labAttemptNumber}` : "—"}
+                                </span>
+                              </td>
+                              <td className="p-3 text-[11px] text-slate-400">
+                                <div>IP: {event.ipAddress}</div>
+                                <div className="text-[9px] text-slate-500 font-mono truncate max-w-[140px]" title={event.deviceId}>
+                                  Dev: {event.deviceId}
+                                </div>
+                              </td>
+                            </tr>
+                          ))
+                        )}
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+              );
+            })()}
+
+            {/* TAB: ERROR DETECTION SECTION */}
+            {activeTab === "error_detect" && (() => {
+              const filteredErrorLogs = errorLogs
+                .filter((item) => {
+                  if (errorFilterCode !== "ALL") {
+                    if (item.errorCode !== errorFilterCode && item.errorName !== errorFilterCode) {
+                      return false;
+                    }
+                  }
+                  if (errorSearch.trim()) {
+                    const q = errorSearch.toLowerCase().trim();
+                    const matchRoll = item.rollNumber?.toLowerCase().includes(q);
+                    const matchName = item.studentName?.toLowerCase().includes(q);
+                    const matchMsg = item.errorMessage?.toLowerCase().includes(q);
+                    const matchIp = item.clientIp?.toLowerCase().includes(q);
+                    const matchNat = item.natIp?.toLowerCase().includes(q);
+                    const matchDev = item.deviceId?.toLowerCase().includes(q);
+                    if (!matchRoll && !matchName && !matchMsg && !matchIp && !matchNat && !matchDev) return false;
+                  }
+                  return true;
+                })
+                .sort((a, b) => {
+                  const tA = new Date(a.timestamp).getTime();
+                  const tB = new Date(b.timestamp).getTime();
+                  return errorSortOrder === "desc" ? tB - tA : tA - tB;
+                });
+
+              return (
+                <div className="space-y-4">
+                  {/* Error Code Index / Classification Reference Card */}
+                  <div className="bg-slate-900/80 border border-slate-800 rounded-3xl p-5 shadow-xl space-y-3">
+                    <div className="flex items-center justify-between border-b border-slate-800 pb-3">
+                      <div className="flex items-center gap-2">
+                        <Table className="w-4 h-4 text-amber-400" />
+                        <h4 className="text-xs font-mono text-white font-bold uppercase tracking-wider">
+                          Error Code Classification Index &amp; Reference Directory
+                        </h4>
+                      </div>
+                      <button
+                        onClick={() => setShowErrorIndexTable((v) => !v)}
+                        className="text-xs font-mono text-cyan-400 hover:text-cyan-300 flex items-center gap-1 cursor-pointer"
+                      >
+                        {showErrorIndexTable ? "Hide Index Table" : "Show Index Table"}
+                        {showErrorIndexTable ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
+                      </button>
+                    </div>
+
+                    {showErrorIndexTable && (
+                      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-2.5 pt-1">
+                        {Object.values(ERROR_INDEX).map((def: any) => (
+                          <div
+                            key={def.code}
+                            onClick={() => setErrorFilterCode((curr) => (curr === def.code ? "ALL" : def.code))}
+                            className={`p-3 rounded-2xl border transition cursor-pointer select-none ${
+                              errorFilterCode === def.code
+                                ? "bg-amber-950/80 border-amber-500 shadow-md scale-[1.02]"
+                                : "bg-slate-950/70 border-slate-800 hover:border-slate-700"
+                            }`}
+                          >
+                            <div className="flex items-center justify-between mb-1">
+                              <span className="font-mono text-xs font-bold text-amber-400">{def.code}</span>
+                              <span
+                                className={`text-[9px] px-1.5 py-0.2 rounded font-mono font-bold ${
+                                  def.severity === "CRITICAL"
+                                    ? "bg-red-950 text-red-300 border border-red-800"
+                                    : def.severity === "HIGH"
+                                    ? "bg-orange-950 text-orange-300 border border-orange-800"
+                                    : "bg-blue-950 text-blue-300 border border-blue-800"
+                                }`}
+                              >
+                                {def.category}
+                              </span>
+                            </div>
+                            <div className="text-[11px] font-bold text-white font-sans leading-tight mb-1">
+                              {def.name}
+                            </div>
+                            <p className="text-[10px] text-slate-400 font-sans leading-relaxed line-clamp-2" title={def.description}>
+                              {def.description}
+                            </p>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+
+                  {/* Error Events Table */}
+                  <div className="bg-slate-900/70 border border-slate-800 rounded-3xl overflow-hidden shadow-2xl space-y-4">
+                    {/* Toolbar */}
+                    <div className="p-4 border-b border-slate-800 flex flex-wrap items-center justify-between gap-3 bg-slate-950/60">
+                      <div className="flex items-center gap-2">
+                        <AlertOctagon className="w-5 h-5 text-amber-400" />
+                        <div>
+                          <h3 className="text-sm font-bold text-white font-mono flex items-center gap-2">
+                            <span>Security &amp; Error Detection Diagnostics</span>
+                            <span className="text-[10px] bg-amber-950 border border-amber-800 text-amber-300 px-2 py-0.5 rounded-full">
+                              {filteredErrorLogs.length} Events Logged
+                            </span>
+                          </h3>
+                          <div className="text-[11px] text-slate-400 font-sans">
+                            Detailed audit trail of IP collisions, multi-student device conflicts, camera verification failures, and unauthorized requests with captured photos.
+                          </div>
+                        </div>
+                      </div>
+
+                      <div className="flex flex-wrap items-center gap-3">
+                        {/* Filter by Code Dropdown */}
+                        <div className="flex items-center gap-1.5 text-xs font-mono bg-slate-900 border border-slate-800 px-2.5 py-1 rounded-xl">
+                          <span className="text-slate-500">Filter Code:</span>
+                          <select
+                            value={errorFilterCode}
+                            onChange={(e) => setErrorFilterCode(e.target.value)}
+                            className="bg-transparent text-amber-300 focus:outline-none cursor-pointer"
+                          >
+                            <option value="ALL" className="bg-slate-900 text-white">All Error Types</option>
+                            {Object.values(ERROR_INDEX).map((def: any) => (
+                              <option key={def.code} value={def.code} className="bg-slate-900 text-white">
+                                {def.code} &bull; {def.name}
+                              </option>
+                            ))}
+                          </select>
+                        </div>
+
+                        {/* Search Input */}
+                        <div className="relative">
+                          <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                          <input
+                            type="text"
+                            placeholder="Search candidate, IP, NAT, device..."
+                            value={errorSearch}
+                            onChange={(e) => setErrorSearch(e.target.value)}
+                            className="bg-slate-900 border border-slate-800 rounded-xl pl-9 pr-3 py-1.5 text-xs font-mono text-white placeholder-slate-500 focus:outline-none focus:border-amber-500 w-60"
+                          />
+                        </div>
+                      </div>
+                    </div>
+
+                    {/* Table */}
+                    <div className="overflow-x-auto max-h-[600px]">
+                      <table className="w-full text-left border-collapse text-xs">
+                        <thead className="sticky top-0 bg-slate-950 border-b border-slate-800 font-mono text-slate-400 z-10">
+                          <tr>
+                            <th className="p-3">Timestamp</th>
+                            <th className="p-3">Error Code &amp; Classification</th>
+                            <th className="p-3 text-center">Captured Photo</th>
+                            <th className="p-3">User Details Entered</th>
+                            <th className="p-3">Client IP &amp; NAT Router IP</th>
+                            <th className="p-3">Error Message / Diagnostic Reason</th>
+                          </tr>
+                        </thead>
+                        <tbody className="divide-y divide-slate-800/80 font-mono">
+                          {filteredErrorLogs.length === 0 ? (
+                            <tr>
+                              <td colSpan={6} className="p-8 text-center text-slate-500">
+                                {errorSearch || errorFilterCode !== "ALL"
+                                  ? "No error events matching the selected filter."
+                                  : "No security or validation errors recorded yet."}
+                              </td>
+                            </tr>
+                          ) : (
+                            filteredErrorLogs.map((log) => (
+                              <tr key={log.id} className="hover:bg-slate-800/30 transition">
+                                <td className="p-3 text-slate-400 whitespace-nowrap text-[11px]">
+                                  {new Date(log.timestamp).toLocaleString()}
+                                </td>
+                                <td className="p-3">
+                                  <div className="flex items-center gap-1.5">
+                                    <span className="font-bold text-amber-400 bg-amber-950/80 border border-amber-800/80 px-2 py-0.5 rounded text-[11px]">
+                                      {log.errorCode}
+                                    </span>
+                                    <span className="text-[10px] text-slate-300 font-sans font-semibold">
+                                      {log.errorName}
+                                    </span>
+                                  </div>
+                                  <div className="text-[9px] text-slate-500 uppercase tracking-wider mt-0.5">
+                                    {log.category} &bull; {log.severity}
+                                  </div>
+                                </td>
+                                <td className="p-3 text-center">
+                                  {log.photoBase64 ? (
+                                    <button
+                                      onClick={() =>
+                                        setZoomedPhoto({
+                                          url: log.photoBase64,
+                                          title: `Captured Camera Snapshot at Error Event (${log.errorCode}) • ${log.studentName || log.rollNumber || "Unknown"}`,
+                                        })
+                                      }
+                                      className="w-10 h-10 rounded-xl border-2 border-red-500/70 overflow-hidden inline-block cursor-pointer hover:scale-110 transition shadow shadow-red-950"
+                                      title="View camera photo captured at time of error attempt"
+                                    >
+                                      <img src={log.photoBase64} alt="Attempt Photo" className="w-full h-full object-cover" />
+                                    </button>
+                                  ) : (
+                                    <span className="text-[10px] text-slate-600 italic">No camera</span>
+                                  )}
+                                </td>
+                                <td className="p-3">
+                                  <div className="font-bold text-cyan-300">{log.rollNumber || "Not Provided"}</div>
+                                  <div className="text-[11px] text-slate-300 font-sans">{log.studentName || "—"}</div>
+                                  {log.deviceId && (
+                                    <div className="text-[9px] text-slate-500 font-mono truncate max-w-[130px]" title={log.deviceId}>
+                                      Dev: {log.deviceId}
+                                    </div>
+                                  )}
+                                </td>
+                                <td className="p-3 text-[11px]">
+                                  <div className="text-white font-mono">IP: {log.clientIp}</div>
+                                  {log.natIp && log.natIp !== log.clientIp && (
+                                    <div className="text-[10px] text-amber-400/90 font-mono mt-0.5" title="NAT router / proxy IP chain">
+                                      NAT: {log.natIp}
+                                    </div>
+                                  )}
+                                </td>
+                                <td className="p-3 max-w-sm">
+                                  <div className="text-red-300 font-sans text-xs break-words font-medium">
+                                    {log.errorMessage}
+                                  </div>
+                                  {log.additionalDetails && (
+                                    <div className="text-[10px] text-slate-400 font-mono mt-1 pt-1 border-t border-slate-800">
+                                      {log.additionalDetails}
+                                    </div>
+                                  )}
+                                </td>
+                              </tr>
+                            ))
+                          )}
+                        </tbody>
+                      </table>
+                    </div>
+                  </div>
+                </div>
+              );
+            })()}
+
+            {/* TAB 4: ACCESS & TELEMETRY LOGS */}
             {activeTab === "logs" && (
               <div className="bg-slate-900/70 border border-slate-800 rounded-3xl overflow-hidden shadow-2xl space-y-4">
                 {/* Search & Event Filters Toolbar */}
@@ -986,6 +1537,170 @@ export default function AdminDashboard() {
                 </div>
               </div>
             )}
+          </div>
+        )}
+
+        {/* Candidate All Images & Artwork Gallery Modal */}
+        {selectedImageGallery && (
+          <div
+            onClick={() => setSelectedImageGallery(null)}
+            className="fixed inset-0 z-50 bg-black/85 backdrop-blur-md flex items-center justify-center p-4 cursor-pointer overflow-y-auto"
+          >
+            <div
+              onClick={(e) => e.stopPropagation()}
+              className="bg-slate-900 border border-slate-700/80 p-6 rounded-3xl max-w-4xl w-full shadow-2xl space-y-4 my-8 cursor-default max-h-[90vh] flex flex-col"
+            >
+              {/* Header */}
+              <div className="flex items-center justify-between border-b border-slate-800 pb-4">
+                <div>
+                  <div className="flex items-center gap-2">
+                    <Images className="w-5 h-5 text-purple-400" />
+                    <h3 className="text-base font-bold text-white">
+                      Image Archives: {selectedImageGallery.studentName}
+                    </h3>
+                    <span className="text-xs font-mono text-slate-400 bg-slate-800 px-2 py-0.5 rounded">
+                      {selectedImageGallery.rollNumber}
+                    </span>
+                  </div>
+                  <p className="text-xs text-slate-400 mt-1">
+                    Complete visual audit history captured across all attempts, face verifications, and generative AI artworks.
+                  </p>
+                </div>
+                <button
+                  onClick={() => setSelectedImageGallery(null)}
+                  className="p-1.5 bg-slate-800 hover:bg-slate-700 text-slate-300 hover:text-white rounded-xl transition cursor-pointer"
+                  title="Close gallery"
+                >
+                  <X className="w-5 h-5" />
+                </button>
+              </div>
+
+              {/* Dual Tab Switcher */}
+              <div className="flex items-center gap-2 border-b border-slate-800/80 pb-3">
+                <button
+                  onClick={() => setActiveGalleryTab("face")}
+                  className={`px-4 py-2 rounded-xl text-xs font-mono font-semibold transition cursor-pointer flex items-center gap-2 ${
+                    activeGalleryTab === "face"
+                      ? "bg-purple-600/30 text-purple-300 border border-purple-500/50 shadow-sm"
+                      : "bg-slate-950 text-slate-400 hover:text-slate-200 border border-slate-800"
+                  }`}
+                >
+                  <Camera className="w-3.5 h-3.5" />
+                  Face Verification Photos ({selectedImageGallery.facePhotos.length})
+                </button>
+                <button
+                  onClick={() => setActiveGalleryTab("lab1")}
+                  className={`px-4 py-2 rounded-xl text-xs font-mono font-semibold transition cursor-pointer flex items-center gap-2 ${
+                    activeGalleryTab === "lab1"
+                      ? "bg-emerald-600/30 text-emerald-300 border border-emerald-500/50 shadow-sm"
+                      : "bg-slate-950 text-slate-400 hover:text-slate-200 border border-slate-800"
+                  }`}
+                >
+                  <Sparkles className="w-3.5 h-3.5" />
+                  Lab 1 Generative Artworks ({selectedImageGallery.lab1Images.length})
+                </button>
+              </div>
+
+              {/* Gallery Content Area */}
+              <div className="flex-1 overflow-y-auto pr-1 space-y-4 min-h-[300px]">
+                {activeGalleryTab === "face" ? (
+                  selectedImageGallery.facePhotos.length === 0 ? (
+                    <div className="p-12 text-center text-slate-500 text-xs font-mono border border-dashed border-slate-800 rounded-2xl">
+                      No face verification photos recorded for this candidate yet.
+                    </div>
+                  ) : (
+                    <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3">
+                      {selectedImageGallery.facePhotos.map((photo: any, pIdx: number) => (
+                        <div
+                          key={photo.id || pIdx}
+                          onClick={() =>
+                            setZoomedPhoto({
+                              url: photo.photoBase64,
+                              title: `Face Verification #${pIdx + 1} • System Attempt #${photo.systemAttemptNumber || 1} (${new Date(photo.timestamp).toLocaleString()})`,
+                            })
+                          }
+                          className="group bg-slate-950 border border-slate-800 hover:border-purple-500/60 rounded-2xl p-2.5 space-y-2 cursor-pointer transition hover:shadow-lg"
+                        >
+                          <div className="aspect-square bg-slate-900 rounded-xl overflow-hidden border border-slate-800 flex items-center justify-center">
+                            <img
+                              src={photo.photoBase64}
+                              alt="Face audit"
+                              className="w-full h-full object-cover group-hover:scale-105 transition"
+                            />
+                          </div>
+                          <div className="space-y-1 text-[10px] font-mono">
+                            <div className="flex items-center justify-between text-slate-300 font-semibold">
+                              <span>Photo #{pIdx + 1}</span>
+                              <span className="text-purple-400">Sys #{photo.systemAttemptNumber || 1}</span>
+                            </div>
+                            <div className="text-[9px] text-slate-500 truncate">
+                              {photo.eventType || "CAMERA_VERIFICATION"}
+                            </div>
+                            <div className="text-[9px] text-slate-400">
+                              {photo.timestamp ? new Date(photo.timestamp).toLocaleTimeString() : "N/A"}
+                            </div>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  )
+                ) : (
+                  selectedImageGallery.lab1Images.length === 0 ? (
+                    <div className="p-12 text-center text-slate-500 text-xs font-mono border border-dashed border-slate-800 rounded-2xl">
+                      No Lab 1 generative artwork submissions recorded for this candidate yet.
+                    </div>
+                  ) : (
+                    <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-4">
+                      {selectedImageGallery.lab1Images.map((art: any, aIdx: number) => (
+                        <div
+                          key={art.id || aIdx}
+                          onClick={() =>
+                            setZoomedPhoto({
+                              url: art.imageBase64,
+                              title: `Lab 1 Artwork #${aIdx + 1} • Score: ${art.score}/100 • Lab Attempt #${art.labAttemptNumber || aIdx + 1} (Sys #${art.systemAttemptNumber || 1})`,
+                            })
+                          }
+                          className="group bg-slate-950 border border-slate-800 hover:border-emerald-500/60 rounded-2xl p-3 space-y-2.5 cursor-pointer transition hover:shadow-lg"
+                        >
+                          <div className="aspect-square bg-slate-900 rounded-xl overflow-hidden border border-slate-800 flex items-center justify-center">
+                            <img
+                              src={art.imageBase64}
+                              alt="Lab 1 artwork"
+                              className="w-full h-full object-cover group-hover:scale-105 transition"
+                            />
+                          </div>
+                          <div className="space-y-1.5 text-[11px] font-mono">
+                            <div className="flex items-center justify-between">
+                              <span className="font-semibold text-white">Attempt #{art.labAttemptNumber || aIdx + 1}</span>
+                              <span
+                                className={`px-2 py-0.5 rounded font-bold text-[10px] ${
+                                  art.score >= 80
+                                    ? "bg-emerald-950/80 text-emerald-400 border border-emerald-800"
+                                    : "bg-amber-950/80 text-amber-400 border border-amber-800"
+                                }`}
+                              >
+                                {art.score} / 100
+                              </span>
+                            </div>
+                            <div className="text-[10px] text-slate-400">
+                              System Attempt: <span className="text-cyan-400 font-bold">#{art.systemAttemptNumber || 1}</span>
+                            </div>
+                            {art.prompt && (
+                              <p className="text-[10px] text-slate-400 line-clamp-2 italic bg-slate-900/80 p-1.5 rounded border border-slate-800/80">
+                                &ldquo;{art.prompt}&rdquo;
+                              </p>
+                            )}
+                            <div className="text-[9px] text-slate-500">
+                              {art.timestamp ? new Date(art.timestamp).toLocaleString() : ""}
+                            </div>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  )
+                )}
+              </div>
+            </div>
           </div>
         )}
 

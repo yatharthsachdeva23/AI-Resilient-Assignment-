@@ -8,6 +8,151 @@ export interface AttemptRecord {
   details?: any;
 }
 
+export interface FacePhotoRecord {
+  id: string;
+  photoBase64: string;
+  timestamp: string;
+  systemAttemptNumber: number;
+  eventType: "INITIAL_REGISTRATION" | "SESSION_RECONNECT" | "RETRY_ATTEMPT";
+}
+
+export interface Lab1ImageRecord {
+  id: string;
+  imageBase64: string;
+  timestamp: string;
+  attemptNumber: number; // Lab attempt
+  systemAttemptNumber: number; // Big attempt (incremented on reset)
+  score: number;
+  promptText?: string;
+  effectiveScore?: number;
+}
+
+export interface AiDetectionRecord {
+  id: string;
+  rollNumber: string;
+  studentName: string;
+  labName: string;
+  detectionReason: string;
+  timestamp: string;
+  systemAttemptNumber: number;
+  labAttemptNumber?: number;
+  ipAddress: string;
+  deviceId: string;
+  userAgent?: string;
+  status: "ACTIVE" | "ARCHIVED_ON_RESET";
+}
+
+export interface ErrorDefinition {
+  code: string;
+  id: string;
+  name: string;
+  category: "NETWORK" | "DEVICE" | "BIOMETRIC" | "IDENTITY" | "AUTOMATION" | "SYSTEM";
+  severity: "CRITICAL" | "HIGH" | "MEDIUM" | "LOW";
+  description: string;
+}
+
+export const ERROR_INDEX: Record<string, ErrorDefinition> = {
+  "ERR-01": {
+    code: "ERR-01",
+    id: "SAME_WIFI_ANOTHER_LAPTOP_BLOCKED",
+    name: "Multi-Candidate Same-IP Collision",
+    category: "NETWORK",
+    severity: "CRITICAL",
+    description: "Another candidate attempted examination entry from an IP address / local network already bound to another registered student's session.",
+  },
+  "ERR-02": {
+    code: "ERR-02",
+    id: "SAME_DEVICE_ANOTHER_STUDENT_BLOCKED",
+    name: "Hardware Device Reuse Collision",
+    category: "DEVICE",
+    severity: "CRITICAL",
+    description: "A candidate attempted examination entry on a physical device (hardware fingerprint) already registered to another student.",
+  },
+  "ERR-03": {
+    code: "ERR-03",
+    id: "FOREIGN_IP_BLOCKED",
+    name: "Geo-Fencing Violation / VPN Tunnel Detected",
+    category: "NETWORK",
+    severity: "HIGH",
+    description: "Request originated from outside India or passed through an unauthorized commercial VPN / proxy tunnel.",
+  },
+  "ERR-04": {
+    code: "ERR-04",
+    id: "BIOMETRIC_VERIFICATION_FAILED",
+    name: "Facial Recognition / Dynamic Liveness Failure",
+    category: "BIOMETRIC",
+    severity: "HIGH",
+    description: "Webcam facial verification failed (no live human face detected, dynamic motion liveness check failed, or static screenshot replay detected).",
+  },
+  "ERR-05": {
+    code: "ERR-05",
+    id: "STUDENT_NAME_MISMATCH",
+    name: "Candidate Name Mismatch",
+    category: "IDENTITY",
+    severity: "HIGH",
+    description: "Entered student name does not match the registered candidate name on the official DTU IT429 examination cohort roster.",
+  },
+  "ERR-06": {
+    code: "ERR-06",
+    id: "UNAUTHORIZED_ROLL_NUMBER",
+    name: "Unregistered Roll Number",
+    category: "IDENTITY",
+    severity: "HIGH",
+    description: "Roll number entered is not enrolled in the official DTU IT429 examination cohort roster.",
+  },
+  "ERR-07": {
+    code: "ERR-07",
+    id: "AUTOMATED_AGENT_REFUSAL",
+    name: "Headless / Automated Script Blocked",
+    category: "AUTOMATION",
+    severity: "CRITICAL",
+    description: "Automated browser runner, scraper, or headless AI agent signature detected and blocked by security gateway.",
+  },
+  "ERR-08": {
+    code: "ERR-08",
+    id: "RATE_LIMIT_EXCEEDED",
+    name: "Rapid API Burst / Rate Limit Exceeded",
+    category: "NETWORK",
+    severity: "MEDIUM",
+    description: "Session initialization or verification requests fired faster than the allowable security threshold.",
+  },
+  "ERR-09": {
+    code: "ERR-09",
+    id: "CRYPTO_CHALLENGE_FAILED",
+    name: "Client Cryptographic Proof Mismatch",
+    category: "SYSTEM",
+    severity: "HIGH",
+    description: "Browser WebCrypto hardware signature or client runtime proof failed cryptographic verification.",
+  },
+  "ERR-10": {
+    code: "ERR-10",
+    id: "SYNTHETIC_PHOTO_REJECTED",
+    name: "Synthetic / Virtual Camera Photo Rejected",
+    category: "BIOMETRIC",
+    severity: "HIGH",
+    description: "Optical sensor noise, JPEG metadata, or compression artifacts indicated a synthetic, cropped, or virtual camera image.",
+  },
+};
+
+export interface ErrorLogEntry {
+  id: string;
+  timestamp: string;
+  errorCode: string;
+  errorName: string;
+  category: string;
+  severity: string;
+  errorMessage: string;
+  rollNumber?: string;
+  studentName?: string;
+  deviceId?: string;
+  clientIp: string;
+  natIp?: string;
+  userAgent?: string;
+  photoBase64?: string;
+  additionalDetails?: string;
+  systemAttemptNumber?: number;
+}
+
 export interface AccessLogEntry {
   id: string;
   timestamp: string;
@@ -31,11 +176,18 @@ export interface StudentRecord {
   timeTakenSeconds?: number;
   photoBase64?: string; // Captured webcam verification snapshot
   lab1ImageBase64?: string; // Submitted Lab 1 GAN artwork image
+  generatedArtworkBase64?: string;
+  generatedArtworkPrompt?: string;
+  lastActive?: string;
   strikes: number;
   isFlagged: boolean;
   flagReason?: string;
   flaggedLabs?: string[]; // e.g. ["Lab 1: GAN Image Synthesis", "Lab 2: VAE Latent Exploration"]
   aiPenaltyCycles?: number; // Total number of invalidated AI attempt cycles (5 marks deduction per cycle)
+  cumulativePenaltyMarks?: number;
+  systemAttemptNumber?: number; // Big attempt incremented only on Reset Examination Session (starts at 1)
+  allFacePhotos?: FacePhotoRecord[]; // All face verification photos across all attempts
+  allLab1Images?: Lab1ImageRecord[]; // All submitted Lab 1 GAN artwork images across all attempts
 
   // 3 Core Component Best Scores & Attempt Counts
   ganScore: number;
@@ -60,6 +212,8 @@ const globalStore = globalThis as unknown as {
   __dtu_deviceMap?: Map<string, string>;
   __dtu_ipMap?: Map<string, { rollNumber: string; deviceId: string }>;
   __dtu_accessLogs?: AccessLogEntry[];
+  __dtu_aiDetections?: AiDetectionRecord[];
+  __dtu_errorLogs?: ErrorLogEntry[];
   __dtu_rateLimits?: Map<string, { count: number; resetAt: number }>;
   __dtu_scanFails?: Map<string, { count: number; resetAt: number }>;
   __dtu_ipLocks?: Map<string, number>;
@@ -77,6 +231,12 @@ if (!globalStore.__dtu_ipMap) {
 if (!globalStore.__dtu_accessLogs) {
   globalStore.__dtu_accessLogs = [];
 }
+if (!globalStore.__dtu_aiDetections) {
+  globalStore.__dtu_aiDetections = [];
+}
+if (!globalStore.__dtu_errorLogs) {
+  globalStore.__dtu_errorLogs = [];
+}
 if (!globalStore.__dtu_rateLimits) {
   globalStore.__dtu_rateLimits = new Map<string, { count: number; resetAt: number }>();
 }
@@ -91,6 +251,8 @@ const globalRecords = globalStore.__dtu_globalRecords;
 const deviceToRollMap = globalStore.__dtu_deviceMap;
 const ipToRollMap = globalStore.__dtu_ipMap;
 const accessLogs = globalStore.__dtu_accessLogs;
+const aiDetections = globalStore.__dtu_aiDetections;
+const errorLogs = globalStore.__dtu_errorLogs;
 const rateLimits = globalStore.__dtu_rateLimits;
 const scanFails = globalStore.__dtu_scanFails;
 const ipLocks = globalStore.__dtu_ipLocks;
@@ -203,6 +365,8 @@ export const Storage = {
   },
 
   async getAllStudents(): Promise<StudentRecord[]> {
+    const existingMap = new Map<string, StudentRecord>();
+
     if (redis) {
       try {
         let allRolls = (await redis.smembers("dtu:all_rolls")) || [];
@@ -220,18 +384,12 @@ export const Storage = {
         }
 
         if (allRolls.length > 0) {
-          const records: StudentRecord[] = [];
           for (const roll of allRolls) {
             const st = await redis.get<StudentRecord>(`dtu:student:${roll}`);
             if (st) {
               const clean = sanitizeRecord(st);
-              if (clean) records.push(clean);
+              if (clean) existingMap.set(normalizeKey(clean.rollNumber), clean);
             }
-          }
-          if (records.length > 0) {
-            return records.sort(
-              (a, b) => (b.overallScore || 0) - (a.overallScore || 0)
-            );
           }
         }
       } catch (e) {
@@ -239,9 +397,60 @@ export const Storage = {
       }
     }
 
-    return Array.from(globalRecords.values())
-      .map((r) => sanitizeRecord(r)!)
-      .sort((a, b) => (b.overallScore || 0) - (a.overallScore || 0));
+    // Merge in-memory records
+    for (const [, st] of globalRecords.entries()) {
+      const clean = sanitizeRecord(st);
+      if (clean && !existingMap.has(normalizeKey(clean.rollNumber))) {
+        existingMap.set(normalizeKey(clean.rollNumber), clean);
+      }
+    }
+
+    // Roster Maintenance: Ensure EVERY official student from ALLOWED_STUDENTS is always present in the database and list!
+    for (const rosterStudent of ALLOWED_STUDENTS) {
+      const norm = normalizeKey(rosterStudent.rollNumber);
+      if (!existingMap.has(norm)) {
+        const freshRecord: StudentRecord = {
+          rollNumber: rosterStudent.rollNumber,
+          studentName: rosterStudent.studentName,
+          deviceId: "unassigned",
+          ipAddress: "unassigned",
+          userAgent: "unassigned",
+          startedAt: new Date().toISOString(),
+          lastActive: new Date().toISOString(),
+          photoBase64: "",
+          allFacePhotos: [],
+          allLab1Images: [],
+          strikes: 0,
+          isFlagged: false,
+          ganScore: 0,
+          ganAttempts: 0,
+          ganAttempted: false,
+          vaeScore: 0,
+          vaeAttempts: 0,
+          vaeAttempted: false,
+          lstmScore: 0,
+          lstmAttempts: 0,
+          lstmAttempted: false,
+          overallScore: 0,
+          history: [],
+          systemAttemptNumber: 1,
+          cumulativePenaltyMarks: 0,
+          flaggedLabs: [],
+        };
+        existingMap.set(norm, freshRecord);
+        globalRecords.set(rosterStudent.rollNumber.trim().toUpperCase(), freshRecord);
+        if (redis) {
+          try {
+            await redis.set(`dtu:student:${rosterStudent.rollNumber.trim().toUpperCase()}`, freshRecord);
+            await redis.sadd("dtu:all_rolls", rosterStudent.rollNumber.trim().toUpperCase());
+          } catch (e) {}
+        }
+      }
+    }
+
+    return Array.from(existingMap.values()).sort(
+      (a, b) => (b.overallScore || 0) - (a.overallScore || 0)
+    );
   },
 
   async isDeviceAssigned(
@@ -372,9 +581,20 @@ export const Storage = {
 
     let existing = await Storage.getStudent(cleanRoll);
     if (existing) {
-      if (record.photoBase64 && !existing.photoBase64) {
+      if (record.photoBase64) {
         existing.photoBase64 = record.photoBase64;
+        if (!existing.allFacePhotos) existing.allFacePhotos = [];
+        existing.allFacePhotos.push({
+          id: "face_" + Date.now() + "_" + Math.random().toString(36).substring(2, 6),
+          photoBase64: record.photoBase64,
+          timestamp: new Date().toISOString(),
+          systemAttemptNumber: existing.systemAttemptNumber || 1,
+          eventType: existing.allFacePhotos.length === 0 ? "INITIAL_REGISTRATION" : "SESSION_RECONNECT",
+        });
       }
+      if (!existing.systemAttemptNumber) existing.systemAttemptNumber = 1;
+      if (!existing.allFacePhotos) existing.allFacePhotos = [];
+      if (!existing.allLab1Images) existing.allLab1Images = [];
       existing.deviceId = record.deviceId;
       existing.ipAddress = record.ipAddress;
       existing.userAgent = record.userAgent;
@@ -416,6 +636,19 @@ export const Storage = {
       userAgent: record.userAgent,
       startedAt: record.startedAt || new Date().toISOString(),
       photoBase64: record.photoBase64,
+      systemAttemptNumber: 1,
+      allFacePhotos: record.photoBase64
+        ? [
+            {
+              id: "face_" + Date.now() + "_" + Math.random().toString(36).substring(2, 6),
+              photoBase64: record.photoBase64,
+              timestamp: new Date().toISOString(),
+              systemAttemptNumber: 1,
+              eventType: "INITIAL_REGISTRATION",
+            },
+          ]
+        : [],
+      allLab1Images: [],
       strikes: 0,
       isFlagged: false,
       aiPenaltyCycles: 0,
@@ -467,6 +700,14 @@ export const Storage = {
     const student = await Storage.getStudent(rollNumber);
     if (student) {
       student.photoBase64 = photoBase64;
+      if (!student.allFacePhotos) student.allFacePhotos = [];
+      student.allFacePhotos.push({
+        id: "face_" + Date.now() + "_" + Math.random().toString(36).substring(2, 6),
+        photoBase64,
+        timestamp: new Date().toISOString(),
+        systemAttemptNumber: student.systemAttemptNumber || 1,
+        eventType: "SESSION_RECONNECT",
+      });
       const clean = student.rollNumber;
       if (redis) {
         try {
@@ -560,6 +801,17 @@ export const Storage = {
       }
       if (details?.submittedImageBase64) {
         student.lab1ImageBase64 = details.submittedImageBase64;
+        if (!student.allLab1Images) student.allLab1Images = [];
+        student.allLab1Images.push({
+          id: "lab1_" + Date.now() + "_" + Math.random().toString(36).substring(2, 6),
+          imageBase64: details.submittedImageBase64,
+          timestamp: new Date().toISOString(),
+          attemptNumber: student.ganAttempts,
+          systemAttemptNumber: student.systemAttemptNumber || 1,
+          score,
+          promptText: details.promptText,
+          effectiveScore: details.effectiveScore,
+        });
       }
     } else if (component === "vae") {
       student.vaeAttempts += 1;
@@ -614,6 +866,9 @@ export const Storage = {
       student.isFlagged = false;
       student.flagReason = undefined;
     }
+
+    // Increment system attempt counter (the big attempt that increments only upon reset)
+    student.systemAttemptNumber = (student.systemAttemptNumber || (student.aiPenaltyCycles || 0) || 1) + 1;
 
     // Reset flagged labs so the new attempt cycle starts completely fresh
     student.flaggedLabs = [];
@@ -675,6 +930,20 @@ export const Storage = {
         }
       }
       globalRecords.set(clean, student);
+
+      // Record detailed event in AI Detection registry
+      await Storage.recordAiDetection({
+        rollNumber: clean,
+        studentName: student.studentName,
+        labName: lab,
+        detectionReason: reason,
+        systemAttemptNumber: student.systemAttemptNumber || (student.aiPenaltyCycles || 0) + 1,
+        labAttemptNumber: lab.includes("Lab 1") ? student.ganAttempts : lab.includes("Lab 2") ? student.vaeAttempts : student.lstmAttempts,
+        ipAddress: student.ipAddress,
+        deviceId: student.deviceId,
+        userAgent: student.userAgent,
+        status: "ACTIVE",
+      });
     }
     return student;
   },
@@ -719,9 +988,212 @@ export const Storage = {
     return accessLogs;
   },
 
+  // AI Detection Audit Logging
+  async recordAiDetection(entry: Omit<AiDetectionRecord, "id" | "timestamp">): Promise<AiDetectionRecord> {
+    const record: AiDetectionRecord = {
+      id: "ai_" + Date.now() + "_" + Math.random().toString(36).substring(2, 7),
+      timestamp: new Date().toISOString(),
+      ...entry,
+    };
+
+    aiDetections.unshift(record);
+    if (aiDetections.length > 500) {
+      aiDetections.pop();
+    }
+
+    if (redis) {
+      try {
+        await redis.lpush("dtu:ai_detections", JSON.stringify(record));
+        await redis.ltrim("dtu:ai_detections", 0, 499);
+      } catch (e) {
+        console.error("Redis recordAiDetection error:", e);
+      }
+    }
+
+    return record;
+  },
+
+  async getAiDetections(): Promise<AiDetectionRecord[]> {
+    if (redis) {
+      try {
+        const raw = await redis.lrange("dtu:ai_detections", 0, 499);
+        if (raw && raw.length > 0) {
+          return raw.map((l: any) => (typeof l === "string" ? JSON.parse(l) : l));
+        }
+      } catch (e) {
+        console.error("Redis getAiDetections error:", e);
+      }
+    }
+    return aiDetections;
+  },
+
+  // Security & Error Detection Logging
+  async recordErrorLog(entry: Omit<ErrorLogEntry, "id" | "timestamp">): Promise<ErrorLogEntry> {
+    const log: ErrorLogEntry = {
+      id: "err_" + Date.now() + "_" + Math.random().toString(36).substring(2, 7),
+      timestamp: new Date().toISOString(),
+      ...entry,
+    };
+
+    errorLogs.unshift(log);
+    if (errorLogs.length > 500) {
+      errorLogs.pop();
+    }
+
+    if (redis) {
+      try {
+        await redis.lpush("dtu:error_logs", JSON.stringify(log));
+        await redis.ltrim("dtu:error_logs", 0, 499);
+      } catch (e) {
+        console.error("Redis recordErrorLog error:", e);
+      }
+    }
+
+    return log;
+  },
+
+  async getErrorLogs(): Promise<ErrorLogEntry[]> {
+    if (redis) {
+      try {
+        const raw = await redis.lrange("dtu:error_logs", 0, 499);
+        if (raw && raw.length > 0) {
+          return raw.map((l: any) => (typeof l === "string" ? JSON.parse(l) : l));
+        }
+      } catch (e) {
+        console.error("Redis getErrorLogs error:", e);
+      }
+    }
+    return errorLogs;
+  },
+
+  async resetStudentAttempts(rollNumber: string): Promise<StudentRecord> {
+    const cleanRoll = rollNumber.trim().toUpperCase();
+    const key = normalizeKey(cleanRoll);
+
+    let existing = await this.getStudent(cleanRoll);
+    if (!existing) {
+      const official = ALLOWED_STUDENTS.find((s) => normalizeKey(s.rollNumber) === key);
+      if (official) {
+        existing = {
+          rollNumber: official.rollNumber,
+          studentName: official.studentName,
+          deviceId: "unassigned",
+          ipAddress: "unassigned",
+          userAgent: "unassigned",
+          startedAt: new Date().toISOString(),
+          lastActive: new Date().toISOString(),
+          photoBase64: "",
+          allFacePhotos: [],
+          allLab1Images: [],
+          strikes: 0,
+          isFlagged: false,
+          ganScore: 0,
+          ganAttempts: 0,
+          ganAttempted: false,
+          vaeScore: 0,
+          vaeAttempts: 0,
+          vaeAttempted: false,
+          lstmScore: 0,
+          lstmAttempts: 0,
+          lstmAttempted: false,
+          overallScore: 0,
+          history: [],
+          systemAttemptNumber: 1,
+          cumulativePenaltyMarks: 0,
+          flaggedLabs: [],
+        };
+      }
+    }
+
+    // Release device & IP lock bindings
+    for (const [dev, r] of deviceToRollMap.entries()) {
+      if (normalizeKey(r) === key) deviceToRollMap.delete(dev);
+    }
+    for (const [ip, data] of ipToRollMap.entries()) {
+      if (normalizeKey(data.rollNumber) === key) ipToRollMap.delete(ip);
+    }
+
+    if (redis) {
+      try {
+        await redis.del(`dtu:session:${cleanRoll}`);
+        const ipKeys = (await redis.keys("dtu:ip:*")) || [];
+        for (const k of ipKeys) {
+          const val = await redis.get<any>(k);
+          if (val && normalizeKey(val.rollNumber || val) === key) {
+            await redis.del(k);
+          }
+        }
+        const devKeys = (await redis.keys("dtu:device:*")) || [];
+        for (const k of devKeys) {
+          const val = await redis.get<any>(k);
+          if (val && normalizeKey(val) === key) {
+            await redis.del(k);
+          }
+        }
+      } catch (e) {
+        console.error("Redis unlock error for student:", cleanRoll, e);
+      }
+    }
+
+    // Completely reset candidate's attempt records while keeping them registered in the roster
+    const cleanStudent: StudentRecord = {
+      rollNumber: existing ? existing.rollNumber : cleanRoll,
+      studentName: existing ? existing.studentName : "Candidate",
+      deviceId: "unassigned",
+      ipAddress: "unassigned",
+      userAgent: "unassigned",
+      startedAt: new Date().toISOString(),
+      lastActive: new Date().toISOString(),
+      photoBase64: "",
+      allFacePhotos: [],
+      generatedArtworkBase64: undefined,
+      generatedArtworkPrompt: undefined,
+      allLab1Images: [],
+      ganScore: 0,
+      ganAttempts: 0,
+      ganAttempted: false,
+      vaeScore: 0,
+      vaeAttempts: 0,
+      vaeAttempted: false,
+      lstmScore: 0,
+      lstmAttempts: 0,
+      lstmAttempted: false,
+      overallScore: 0,
+      history: [],
+      strikes: 0,
+      isFlagged: false,
+      flagReason: undefined,
+      flaggedLabs: [],
+      cumulativePenaltyMarks: 0,
+      systemAttemptNumber: 1,
+    };
+
+    globalRecords.set(cleanRoll, cleanStudent);
+    globalRecords.set(key, cleanStudent);
+
+    if (redis) {
+      try {
+        await redis.set(`dtu:student:${cleanRoll}`, cleanStudent);
+        await redis.sadd("dtu:all_rolls", cleanRoll);
+      } catch (e) {
+        console.error("Redis reset student save error:", e);
+      }
+    }
+
+    return cleanStudent;
+  },
+
   async deleteStudent(rollNumber: string): Promise<boolean> {
     const cleanRoll = rollNumber.trim().toUpperCase();
     const key = normalizeKey(cleanRoll);
+
+    // If candidate is in the official roster, reset their attempts instead of deleting them!
+    const isOfficial = ALLOWED_STUDENTS.some((s) => normalizeKey(s.rollNumber) === key);
+    if (isOfficial) {
+      await this.resetStudentAttempts(rollNumber);
+      return true;
+    }
+
     globalRecords.delete(cleanRoll);
     globalRecords.delete(key);
     for (const [dev, r] of deviceToRollMap.entries()) {
@@ -831,10 +1303,36 @@ export const Storage = {
     await this.clearLocksOnly();
     await this.clearLogsOnly();
 
-    const allRolls = (redis ? await redis.smembers("dtu:all_rolls") : []) || [];
-    if (allRolls.length === 0 && globalRecords.size === 0) {
-      await this.seedRosterStudents();
-      return;
+    // Clear AI Detections in memory & Redis
+    aiDetections.length = 0;
+    if (redis) {
+      try {
+        await redis.del("dtu:ai_detections");
+      } catch (e) {
+        console.error("Redis purge ai_detections error:", e);
+      }
+    }
+
+    // Clear Error Logs in memory & Redis
+    errorLogs.length = 0;
+    if (redis) {
+      try {
+        await redis.del("dtu:error_logs");
+      } catch (e) {
+        console.error("Redis purge error_logs error:", e);
+      }
+    }
+
+    // Clear all active candidate session tokens
+    if (redis) {
+      try {
+        const sessionKeys = (await redis.keys("dtu:session:*")) || [];
+        for (const sk of sessionKeys) {
+          await redis.del(sk);
+        }
+      } catch (e) {
+        console.error("Redis purge sessionKeys error:", e);
+      }
     }
 
     const students = await this.getAllStudents();
@@ -843,6 +1341,12 @@ export const Storage = {
       st.ipAddress = "unassigned";
       st.userAgent = "unassigned";
       st.photoBase64 = "";
+      st.allFacePhotos = [];
+      st.generatedArtworkBase64 = undefined;
+      delete (st as any).generatedArtworkBase64;
+      st.generatedArtworkPrompt = undefined;
+      delete (st as any).generatedArtworkPrompt;
+      st.allLab1Images = [];
       st.ganScore = 0;
       st.ganAttempts = 0;
       st.ganAttempted = false;
@@ -857,12 +1361,18 @@ export const Storage = {
       st.strikes = 0;
       st.isFlagged = false;
       st.flagReason = undefined;
+      st.flaggedLabs = [];
+      st.cumulativePenaltyMarks = 0;
+      st.systemAttemptNumber = 1;
+      st.startedAt = new Date().toISOString();
+      st.lastActive = new Date().toISOString();
 
       const cleanRoll = st.rollNumber.trim().toUpperCase();
       globalRecords.set(cleanRoll, st);
       if (redis) {
         try {
           await redis.set(`dtu:student:${cleanRoll}`, st);
+          await redis.sadd("dtu:all_rolls", cleanRoll);
         } catch (e) {}
       }
     }

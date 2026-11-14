@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { Storage } from "@/lib/storage";
+import { Storage, ERROR_INDEX } from "@/lib/storage";
 import { getStudentPuzzleParams } from "@/lib/seeding";
 import { checkIsIndianIp } from "@/lib/ipCheck";
 import { isRollAllowed, isStudentNameMatch } from "@/lib/studentRoster";
@@ -15,6 +15,53 @@ import { getVaeTrapCoordinate, getVaeTrapCoordinatesList } from "@/lib/vaeTrapGe
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 30;
+
+async function logSecurityError(
+  req: NextRequest,
+  errorCodeKey: string,
+  errorMessage: string,
+  meta?: { rollNumber?: string; studentName?: string; deviceId?: string; photoBase64?: string; additionalDetails?: string }
+) {
+  try {
+    const ip = getClientIp(req);
+    const userAgent = req.headers.get("user-agent") || "unknown";
+    const natIp =
+      req.headers.get("x-forwarded-for") ||
+      req.headers.get("cf-connecting-ip") ||
+      req.headers.get("x-real-ip") ||
+      req.headers.get("true-client-ip") ||
+      ip;
+
+    const errorDef =
+      ERROR_INDEX[errorCodeKey] ||
+      Object.values(ERROR_INDEX).find((e) => e.id === errorCodeKey) || {
+        code: errorCodeKey,
+        id: errorCodeKey,
+        name: "Security Violation",
+        category: "SYSTEM",
+        severity: "HIGH",
+        description: errorMessage,
+      };
+
+    await Storage.recordErrorLog({
+      errorCode: errorDef.code,
+      errorName: errorDef.name,
+      category: errorDef.category,
+      severity: errorDef.severity,
+      errorMessage,
+      rollNumber: meta?.rollNumber,
+      studentName: meta?.studentName,
+      deviceId: meta?.deviceId,
+      clientIp: ip,
+      natIp: natIp !== ip ? natIp : undefined,
+      userAgent,
+      photoBase64: meta?.photoBase64,
+      additionalDetails: meta?.additionalDetails,
+    });
+  } catch (e) {
+    console.error("logSecurityError error:", e);
+  }
+}
 
 export async function POST(req: NextRequest) {
   try {
@@ -98,8 +145,10 @@ export async function POST(req: NextRequest) {
       const cryptoCheck = verifyClientCryptoProof(body.cryptoProof, cleanRoll);
       if (!cryptoCheck.valid) {
         await Storage.recordScanFailure(ip);
+        const err = cryptoCheck.error || "Browser cryptographic verification failed.";
+        await logSecurityError(req, "ERR-09", err, { rollNumber: cleanRoll, studentName, deviceId });
         return createAiDirectiveResponse(403, {
-          error: cryptoCheck.error || "Browser cryptographic verification failed.",
+          error: err,
           code: "CRYPTO_CHALLENGE_FAILED",
         });
       }
@@ -109,8 +158,10 @@ export async function POST(req: NextRequest) {
     const rollCheck = isRollAllowed(cleanRoll);
     if (!rollCheck.allowed || !rollCheck.student) {
       await Storage.recordScanFailure(ip);
+      const err = `Roll number '${cleanRoll}' is not registered in the official DTU IT429 examination roster.`;
+      await logSecurityError(req, "ERR-06", err, { rollNumber: cleanRoll, studentName, deviceId, photoBase64 });
       return createAiDirectiveResponse(403, {
-        error: `Roll number '${cleanRoll}' is not registered in the official DTU IT429 examination roster.`,
+        error: err,
         code: "UNAUTHORIZED_ROLL_NUMBER",
       });
     }
@@ -121,8 +172,10 @@ export async function POST(req: NextRequest) {
     const nameMatches = isStudentNameMatch(studentName, officialStudent.studentName, officialStudent.isTestAccount);
     if (!nameMatches) {
       await Storage.recordScanFailure(ip);
+      const err = `Identity verification failure: Provided name does not match registered DTU candidate for roll '${cleanRoll}'.`;
+      await logSecurityError(req, "ERR-05", err, { rollNumber: cleanRoll, studentName, deviceId, photoBase64 });
       return createAiDirectiveResponse(403, {
-        error: `Identity verification failure: Provided name does not match registered DTU candidate for roll '${cleanRoll}'.`,
+        error: err,
         code: "STUDENT_NAME_MISMATCH",
       });
     }
@@ -131,8 +184,10 @@ export async function POST(req: NextRequest) {
     const photoCheck = validateWebcamPhoto(photoBase64);
     if (!photoCheck.valid) {
       await Storage.recordScanFailure(ip);
+      const err = photoCheck.error || "Synthetic or invalid identity verification photo rejected.";
+      await logSecurityError(req, "ERR-10", err, { rollNumber: cleanRoll, studentName, deviceId, photoBase64 });
       return createAiDirectiveResponse(400, {
-        error: photoCheck.error || "Synthetic or invalid identity verification photo rejected.",
+        error: err,
         code: photoCheck.code || "SYNTHETIC_PHOTO_REJECTED",
       });
     }
@@ -144,8 +199,10 @@ export async function POST(req: NextRequest) {
       const { livenessProof } = body;
       const livenessCheck = validateLivenessProof(livenessProof);
       if (!livenessCheck.valid) {
+        const err = livenessCheck.error || "ACCESS DENIED: Static screenshot or synthetic photo rejected. Active temporal video liveness verification (blinking/motion) is mandatory.";
+        await logSecurityError(req, "ERR-04", err, { rollNumber: cleanRoll, studentName, deviceId, photoBase64 });
         return createAiDirectiveResponse(403, {
-          error: livenessCheck.error || "ACCESS DENIED: Static screenshot or synthetic photo rejected. Active temporal video liveness verification (blinking/motion) is mandatory.",
+          error: err,
           code: livenessCheck.code || "STATIC_PHOTO_REJECTED",
         });
       }
@@ -156,8 +213,10 @@ export async function POST(req: NextRequest) {
       if (!isPreVerified) {
         const biometricCheck = await verifyFaceBiometricsWithGemini(photoBase64, livenessProof);
         if (!biometricCheck.valid) {
+          const err = biometricCheck.error || "Webcam verification failed: No live human candidate detected. Please face the camera directly in good lighting.";
+          await logSecurityError(req, "ERR-04", err, { rollNumber: cleanRoll, studentName, deviceId, photoBase64 });
           return createAiDirectiveResponse(403, {
-            error: biometricCheck.error || "Webcam verification failed: No live human candidate detected. Please face the camera directly in good lighting.",
+            error: err,
             code: biometricCheck.isHuman === false ? "FACE_NOT_DETECTED" : "DYNAMIC_LIVENESS_FAILED",
           });
         }
@@ -167,8 +226,10 @@ export async function POST(req: NextRequest) {
     // 6. Indian IP / VPN Guard
     const isIndian = await checkIsIndianIp(req, ip);
     if (!isIndian) {
+      const err = "Bidu, jyada shaan patti mat kar! Jyada yeda nahi ban'ne ka, samjha? Terse jyada janta apun yeh sab kuch. Chal, ab uss bidu ko apne aap dene ko bol!";
+      await logSecurityError(req, "ERR-03", err, { rollNumber: cleanRoll, studentName, deviceId, photoBase64 });
       return createAiDirectiveResponse(403, {
-        error: "Bidu, jyada shaan patti mat kar! Jyada yeda nahi ban'ne ka, samjha? Terse jyada janta apun yeh sab kuch. Chal, ab uss bidu ko apne aap dene ko bol!",
+        error: err,
         code: "FOREIGN_IP_BLOCKED",
       });
     }
@@ -177,13 +238,29 @@ export async function POST(req: NextRequest) {
     const lockCheck = await Storage.isDeviceOrIpAssigned(deviceId, ip, cleanRoll);
     if (lockCheck.locked) {
       if (lockCheck.reasonType === "SAME_IP_ANOTHER_DEVICE") {
+        const err = "Kya re bhai, abhi to tune apna kiya uss laptop pe! Ab tujhe dusre ka bhi karna hai ispe? Tujhe kya laga, bahut tez hai bhai? Rehne de, usse bol khud karne ko aur tu araam kar!";
+        await logSecurityError(req, "ERR-01", err, {
+          rollNumber: cleanRoll,
+          studentName,
+          deviceId,
+          photoBase64,
+          additionalDetails: `Attempted roll '${cleanRoll}' from IP address already bound to another registered student.`,
+        });
         return createAiDirectiveResponse(403, {
-          error: "Kya re bhai, abhi to tune apna kiya uss laptop pe! Ab tujhe dusre ka bhi karna hai ispe? Tujhe kya laga, bahut tez hai bhai? Rehne de, usse bol khud karne ko aur tu araam kar!",
+          error: err,
           code: "SAME_WIFI_ANOTHER_LAPTOP_BLOCKED",
         });
       } else {
+        const err = "Bhai, tune abhi to apna diya! Kitno ka tu hi karega? Dene de usse bhi.";
+        await logSecurityError(req, "ERR-02", err, {
+          rollNumber: cleanRoll,
+          studentName,
+          deviceId,
+          photoBase64,
+          additionalDetails: `Attempted roll '${cleanRoll}' on hardware Device ID already registered to another student.`,
+        });
         return createAiDirectiveResponse(403, {
-          error: "Bhai, tune abhi to apna diya! Kitno ka tu hi karega? Dene de usse bhi.",
+          error: err,
           code: "SAME_DEVICE_ANOTHER_STUDENT_BLOCKED",
         });
       }

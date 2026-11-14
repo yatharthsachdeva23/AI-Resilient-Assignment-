@@ -34,6 +34,8 @@ export async function GET(req: NextRequest) {
     students = await Storage.seedRosterStudents();
   }
   const accessLogs = await Storage.getAccessLogs();
+  const aiDetections = await Storage.getAiDetections();
+  const errorLogs = await Storage.getErrorLogs();
   const redisInfo = Storage.getRedisInfo();
   return NextResponse.json(
     {
@@ -42,6 +44,8 @@ export async function GET(req: NextRequest) {
       redisInfo,
       students,
       accessLogs,
+      aiDetections,
+      errorLogs,
     },
     {
       headers: {
@@ -71,17 +75,18 @@ export async function DELETE(req: NextRequest) {
   }
 
   if (rollNumber) {
-    await Storage.deleteStudent(rollNumber);
+    const resetStudent = await Storage.resetStudentAttempts(rollNumber);
     return NextResponse.json({
       success: true,
-      message: `Candidate record for '${rollNumber}' has been successfully wiped clean.`,
+      message: `Attempts, artwork, and photos for candidate '${resetStudent.studentName}' (${resetStudent.rollNumber}) have been reset. The candidate remains registered in the roster with 0 attempts.`,
+      student: resetStudent,
     });
   }
 
   await Storage.resetAllAttempts();
   return NextResponse.json({
     success: true,
-    message: "All attempt histories, locks, and logs have been reset while preserving registered student accounts.",
+    message: "All attempt histories, artworks, photos, locks, and logs have been reset while preserving all registered student accounts in the roster.",
   });
 }
 
@@ -101,11 +106,12 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
-  if (action === "delete_student" && rollNumber) {
-    await Storage.deleteStudent(rollNumber);
+  if ((action === "reset_student" || action === "delete_student") && rollNumber) {
+    const resetStudent = await Storage.resetStudentAttempts(rollNumber);
     return NextResponse.json({
       success: true,
-      message: `Candidate record for '${rollNumber}' has been cleared.`,
+      message: `Attempts, artwork, and photos for candidate '${resetStudent.studentName}' (${resetStudent.rollNumber}) have been reset. The candidate remains registered in the roster with 0 attempts.`,
+      student: resetStudent,
     });
   }
 
