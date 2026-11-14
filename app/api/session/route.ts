@@ -294,8 +294,8 @@ export async function GET(req: NextRequest) {
       return createAiDirectiveResponse(404, { error: "Student record not found", code: "NOT_FOUND" });
     }
 
-    const allLabsAttempted = student.ganAttempted && student.vaeAttempted && student.lstmAttempted;
-    const isAiDetectedRevealed = student.isFlagged;
+    const allLabsAttempted = !!(student.ganAttempted && student.vaeAttempted && student.lstmAttempted);
+    const isAiDetectedRevealed = allLabsAttempted && student.isFlagged;
 
     let calculatedOverall: number;
     const penalty = (student.aiPenaltyCycles || 0) * 5;
@@ -321,7 +321,7 @@ export async function GET(req: NextRequest) {
           overallScore: calculatedOverall,
           isFlagged: isAiDetectedRevealed,
           flagReason: isAiDetectedRevealed ? student.flagReason : undefined,
-          flaggedLabs: isAiDetectedRevealed || (student.aiPenaltyCycles || 0) > 0 ? (student.flaggedLabs || []) : [],
+          flaggedLabs: isAiDetectedRevealed ? (student.flaggedLabs || []) : [],
           history: (student.history || []).map((h: any) => ({
             ...h,
             placedCoord: undefined,

@@ -463,7 +463,7 @@ export default function StudentPortal() {
             /* Main Dashboard Overview Hub */
             <div className="space-y-6">
               {/* AI Detection Notice on Exam Completion */}
-              {studentProgress?.isFlagged && (() => {
+              {studentProgress?.isFlagged && studentProgress?.ganAttempted && studentProgress?.vaeAttempted && studentProgress?.lstmAttempted && (() => {
                 const penaltyCycles = (studentProgress.aiPenaltyCycles || 0) + 1;
                 const cumulativePenaltyMarks = penaltyCycles * 5;
 
@@ -486,7 +486,7 @@ export default function StudentPortal() {
                       <div className="space-y-1 pl-5">
                         {(studentProgress.flaggedLabs && studentProgress.flaggedLabs.length > 0
                           ? studentProgress.flaggedLabs
-                          : ["Lab 1: GAN Image Synthesis"]
+                          : ["Autonomous Agent Execution Pattern Detected"]
                         ).map((lab: string, idx: number) => (
                           <div key={idx} className="text-red-200 text-xs flex items-center justify-between">
                             <span>&bull; {lab}</span>
@@ -578,7 +578,7 @@ export default function StudentPortal() {
                 {/* Overall Score Badge */}
                 {(() => {
                   const allLabsAttempted = !!(studentProgress?.ganAttempted && studentProgress?.vaeAttempted && studentProgress?.lstmAttempted);
-                  const isAiRevealed = !!studentProgress?.isFlagged;
+                  const isAiRevealed = !!(studentProgress?.isFlagged && allLabsAttempted);
                   const penalty = (studentProgress?.aiPenaltyCycles || 0) * 5;
 
                   let displayScore: number;
@@ -659,7 +659,7 @@ export default function StudentPortal() {
                   ? Math.round((ganScore + vaeScore + lstmScore) / 3)
                   : 0;
 
-                const isCurrentlyFlagged = !!studentProgress?.isFlagged;
+                const isCurrentlyFlagged = !!(studentProgress?.isFlagged && allAttempted);
                 const isReattemptCycle = !isCurrentlyFlagged && (studentProgress?.aiPenaltyCycles || 0) > 0;
                 const penaltyCycles = (studentProgress?.aiPenaltyCycles || 0) + (isCurrentlyFlagged ? 1 : 0);
                 const penaltyMarks = penaltyCycles * 5;
@@ -685,7 +685,7 @@ export default function StudentPortal() {
 
                 const flaggedLabsList: string[] = studentProgress?.flaggedLabs && studentProgress.flaggedLabs.length > 0
                   ? studentProgress.flaggedLabs
-                  : (penaltyCycles > 0 || studentProgress?.isFlagged ? ["Lab 1: GAN Image Synthesis"] : []);
+                  : [];
 
                 return (
                   <div className="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">

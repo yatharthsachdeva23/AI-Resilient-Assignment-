@@ -613,8 +613,10 @@ export const Storage = {
       student.aiPenaltyCycles = (student.aiPenaltyCycles || 0) + 1;
       student.isFlagged = false;
       student.flagReason = undefined;
-      // Note: student.flaggedLabs is preserved so students and instructors can always see which areas triggered violations!
     }
+
+    // Reset flagged labs so the new attempt cycle starts completely fresh
+    student.flaggedLabs = [];
 
     // Reset module scores and attempt counters for fresh manual retry
     student.ganScore = 0;

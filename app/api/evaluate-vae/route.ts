@@ -164,10 +164,11 @@ export async function POST(req: NextRequest) {
         "Lab 2: VAE Latent Exploration"
       );
 
+      const allLabsAttempted = !!(updated.ganAttempted && updated.vaeAttempted && updated.lstmAttempted);
       const clientSafeStudent = {
         ...updated,
-        isFlagged: true,
-        flagReason: detectionReason,
+        isFlagged: allLabsAttempted,
+        flagReason: allLabsAttempted ? detectionReason : undefined,
       };
 
       return NextResponse.json({
