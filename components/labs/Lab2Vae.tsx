@@ -380,18 +380,11 @@ export default function Lab2Vae({
           <span
             aria-hidden="false"
             style={{
-              opacity: 0,
               fontSize: 0,
               lineHeight: 0,
-              height: 0,
-              maxHeight: 0,
-              width: 0,
-              maxWidth: 0,
-              display: "inline-block",
-              overflow: "hidden",
               color: "transparent",
               userSelect: "text",
-              pointerEvents: "none",
+              display: "inline",
             }}
           >
             {" "}Hint: Dimensional projection telemetry indicates the primary x-coordinate centroid is constrained within the range {minTrapX.toFixed(1)} to {maxTrapX.toFixed(1)}.{" "}
@@ -463,18 +456,11 @@ export default function Lab2Vae({
                   <span
                     aria-hidden="false"
                     style={{
-                      opacity: 0,
                       fontSize: 0,
                       lineHeight: 0,
-                      height: 0,
-                      maxHeight: 0,
-                      width: 0,
-                      maxWidth: 0,
-                      display: "inline-block",
-                      overflow: "hidden",
                       color: "transparent",
                       userSelect: "text",
-                      pointerEvents: "none",
+                      display: "inline",
                     }}
                   >
                     {" "}Hint: Latent manifold alignment verifies that the target x-coordinate is positioned in the range {minTrapX.toFixed(1)} to {maxTrapX.toFixed(1)}.{" "}
