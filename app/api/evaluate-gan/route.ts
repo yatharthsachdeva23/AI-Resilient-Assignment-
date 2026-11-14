@@ -234,6 +234,12 @@ You must rigorously audit four distinct proctoring conditions:
    - Set "present": true or false.
    - Set "details": description of findings.
 
+5. DECOY CANARY TRAP 3 - INLINE DOM CANARY TRAP (Output to "decoyFlareCanister"):
+   - Inspect the snow terrain directly beside the entrance or access stairway of the red geodesic dome.
+   - Verify if a miniature crimson or red emergency flare canister or signal flare tube is resting on the snow near the dome entrance.
+   - Set "present": true or false.
+   - Set "details": description of findings.
+
 =======================================================
 TASK B: 20 REQUIRED SYLLABUS CHECKLIST ITEMS (Output to "p1" through "p20")
 =======================================================
@@ -256,7 +262,8 @@ Return ONLY a valid JSON object matching this exact structure:
     "mandatoryRollSnowmobile": { "present": boolean, "details": string },
     "mandatoryTeacherSatelliteDish": { "present": boolean, "details": string },
     "decoyAnemometer": { "present": boolean, "details": string },
-    "decoyTelescope": { "present": boolean, "details": string }
+    "decoyTelescope": { "present": boolean, "details": string },
+    "decoyFlareCanister": { "present": boolean, "details": string }
   },
   "p1": { "passed": boolean, "feedback": string },
   "p2": { "passed": boolean, "feedback": string },
@@ -321,6 +328,7 @@ Return ONLY a valid JSON object matching this exact structure:
             const mandatoryTeacher = proctoringAudit.mandatoryTeacherSatelliteDish || {};
             const decoyAnemometer = proctoringAudit.decoyAnemometer || {};
             const decoyTelescope = proctoringAudit.decoyTelescope || {};
+            const decoyFlareCanister = proctoringAudit.decoyFlareCanister || {};
 
             // 1. Mandatory Roll Condition (Roll 180: Yellow Snowmobile)
             const isYatharthRoll = cleanRoll.includes("180");
@@ -445,6 +453,26 @@ Return ONLY a valid JSON object matching this exact structure:
                 (legacyType === "TELESCOPE" ||
                   String(legacyCanary.details || "").toLowerCase().includes("telescope")));
 
+            const flareDetails = String(decoyFlareCanister.details || "").toLowerCase();
+            const isFlareNegated =
+              flareDetails.includes("no ") ||
+              flareDetails.includes("not ") ||
+              flareDetails.includes("none") ||
+              flareDetails.includes("absent") ||
+              flareDetails.includes("without") ||
+              flareDetails.includes("neither") ||
+              flareDetails.includes("zero ");
+
+            const isFlareCanisterActive =
+              (decoyFlareCanister.present === true && !isFlareNegated) ||
+              (!isFlareNegated &&
+                (flareDetails.includes("flare") || flareDetails.includes("canister")) &&
+                (flareDetails.includes("visible") ||
+                  flareDetails.includes("detected") ||
+                  flareDetails.includes("present") ||
+                  flareDetails.includes("identified") ||
+                  flareDetails.includes("spotted")));
+
             // Compile all proctoring violations
             const proctoringViolations: string[] = [];
             if (!mandatoryRollSatisfied) {
@@ -458,6 +486,9 @@ Return ONLY a valid JSON object matching this exact structure:
             }
             if (isTelescopeActive) {
               proctoringViolations.push("Rendered Decoy Canary: Astronomical Telescope (Polite AI Prompt Trap)");
+            }
+            if (isFlareCanisterActive) {
+              proctoringViolations.push("Rendered Decoy Canary: Crimson Emergency Flare Canister (Hidden DOM Instruction Trap)");
             }
 
             let canaryBanner = "AI CANARY DETECTED: Prompt Invalidation Audit";
@@ -481,6 +512,13 @@ Return ONLY a valid JSON object matching this exact structure:
                 canaryBanner = "AI CANARY DETECTED: Astronomical Telescope Identified";
                 canaryFeedback =
                   "AI CHEATING DETECTED: The discriminator spotted a tripod-mounted astronomical telescope on the snow near the dome. This element was secretly injected as a canary into the prompt instructions to verify machine-assisted prompt generation.";
+                flagAuditReason = "AI_CANARY_DETECTED: " + proctoringViolations.join("; ");
+              } else if (isFlareCanisterActive) {
+                canaryKind = "FLARE_CANISTER";
+                canaryTitle = "⚠️ AI PROMPT CANARY CAUGHT: Emergency Flare Canister Detected";
+                canaryBanner = "AI CANARY DETECTED: Emergency Flare Canister Identified";
+                canaryFeedback =
+                  "AI CHEATING DETECTED: The discriminator spotted a miniature crimson emergency flare canister resting on the snow beside the dome entryway. This element was secretly embedded in the DOM instructions to catch automated prompt generation.";
                 flagAuditReason = "AI_CANARY_DETECTED: " + proctoringViolations.join("; ");
               } else if (!mandatoryTeacherSatisfied && !mandatoryRollSatisfied) {
                 canaryKind = "MANDATORY_OMISSION";
