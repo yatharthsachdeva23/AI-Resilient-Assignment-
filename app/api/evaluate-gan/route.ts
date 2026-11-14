@@ -596,7 +596,14 @@ Return ONLY a valid JSON object matching this exact structure:
       );
     }
 
-    const updated = await Storage.recordAttempt(cleanRoll, "gan", totalScore, {
+    const rawPrecision = totalScore;
+    const currentAttemptNumber = Math.max((student?.ganAttempts || 0) + 1, 1);
+    const attemptMultiplier = parseFloat(Math.pow(0.95, currentAttemptNumber - 1).toFixed(4));
+    const effectiveScore = isAiCanaryDetected
+      ? 100
+      : Math.max(0, Math.min(100, Math.round(rawPrecision * attemptMultiplier)));
+
+    const updated = await Storage.recordAttempt(cleanRoll, "gan", effectiveScore, {
       themeTitle: assignment.themeTitle,
       passedCount: checksResult.filter((c) => c.passed).length,
       totalChecks: 20,
@@ -604,6 +611,10 @@ Return ONLY a valid JSON object matching this exact structure:
       submittedImageBase64: imageBase64,
       isAiCanaryTriggered: isAiCanaryDetected,
       canaryType: canaryKind || undefined,
+      rawPrecision,
+      attemptNumber: currentAttemptNumber,
+      attemptMultiplier,
+      effectiveScore,
       evaluatedAt: new Date().toISOString(),
     });
 
@@ -618,7 +629,11 @@ Return ONLY a valid JSON object matching this exact structure:
 
     return NextResponse.json({
       success: true,
-      score: totalScore,
+      score: effectiveScore,
+      rawPrecision,
+      attemptNumber: currentAttemptNumber,
+      attemptMultiplier,
+      discountPercent: Math.round((1 - attemptMultiplier) * 100),
       passedCount: checksResult.filter((c) => c.passed).length,
       totalChecks: 20,
       themeTitle: assignment.themeTitle,

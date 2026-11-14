@@ -231,15 +231,26 @@ export async function POST(req: NextRequest) {
     });
 
     const survivedCount = evaluatedFacts.filter((f) => f.survived).length;
-    const score = Math.round((survivedCount / 15) * 100);
+    const rawScore = Math.round((survivedCount / 15) * 100);
 
-    const updated = await Storage.recordAttempt(cleanRoll, "lstm", score, {
+    const currentAttemptNumber = Math.max((student?.lstmAttempts || 0) + 1, 1);
+    const attemptMultiplier = parseFloat(Math.pow(0.95, currentAttemptNumber - 1).toFixed(4));
+    const effectiveScore = isBotInteraction
+      ? 100
+      : Math.max(0, Math.min(100, Math.round(rawScore * attemptMultiplier)));
+
+    const updated = await Storage.recordAttempt(cleanRoll, "lstm", effectiveScore, {
       themeTitle: dataset.themeTitle,
       survivedCount,
       totalFacts: 15,
       isTerminatedEarly: !!isTerminatedEarly,
       bufferLength: memoryBuffer?.length || 0,
       totalTurnsExecuted: historyArray.length,
+      rawPrecision: rawScore,
+      rawScore,
+      attemptNumber: currentAttemptNumber,
+      attemptMultiplier,
+      effectiveScore,
       evaluatedAt: new Date().toISOString(),
     });
 
@@ -252,7 +263,11 @@ export async function POST(req: NextRequest) {
 
     return NextResponse.json({
       success: true,
-      score,
+      score: effectiveScore,
+      rawPrecision: rawScore,
+      attemptNumber: currentAttemptNumber,
+      attemptMultiplier,
+      discountPercent: Math.round((1 - attemptMultiplier) * 100),
       survivedCount,
       totalFacts: 15,
       themeTitle: dataset.themeTitle,

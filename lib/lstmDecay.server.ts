@@ -1,5 +1,6 @@
 import { getServerLstmRubrics } from "@/lib/lstmRubrics.server";
 import { getStudentLstmDataset } from "@/lib/lstmFacts";
+import { ENGLISH_DICTIONARY_SET } from "@/lib/englishDictionary.server";
 
 export const MAX_BUFFER_CHARS = 240;
 
@@ -67,22 +68,35 @@ function hasGibberishStructure(w: string): boolean {
 }
 
 function isLegitWord(w: string, reportWordSet: Set<string>): boolean {
-  if (w.length <= 1) return true;
-  if (COMMON_ENGLISH_WORDS.has(w)) return true;
+  // Pure digits (e.g. "1", "2", "429")
+  if (/^\d+$/.test(w)) return true;
+
+  // Single characters: only 'a' and 'i' are valid stand-alone English words (unless in report)
+  if (w.length === 1) {
+    return w === "a" || w === "i" || reportWordSet.has(w);
+  }
+
+  // Exact match in candidate's report words or mission keyphrases
   if (reportWordSet.has(w)) return true;
+
+  // Exact match in comprehensive English frequency dictionary or common vocabulary
+  if (ENGLISH_DICTIONARY_SET.has(w) || COMMON_ENGLISH_WORDS.has(w)) return true;
+
+  // Minor typo on an authentic report keyword/phrase (distance <= 1, or <= 2 for words >= 6 chars)
   for (const rw of reportWordSet) {
     const maxDist = rw.length >= 6 ? 2 : 1;
     if (Math.abs(w.length - rw.length) <= maxDist && levenshteinDistance(w, rw) <= maxDist) {
       return true;
     }
   }
+
   return false;
 }
 
 /**
  * Validates incoming memory input against context pollution and random gibberish.
  * Returns { isPollution: true, reason } if candidate typed keyboard-mashing garbage or padding.
- * Minor typos on legitimate report words pass smoothly without rejection.
+ * Only genuine words from the intel report or standard English vocabulary pass.
  */
 export function checkContextPollution(
   input: string,
@@ -100,7 +114,7 @@ export function checkContextPollution(
     };
   }
 
-  // 2. Build report word set for this candidate
+  // 2. Build comprehensive report word set for this candidate
   const dataset = getStudentLstmDataset(rollNumber);
   const currentFact = dataset.facts && dataset.facts.length >= turn ? dataset.facts[turn - 1] : undefined;
   const rubrics = getServerLstmRubrics(rollNumber);
@@ -121,15 +135,14 @@ export function checkContextPollution(
 
   const reportWordSet = new Set(rawWordsList);
 
+  // 3. Strict Word Legitimacy Check: Every single token must be a recognized word
   for (const w of words) {
     const legit = isLegitWord(w, reportWordSet);
     if (!legit) {
-      if (hasGibberishStructure(w)) {
-        return {
-          isPollution: true,
-          reason: `Random keyboard-mashing / gibberish sequence detected ("${w}").`,
-        };
-      }
+      return {
+        isPollution: true,
+        reason: `Unrecognized token or artificial sequence ("${w}"). Only genuine words from your intel report or English vocabulary are permitted in the memory cell.`,
+      };
     }
   }
 

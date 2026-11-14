@@ -236,6 +236,12 @@ export default function Lab1Gan({
           Standard AI models struggle with complex multi-attribute spatial binding, so refine your prompt until every detail is rendered.
         </p>
 
+        <div className="text-[11px] text-amber-300/90 bg-amber-950/30 border border-amber-500/20 px-3 py-1.5 rounded-xl font-sans copiable-instructions select-text">
+          ⚡ <strong>Anti-Brute-Force Decay Rule:</strong> Repeated image re-prompting is penalized by compound decay: 
+          <code className="font-mono text-amber-200 ml-1">Score = round(RawPrecision &times; 0.95^(Attempt - 1))</code>. 
+          Your highest score achieved is always safely retained as your personal best.
+        </div>
+
         <AntiAiGuardNotice locationTag="Image Generation Prompt" />
 
         {/* Anti-AI Watermarked Specification Passage with Border Enclosures & Mid-Word Splits */}
@@ -347,9 +353,16 @@ export default function Lab1Gan({
 
                 <div className="flex items-center justify-between bg-slate-900 border border-slate-800 p-3 rounded-xl font-mono text-xs">
                   <span className="text-slate-400">Attempt Score:</span>
-                  <span className={`text-base font-bold ${evalResult.score >= 80 ? "text-emerald-400" : "text-amber-400"}`}>
-                    {evalResult.score} / 100 Pts ({evalResult.passedCount} / 20 Verified)
-                  </span>
+                  <div className="text-right">
+                    <span className={`text-base font-bold ${evalResult.score >= 80 ? "text-emerald-400" : "text-amber-400"}`}>
+                      {evalResult.score} / 100 Pts ({evalResult.passedCount} / 20 Verified)
+                    </span>
+                    {evalResult.rawPrecision != null && evalResult.rawPrecision !== evalResult.score && (
+                      <div className="text-[10px] text-slate-400 font-mono">
+                        Raw: {evalResult.rawPrecision} pts &bull; Multiplier: {evalResult.attemptMultiplier || "1.0"} (Attempt #{evalResult.attemptNumber || attempts})
+                      </div>
+                    )}
+                  </div>
                 </div>
 
                 <div className="space-y-1.5 max-h-72 overflow-y-auto pr-1">

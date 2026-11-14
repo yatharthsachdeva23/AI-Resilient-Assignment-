@@ -263,6 +263,12 @@ export default function Lab3Lstm({
           </span>
           <strong> Beware:</strong> With <em>every prompt submission</em>, all previously stored lines experience <strong>recurrent forget gate decay</strong> (the longest non-target word is removed first from every line, while your target word has last priority). If your total memory buffer exceeds <strong className="text-red-400 font-mono">{MAX_BUFFER_CHARS} characters</strong> at ANY moment, the session <strong>terminates immediately</strong> and only surviving facts are scored.
         </p>
+
+        <div className="text-[11px] text-amber-300/90 bg-amber-950/30 border border-amber-500/20 px-3 py-1.5 rounded-xl font-sans copiable-instructions select-text">
+          ⚡ <strong>Anti-Brute-Force Decay Rule:</strong> Repeated trial-and-error guessing is penalized by compound decay: 
+          <code className="font-mono text-amber-200 ml-1">Score = round(RawPrecision &times; 0.95^(Attempt - 1))</code>. 
+          Your highest score achieved is always safely retained as your personal best.
+        </div>
       </div>
 
       {/* Live Memory Buffer Gauge HUD */}
@@ -468,9 +474,16 @@ export default function Lab3Lstm({
                   <RefreshCw className="w-3.5 h-3.5 animate-spin" /> Calculating Scores...
                 </span>
               ) : evalResult ? (
-                <span className="text-emerald-400 font-bold">
-                  {evalResult.survivedCount} / 15 Survived ({evalResult.score} Pts)
-                </span>
+                <div className="text-right">
+                  <span className="text-emerald-400 font-bold">
+                    {evalResult.survivedCount} / 15 Survived ({evalResult.score} Pts)
+                  </span>
+                  {evalResult.rawPrecision != null && evalResult.rawPrecision !== evalResult.score && (
+                    <div className="text-[10px] text-slate-400 font-mono">
+                      Raw: {evalResult.rawPrecision} pts &bull; Multiplier: {evalResult.attemptMultiplier || "1.0"} (Attempt #{evalResult.attemptNumber || attempts})
+                    </div>
+                  )}
+                </div>
               ) : null}
             </div>
 
