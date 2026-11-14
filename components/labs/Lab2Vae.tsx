@@ -63,7 +63,6 @@ export default function Lab2Vae({
 
   // Selected node for inspection
   const [inspectedNode, setInspectedNode] = useState<LatentNode | null>(LATENT_SAMPLE_NODES[0]);
-  const [exploredSampleNodeIds, setExploredSampleNodeIds] = useState<number[]>([]);
   const exploredNodeIdsRef = useRef<Set<number>>(new Set());
 
   // Guess coordinate state
@@ -176,7 +175,6 @@ export default function Lab2Vae({
           setInspectedNode(clicked);
           if (e.isTrusted && typeof clicked.id === "number") {
             exploredNodeIdsRef.current.add(clicked.id);
-            setExploredSampleNodeIds(Array.from(exploredNodeIdsRef.current));
           }
         }
       }
@@ -371,16 +369,6 @@ export default function Lab2Vae({
             </span>
             <span className="bg-fuchsia-950/60 border border-fuchsia-800 text-fuchsia-300 px-2.5 py-1 rounded-lg">
               Z (0-10): Matte &rarr; Neon Glow
-            </span>
-          </div>
-          <div className="flex items-center gap-2.5 flex-wrap">
-            <span className="text-slate-400 text-[11px]">Sample Nodes Inspected:</span>
-            <span className={`font-bold px-2 py-0.5 rounded-lg border text-[11px] ${
-              exploredSampleNodeIds.length >= 2
-                ? "bg-emerald-950/80 border-emerald-500/50 text-emerald-300"
-                : "bg-amber-950/80 border-amber-500/50 text-amber-300 animate-pulse"
-            }`}>
-              {exploredSampleNodeIds.length} / 2 {exploredSampleNodeIds.length >= 2 ? "✓ Manifold Calibrated" : "(Click spheres in 3D)"}
             </span>
           </div>
         </div>

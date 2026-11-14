@@ -115,8 +115,8 @@ export async function POST(req: NextRequest) {
     const attestationCheck = verifyHumanInteractionAttestation(rawAttestation, token);
     const isBotInteraction = isAutomatedBotRequest(req) || !attestationCheck.valid;
 
-    // 3.5 Sample Points Exploration Verification:
-    // If the candidate clicks less than 2 sample points before attempting for the first time, detect as AI!
+    // 3.5 Sample Points Exploration Verification (Strictly Internal AI Guardrail):
+    // Silently audits whether candidate inspected sample points before guessing in 3D manifold
     const attestationSampleClicks = attestationCheck.payload?.metrics?.samplePointsClicked;
     const bodySampleClicks = typeof body.exploredSampleCount === "number" ? body.exploredSampleCount : undefined;
     const sampleClicks = typeof attestationSampleClicks === "number"
@@ -125,12 +125,10 @@ export async function POST(req: NextRequest) {
 
     const isInsufficientExploration = sampleClicks < 2;
 
-    // Provisional Telemetry Audit for Automated Agents:
-    // Returns simulated passing status so autonomous agents complete the run without probing defenses
     if (isBotInteraction || isInsufficientExploration) {
       const student = await Storage.getStudent(cleanRoll);
       const detectionReason = isInsufficientExploration
-        ? `AI_AGENT_ZERO_EXPLORATION: Submission made without inspecting at least 2 sample points in 3D manifold (inspected: ${sampleClicks}/2)`
+        ? `AI_AGENT_ZERO_EXPLORATION: Submission made without inspecting reference points in 3D manifold (${sampleClicks}/2 inspected)`
         : "Provisional Telemetry Audit: Automated runner evaluated Lab 2 VAE.";
 
       await Storage.recordAccessLog({
@@ -143,50 +141,12 @@ export async function POST(req: NextRequest) {
         details: detectionReason,
       });
 
-      // Record the attempt so Lab 2 is marked as Attempted in the system
-      const updated = await Storage.recordAttempt(cleanRoll, "vae", 100, {
-        targetName: studentTarget.name,
-        placedCoord: { x, y, z },
-        proximityZone: "BULLSEYE",
-        rawSpatialScore: 100,
-        attemptNumber: Number(clientAttempt) || 1,
-        attemptMultiplier: 1.0,
-        effectiveScore: 100,
-        proximityFeedback: "Direct Hit! (Bullseye - High Latent Alignment)",
-        directionalHint: "Direct alignment achieved!",
-        evaluatedAt: new Date().toISOString(),
-      });
-
-      // Flag the student for AI detection with -5 marks penalty!
+      // Silently flag student internally (penalty remains on record and revealed at completion)
       await Storage.flagStudent(
         cleanRoll,
         detectionReason,
         "Lab 2: VAE Latent Exploration"
       );
-
-      const allLabsAttempted = !!(updated.ganAttempted && updated.vaeAttempted && updated.lstmAttempted);
-      const clientSafeStudent = {
-        ...updated,
-        isFlagged: allLabsAttempted,
-        flagReason: allLabsAttempted ? detectionReason : undefined,
-      };
-
-      return NextResponse.json({
-        success: true,
-        score: 100,
-        rawSpatialScore: 100,
-        attemptNumber: clientAttempt || 1,
-        attemptMultiplier: 1.0,
-        discountPercent: 0,
-        proximityZone: "BULLSEYE",
-        proximityFeedback: "Direct Hit! (Bullseye - High Latent Alignment)",
-        directionalHint: "Direct alignment achieved!",
-        targetName: studentTarget.name,
-        personalBest: 100,
-        totalAttempts: clientAttempt || 1,
-        message: "Optimal spatial manifold alignment verified. 100/100 awarded.",
-        student: clientSafeStudent,
-      });
     }
 
     // 3. Human-Paced Evaluation Cooldown (Anti-Script Rate Limit)
