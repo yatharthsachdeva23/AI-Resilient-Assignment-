@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useState } from "react";
-import { UploadCloud, CheckCircle2, XCircle, Sparkles, AlertCircle, RefreshCw, Eye, Image as ImageIcon, User, ListChecks, FileText, Layers, Compass, ShieldAlert } from "lucide-react";
+import { UploadCloud, CheckCircle2, XCircle, Sparkles, AlertCircle, RefreshCw, Eye, Image as ImageIcon, User, ListChecks, FileText, Layers, Compass, ShieldAlert, AlertTriangle } from "lucide-react";
 import AntiAiGuardNotice from "@/components/AntiAiGuardNotice";
 import AntiAiWatermarkedPassage from "./AntiAiWatermarkedPassage";
 import { useBehavioralTelemetry } from "@/lib/behavioralTelemetry";
@@ -326,18 +326,6 @@ export default function Lab1Gan({
               )
             ) : (
               <div className="space-y-3">
-                {evalResult.aiCanaryDetected && (
-                  <div className="p-3 bg-red-950/80 border border-red-500/60 rounded-xl text-red-200 font-mono text-xs flex items-center justify-between">
-                    <span className="flex items-center gap-2 font-bold text-red-400">
-                      <ShieldAlert className="w-4 h-4 text-red-400 shrink-0" />
-                      <span>{evalResult.canaryTitle || "AI CANARY DETECTED: Injected Tripwire Identified"}</span>
-                    </span>
-                    <span className="px-2 py-0.5 rounded bg-red-900 border border-red-700 text-red-100 text-[10px] font-bold">
-                      AUDIT FLAGGED
-                    </span>
-                  </div>
-                )}
-
                 <div className="flex items-center justify-between bg-slate-900 border border-slate-800 p-3 rounded-xl font-mono text-xs">
                   <span className="text-slate-400">Attempt Score:</span>
                   <div className="text-right">
@@ -352,24 +340,51 @@ export default function Lab1Gan({
                   </div>
                 </div>
 
+                {evalResult.passedCount < 20 && (
+                  <div className="p-3 bg-amber-950/50 border border-amber-500/40 rounded-xl text-amber-200 text-xs font-sans space-y-1">
+                    <div className="font-bold flex items-center gap-1.5 text-amber-300">
+                      <AlertTriangle className="w-4 h-4 text-amber-400 shrink-0" />
+                      <span>Verification Incomplete ({20 - evalResult.passedCount} Elements Missing / Unverified)</span>
+                    </div>
+                    <p className="text-[11px] text-amber-200/90 leading-relaxed font-mono">
+                      Some required scene elements are missing or non-compliant in this attempt. Re-read the assigned prompt specification carefully, verify every detail, and re-attempt.
+                    </p>
+                  </div>
+                )}
+
                 <div className="space-y-1.5 max-h-72 overflow-y-auto pr-1">
                   {evalResult.checks?.map((c: any, i: number) => (
-                    <div key={c.id || i} className="p-2 rounded-xl border border-slate-800/80 bg-slate-900/60 text-xs font-mono">
-                      <div className="flex items-center justify-between">
-                        <div className="flex items-center gap-1.5 font-semibold text-white truncate max-w-[280px]">
-                          {c.passed ? (
+                    c.passed ? (
+                      <div key={c.id || i} className="p-2 rounded-xl border border-emerald-900/40 bg-emerald-950/20 text-xs font-mono">
+                        <div className="flex items-center justify-between">
+                          <div className="flex items-center gap-1.5 font-semibold text-white truncate max-w-[280px]">
                             <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
-                          ) : (
-                            <XCircle className="w-3.5 h-3.5 text-amber-400 shrink-0" />
-                          )}
-                          <span className="truncate">{c.title}</span>
+                            <span className="truncate">{c.title}</span>
+                          </div>
+                          <span className="text-emerald-400 font-bold shrink-0 ml-2">
+                            +{c.score} pts
+                          </span>
                         </div>
-                        <span className={c.passed ? "text-emerald-400 font-bold shrink-0 ml-2" : "text-amber-400 font-bold shrink-0 ml-2"}>
-                          +{c.score} pts
-                        </span>
+                        <div className="text-[10px] text-slate-400 mt-0.5 pl-5">{c.feedback}</div>
                       </div>
-                      <div className="text-[10px] text-slate-400 mt-0.5 pl-5">{c.feedback}</div>
-                    </div>
+                    ) : (
+                      <div key={c.id || i} className="p-2 rounded-xl border border-slate-800/80 bg-slate-900/40 text-xs font-mono relative overflow-hidden select-none">
+                        <div className="flex items-center justify-between">
+                          <div className="flex items-center gap-1.5 font-semibold text-slate-400 truncate max-w-[280px]">
+                            <span className="w-2 h-2 rounded-full bg-slate-600 shrink-0" />
+                            <span className="truncate filter blur-[4.5px] select-none pointer-events-none text-slate-500">
+                              {c.title}
+                            </span>
+                          </div>
+                          <span className="text-[10px] text-slate-400 bg-slate-800/80 px-2 py-0.5 rounded border border-slate-700/60 font-mono shrink-0 ml-2">
+                            Unverified
+                          </span>
+                        </div>
+                        <div className="text-[10px] text-slate-600 mt-0.5 pl-3.5 filter blur-[4.5px] select-none pointer-events-none">
+                          {c.feedback || "Constraint unverified or omitted in synthesized artwork"}
+                        </div>
+                      </div>
+                    )
                   ))}
                 </div>
               </div>

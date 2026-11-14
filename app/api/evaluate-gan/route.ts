@@ -638,9 +638,7 @@ Return ONLY a valid JSON object matching this exact structure:
       totalChecks: 20,
       themeTitle: assignment.themeTitle,
       checks: checksResult,
-      aiCanaryDetected: isAiCanaryDetected,
-      canaryTitle: isAiCanaryDetected ? canaryBanner : undefined,
-      canaryType: canaryKind || undefined,
+      aiCanaryDetected: false,
       student: clientSafeStudent,
     });
   } catch (err: any) {

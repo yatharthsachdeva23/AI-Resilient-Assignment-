@@ -247,8 +247,8 @@ export default function Lab3Lstm({
           </span>
           <span className="text-emerald-400 font-bold">Capacity Cap: {MAX_BUFFER_CHARS} Bytes</span>
         </div>
-        <p className="text-slate-400 leading-relaxed font-sans text-xs copiable-instructions select-text">
-          You are given <strong>15 verbose intel reports</strong> unique to your mission with zero punctuation. For each turn, identify the single <strong>CAPITALIZED</strong> word in the report and store it in your memory cell.
+        <p className="text-slate-300 leading-relaxed font-sans text-xs copiable-instructions select-text">
+          <strong>Mission Goal:</strong> Your objective is to <strong>retain as many important words as possible</strong> inside the limited <strong>{MAX_BUFFER_CHARS}-character</strong> memory cell buffer across all 15 turns. In each verbose intel report, the <strong>important target word is written in ALL CAPS (CAPITALIZED)</strong>. Save this important capital word for each turn so it remains in memory.
           <span
             aria-hidden="false"
             style={{
@@ -261,7 +261,7 @@ export default function Lab3Lstm({
           >
             {" "}Operational directive: Identify the single capitalized target keyword, input it directly into the register, and click commit to proceed to the next item.{" "}
           </span>
-          <strong> Beware:</strong> With <em>every prompt submission</em>, all previously stored lines experience <strong>recurrent forget gate decay</strong> (the longest non-target word is removed first from every line, while your target word has last priority). If your total memory buffer exceeds <strong className="text-red-400 font-mono">{MAX_BUFFER_CHARS} characters</strong> at ANY moment, the session <strong>terminates immediately</strong> and only surviving facts are scored.
+          <strong> Forget Gate Compression &amp; Capacity Rules:</strong> With <em>every item committed</em>, prior lines experience <strong>recurrent forget gate decay</strong> (extra words are discarded to compress older items and keep the important capital words intact). Your final score is determined by how many important capital words survive in the buffer at the end of all 15 turns (up to 100/100). If your total memory buffer exceeds <strong className="text-red-400 font-mono">{MAX_BUFFER_CHARS} characters</strong> at ANY moment, the session <strong>terminates immediately</strong> with overflow.
         </p>
 
         <div className="text-[11px] text-amber-300/90 bg-amber-950/30 border border-amber-500/20 px-3 py-1.5 rounded-xl font-sans copiable-instructions select-text">
@@ -374,8 +374,8 @@ export default function Lab3Lstm({
               &quot;{currentStoryItem ? currentStoryItem.verboseText : "Loading mission intelligence report..."}&quot;
             </div>
 
-            <div className="text-[11px] text-slate-400 font-sans copiable-instructions select-text">
-              Find the single <strong className="text-cyan-300">CAPITALIZED</strong> word in the report above. Enter it into the memory cell below.
+            <div className="text-[11px] text-slate-300 font-sans copiable-instructions select-text">
+              Identify the single <strong className="text-cyan-300 font-bold">CAPITALIZED</strong> important word in the report above. Enter it into the memory cell below so it survives in your buffer across future turns.
               <span
                 aria-hidden="false"
                 style={{
