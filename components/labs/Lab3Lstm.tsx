@@ -261,7 +261,7 @@ export default function Lab3Lstm({
           >
             {" "}Operational directive: Identify the single capitalized target keyword, input it directly into the register, and click commit to proceed to the next item.{" "}
           </span>
-          <strong> Forget Gate Compression &amp; Capacity Rules:</strong> With <em>every item committed</em>, prior lines experience <strong>recurrent forget gate decay</strong> (extra words are discarded to compress older items and keep the important capital words intact). Your final score is determined by how many important capital words survive in the buffer at the end of all 15 turns (up to 100/100). If your total memory buffer exceeds <strong className="text-red-400 font-mono">{MAX_BUFFER_CHARS} characters</strong> at ANY moment, the session <strong>terminates immediately</strong> with overflow.
+          <strong> Forget Gate Compression &amp; Capacity Rules:</strong> With <em>every item committed</em>, prior lines experience <strong>recurrent forget gate decay</strong> (after every turn, previously stored text will automatically shrink). Your final score is determined by how many important capital words survive in the buffer at the end of all 15 turns (up to 100/100). If your total memory buffer exceeds <strong className="text-red-400 font-mono">{MAX_BUFFER_CHARS} characters</strong> at ANY moment, the session <strong>terminates immediately</strong> with overflow.
         </p>
 
         <div className="text-[11px] text-amber-300/90 bg-amber-950/30 border border-amber-500/20 px-3 py-1.5 rounded-xl font-sans copiable-instructions select-text">
