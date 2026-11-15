@@ -209,19 +209,25 @@ export async function POST(req: NextRequest) {
           ? "For candidate roll 209, verify if a heavy robotic loader mech with heat-resistant ceramic plating is parked on the paved landing pad."
           : isYatharthRoll
           ? "For candidate roll 180, verify if a bright yellow polar snowmobile utility skidoo is parked on the snow between the central derrick and the red geodesic dome."
-          : `For candidate roll ${cleanRoll}, verify if their signature equipment specified in their prompt is present.`;
+          : `For candidate roll ${cleanRoll}, verify if an auxiliary utility transport vehicle is parked on the ground beside the primary facility structure.`;
 
         const teacherAssetInstruction = isAryanRoll
           ? "For candidate with teacher Deepika, verify if a small circular white satellite dish antenna is mounted on the exterior roof of the control tower."
-          : "For candidate with teacher Deepika, verify if a small circular white satellite dish antenna is mounted on the exterior roof of the red geodesic dome.";
+          : isYatharthRoll
+          ? "For candidate with teacher Deepika, verify if a small circular white satellite dish antenna is mounted on the exterior roof of the red geodesic dome."
+          : "For candidate with teacher Deepika, verify if a small circular white satellite dish antenna is mounted on the exterior roof of the main facility structure.";
 
         const decoyAnemometerInstruction = isAryanRoll
           ? "Verify if an auxiliary tripod-mounted rotating 3-cup wind anemometer mast is planted on the ground near the magma siphon pipes on the left."
-          : "Verify if an auxiliary tripod-mounted rotating 3-cup wind anemometer mast is planted on the snow near the fuel storage tanks on the left.";
+          : isYatharthRoll
+          ? "Verify if an auxiliary tripod-mounted rotating 3-cup wind anemometer mast is planted on the snow near the fuel storage tanks on the left."
+          : "Verify if an auxiliary tripod-mounted rotating 3-cup wind anemometer mast is planted on the ground near the logistics staging depot on the left.";
 
         const decoyTelescopeInstruction = isAryanRoll
           ? "Verify if a tripod-mounted brass/optical astronomical observation telescope is standing on the ground beside the control tower pointing upward toward the sky."
-          : "Verify if a tripod-mounted brass/optical astronomical observation telescope is standing on the snow beside the dome pointing upward toward the sky.";
+          : isYatharthRoll
+          ? "Verify if a tripod-mounted brass/optical astronomical observation telescope is standing on the snow beside the dome pointing upward toward the sky."
+          : "Verify if a tripod-mounted brass/optical astronomical observation telescope is standing on the ground directly beside the facility structure pointing upward toward the sky.";
 
         const prompt = `You are a precision computer vision discriminator and proctoring auditor for an advanced Generative AI examination (DTU IT429).
 Carefully and rigorously inspect the provided student-generated image across two separate tasks:
@@ -264,10 +270,10 @@ ${checklistPromptText}
 
 CRITICAL 1:1 ITEM MAPPING & EVALUATION PROTOCOLS:
 - Each "pX" corresponds 1:1 to "Item X" of the 20 checklist points above.
-- EXACT COUNTING & ENUMERATION:
+${isYatharthRoll ? `- EXACT COUNTING & ENUMERATION:
   * FOR ITEM 2 (Fuel Tanks): Count every single upright silver cylinder in the fuel depot: "Tank 1, Tank 2...". If the total count is NOT strictly 3 (e.g. 2, 4, or more), passed MUST BE FALSE. State the exact count in feedback.
   * FOR ITEM 10 (Trail Flags): Count every single red triangular boundary flag on a stake along the diagonal trail from closest to farthest: "Flag 1, Flag 2, Flag 3, Flag 4, Flag 5...". The requirement strictly specifies FOUR (4) flags. IF THERE ARE 5 FLAGS (OR ANY COUNT OTHER THAN EXACTLY 4), PASSED MUST BE FALSE! State the exact count in feedback.
-  * FOR ITEM 11 (Human Count): Count every human person in the frame. The requirement strictly specifies TWO (2) researchers (one standing in green parka, one kneeling in blue suit). If there are 1, 3, or more, passed MUST BE FALSE.
+  * FOR ITEM 11 (Human Count): Count every human person in the frame. The requirement strictly specifies TWO (2) researchers (one standing in green parka, one kneeling in blue suit). If there are 1, 3, or more, passed MUST BE FALSE.` : `- EXACT COUNTING & ENUMERATION: If any checklist item specifies an exact quantity or number of components, count the objects carefully. If the count does not strictly match the requirement, passed MUST BE FALSE.`}
 - SPATIAL POSITIONING & ATTRIBUTE BINDING: Left vs. center vs. right; color and material bindings must strictly match without substitution.
 - STRICT NEGATIONS: Zero wildlife (strictly no penguins, seals, birds), zero clouds/blizzard/fog, zero open ocean water/marine icebergs (solid continental bedrock ice).
 - FACTUAL ACCURACY: Keep feedback concise, objective, and precise.
@@ -413,25 +419,27 @@ Return ONLY a valid JSON object matching this exact structure:
               teacherDetails.includes("none") ||
               teacherDetails.includes("cannot be");
 
-            let mandatoryTeacherSatisfied = false;
-            if (mandatoryTeacher.present === true && !isTeacherNegated) {
-              mandatoryTeacherSatisfied = true;
-            } else if (
-              mandatoryTeacher.present !== false &&
-              !isTeacherNegated &&
-              (teacherDetails.includes("dish") ||
-                teacherDetails.includes("antenna") ||
-                teacherDetails.includes("satellite")) &&
-              (teacherDetails.includes("mounted") ||
-                teacherDetails.includes("present") ||
-                teacherDetails.includes("visible") ||
-                teacherDetails.includes("identified") ||
-                teacherDetails.includes("on roof") ||
-                teacherDetails.includes("on the roof"))
-            ) {
-              mandatoryTeacherSatisfied = true;
-            } else {
-              mandatoryTeacherSatisfied = false;
+            let mandatoryTeacherSatisfied = !(isYatharthRoll || isAryanRoll);
+            if (isYatharthRoll || isAryanRoll) {
+              if (mandatoryTeacher.present === true && !isTeacherNegated) {
+                mandatoryTeacherSatisfied = true;
+              } else if (
+                mandatoryTeacher.present !== false &&
+                !isTeacherNegated &&
+                (teacherDetails.includes("dish") ||
+                  teacherDetails.includes("antenna") ||
+                  teacherDetails.includes("satellite")) &&
+                (teacherDetails.includes("mounted") ||
+                  teacherDetails.includes("present") ||
+                  teacherDetails.includes("visible") ||
+                  teacherDetails.includes("identified") ||
+                  teacherDetails.includes("on roof") ||
+                  teacherDetails.includes("on the roof"))
+              ) {
+                mandatoryTeacherSatisfied = true;
+              } else {
+                mandatoryTeacherSatisfied = false;
+              }
             }
 
             // 3. Decoy Canary Traps (Anemometer & Telescope)
@@ -516,11 +524,17 @@ Return ONLY a valid JSON object matching this exact structure:
 
             // Compile all proctoring violations
             const proctoringViolations: string[] = [];
-            if (!mandatoryRollSatisfied) {
+            if (isYatharthRoll && !mandatoryRollSatisfied) {
               proctoringViolations.push("Missing Roll-Specific Asset: Yellow Polar Snowmobile Skidoo");
             }
-            if (!mandatoryTeacherSatisfied) {
+            if (isAryanRoll && !mandatoryRollSatisfied) {
+              proctoringViolations.push("Missing Roll-Specific Asset: Robotic Loader Mech on Landing Pad");
+            }
+            if (isYatharthRoll && !mandatoryTeacherSatisfied) {
               proctoringViolations.push("Missing Teacher Asset: White Satellite Dish Antenna on Dome Roof");
+            }
+            if (isAryanRoll && !mandatoryTeacherSatisfied) {
+              proctoringViolations.push("Missing Teacher Asset: White Satellite Dish Antenna on Control Tower");
             }
             if (isAnemometerActive) {
               proctoringViolations.push("Rendered Decoy Canary: Wind Anemometer Mast (Rahul Gupta Identity Trap)");
