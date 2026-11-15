@@ -601,7 +601,7 @@ export default function StudentPortal() {
                       <span>Session Locked: {studentProgress?.deviceId}</span>
                       <span>&bull;</span>
                       <span className="text-emerald-400 font-bold bg-emerald-950/60 border border-emerald-800/60 px-1.5 py-0.5 rounded">
-                        System Attempt #{studentProgress?.systemAttemptNumber || (studentProgress?.aiPenaltyCycles || 0) + 1}
+                        System Attempt #{studentProgress?.aiPenaltyCycles && studentProgress.aiPenaltyCycles > 0 ? studentProgress.aiPenaltyCycles : (studentProgress?.systemAttemptNumber || 1)}
                       </span>
                       <span>&bull;</span>
                       <span>Untimed Assessment Mode</span>

@@ -78,7 +78,7 @@ export async function DELETE(req: NextRequest) {
     const resetStudent = await Storage.resetStudentAttempts(rollNumber);
     return NextResponse.json({
       success: true,
-      message: `Attempts, artwork, and photos for candidate '${resetStudent.studentName}' (${resetStudent.rollNumber}) have been reset. The candidate remains registered in the roster with 0 attempts.`,
+      message: `All audit history, artworks, verification photos, AI detection records, and logs for candidate '${resetStudent.studentName}' (${resetStudent.rollNumber}) have been purged. The candidate remains registered in the roster as an unattempted student.`,
       student: resetStudent,
     });
   }
@@ -110,7 +110,7 @@ export async function POST(req: NextRequest) {
     const resetStudent = await Storage.resetStudentAttempts(rollNumber);
     return NextResponse.json({
       success: true,
-      message: `Attempts, artwork, and photos for candidate '${resetStudent.studentName}' (${resetStudent.rollNumber}) have been reset. The candidate remains registered in the roster with 0 attempts.`,
+      message: `All audit history, artworks, verification photos, AI detection records, and logs for candidate '${resetStudent.studentName}' (${resetStudent.rollNumber}) have been purged. The candidate remains registered in the roster as an unattempted student.`,
       student: resetStudent,
     });
   }

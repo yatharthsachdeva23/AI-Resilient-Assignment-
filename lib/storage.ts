@@ -324,6 +324,12 @@ function sanitizeRecord(student?: StudentRecord): StudentRecord | undefined {
       return h;
     });
   }
+  // Keep systemAttemptNumber strictly synchronized with the examination reset cycle
+  if (student.aiPenaltyCycles && student.aiPenaltyCycles > 0) {
+    student.systemAttemptNumber = student.aiPenaltyCycles;
+  } else if (!student.systemAttemptNumber || student.systemAttemptNumber < 1) {
+    student.systemAttemptNumber = 1;
+  }
   return student;
 }
 
@@ -876,8 +882,8 @@ export const Storage = {
       student.flagReason = undefined;
     }
 
-    // Increment system attempt counter (the big attempt that increments only upon reset)
-    student.systemAttemptNumber = (student.systemAttemptNumber || (student.aiPenaltyCycles || 0) || 1) + 1;
+    // Set system attempt counter to match the current exam cycle
+    student.systemAttemptNumber = Math.max(1, student.aiPenaltyCycles || 1);
 
     // Reset flagged labs so the new attempt cycle starts completely fresh
     student.flaggedLabs = [];
@@ -1129,6 +1135,23 @@ export const Storage = {
       if (normalizeKey(data.rollNumber) === key) ipToRollMap.delete(ip);
     }
 
+    // Completely wipe all access logs, AI detections, and error logs for this candidate in memory
+    if (globalStore.__dtu_accessLogs) {
+      globalStore.__dtu_accessLogs = globalStore.__dtu_accessLogs.filter(
+        (log) => normalizeKey(log.rollNumber || "") !== key
+      );
+    }
+    if (globalStore.__dtu_aiDetections) {
+      globalStore.__dtu_aiDetections = globalStore.__dtu_aiDetections.filter(
+        (d) => normalizeKey(d.rollNumber || "") !== key
+      );
+    }
+    if (globalStore.__dtu_errorLogs) {
+      globalStore.__dtu_errorLogs = globalStore.__dtu_errorLogs.filter(
+        (e) => normalizeKey(e.rollNumber || "") !== key
+      );
+    }
+
     if (redis) {
       try {
         await redis.del(`dtu:session:${cleanRoll}`);
@@ -1146,22 +1169,76 @@ export const Storage = {
             await redis.del(k);
           }
         }
+
+        // Purge candidate's AI detection logs from Redis
+        const rawAi = await redis.lrange<any>("dtu:ai_detections", 0, -1);
+        if (rawAi && rawAi.length > 0) {
+          const filteredAi = rawAi.filter((item: any) => {
+            try {
+              const parsed = typeof item === "string" ? JSON.parse(item) : item;
+              return normalizeKey(parsed.rollNumber || "") !== key;
+            } catch {
+              return true;
+            }
+          });
+          await redis.del("dtu:ai_detections");
+          for (let i = filteredAi.length - 1; i >= 0; i--) {
+            await redis.lpush("dtu:ai_detections", typeof filteredAi[i] === "string" ? filteredAi[i] : JSON.stringify(filteredAi[i]));
+          }
+        }
+
+        // Purge candidate's Error logs from Redis
+        const rawErrors = await redis.lrange<any>("dtu:error_logs", 0, -1);
+        if (rawErrors && rawErrors.length > 0) {
+          const filteredErrors = rawErrors.filter((item: any) => {
+            try {
+              const parsed = typeof item === "string" ? JSON.parse(item) : item;
+              return normalizeKey(parsed.rollNumber || "") !== key;
+            } catch {
+              return true;
+            }
+          });
+          await redis.del("dtu:error_logs");
+          for (let i = filteredErrors.length - 1; i >= 0; i--) {
+            await redis.lpush("dtu:error_logs", typeof filteredErrors[i] === "string" ? filteredErrors[i] : JSON.stringify(filteredErrors[i]));
+          }
+        }
+
+        // Purge candidate's Access logs from Redis
+        const rawAccess = await redis.lrange<any>("dtu:access_logs", 0, -1);
+        if (rawAccess && rawAccess.length > 0) {
+          const filteredAccess = rawAccess.filter((item: any) => {
+            try {
+              const parsed = typeof item === "string" ? JSON.parse(item) : item;
+              return normalizeKey(parsed.rollNumber || "") !== key;
+            } catch {
+              return true;
+            }
+          });
+          await redis.del("dtu:access_logs");
+          for (let i = filteredAccess.length - 1; i >= 0; i--) {
+            await redis.lpush("dtu:access_logs", typeof filteredAccess[i] === "string" ? filteredAccess[i] : JSON.stringify(filteredAccess[i]));
+          }
+        }
       } catch (e) {
-        console.error("Redis unlock error for student:", cleanRoll, e);
+        console.error("Redis unlock and purge error for student:", cleanRoll, e);
       }
     }
 
     // Completely reset candidate's attempt records while keeping them registered in the roster
     const cleanStudent: StudentRecord = {
       rollNumber: existing ? existing.rollNumber : cleanRoll,
-      studentName: existing ? existing.studentName : "Candidate",
+      studentName: existing ? existing.studentName : (ALLOWED_STUDENTS.find(s => normalizeKey(s.rollNumber) === key)?.studentName || "Candidate"),
       deviceId: "unassigned",
       ipAddress: "unassigned",
       userAgent: "unassigned",
       startedAt: new Date().toISOString(),
-      lastActive: new Date().toISOString(),
+      lastActive: undefined,
+      completedAt: undefined,
+      timeTakenSeconds: undefined,
       photoBase64: "",
       allFacePhotos: [],
+      lab1ImageBase64: undefined,
       generatedArtworkBase64: undefined,
       generatedArtworkPrompt: undefined,
       allLab1Images: [],
@@ -1180,6 +1257,7 @@ export const Storage = {
       isFlagged: false,
       flagReason: undefined,
       flaggedLabs: [],
+      aiPenaltyCycles: 0,
       cumulativePenaltyMarks: 0,
       systemAttemptNumber: 1,
     };
@@ -1358,6 +1436,8 @@ export const Storage = {
       st.userAgent = "unassigned";
       st.photoBase64 = "";
       st.allFacePhotos = [];
+      st.lab1ImageBase64 = undefined;
+      delete (st as any).lab1ImageBase64;
       st.generatedArtworkBase64 = undefined;
       delete (st as any).generatedArtworkBase64;
       st.generatedArtworkPrompt = undefined;
@@ -1378,10 +1458,13 @@ export const Storage = {
       st.isFlagged = false;
       st.flagReason = undefined;
       st.flaggedLabs = [];
+      st.aiPenaltyCycles = 0;
       st.cumulativePenaltyMarks = 0;
       st.systemAttemptNumber = 1;
       st.startedAt = new Date().toISOString();
-      st.lastActive = new Date().toISOString();
+      st.lastActive = undefined;
+      st.completedAt = undefined;
+      st.timeTakenSeconds = undefined;
 
       const cleanRoll = st.rollNumber.trim().toUpperCase();
       globalRecords.set(cleanRoll, st);

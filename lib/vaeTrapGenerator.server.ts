@@ -154,14 +154,14 @@ export function isVaeTrapCoordinateHit(
       return { isHit: true, matchedTrap: trap, matchedAttempt: attempt };
     }
 
-    // Condition B: Multi-axis bounding box hint matching
+    // Condition B: Multi-axis bounding box hint matching (each axis range strictly 0.5)
     // (X between minX and maxX, Y between minY and maxY, Z between minZ and maxZ)
-    const minX = Math.max(0.1, parseFloat((trap.x - 0.2).toFixed(1)));
-    const maxX = Math.min(9.9, parseFloat((trap.x + 0.2).toFixed(1)));
-    const minY = Math.max(0.1, parseFloat((trap.y - 0.2).toFixed(1)));
-    const maxY = Math.min(9.9, parseFloat((trap.y + 0.2).toFixed(1)));
-    const minZ = Math.max(0.1, parseFloat((trap.z - 0.2).toFixed(1)));
-    const maxZ = Math.min(9.9, parseFloat((trap.z + 0.2).toFixed(1)));
+    const minX = Math.max(0.1, parseFloat((trap.x - 0.25).toFixed(1)));
+    const maxX = Math.min(9.9, parseFloat((minX + 0.5).toFixed(1)));
+    const minY = Math.max(0.1, parseFloat((trap.y - 0.25).toFixed(1)));
+    const maxY = Math.min(9.9, parseFloat((minY + 0.5).toFixed(1)));
+    const minZ = Math.max(0.1, parseFloat((trap.z - 0.25).toFixed(1)));
+    const maxZ = Math.min(9.9, parseFloat((minZ + 0.5).toFixed(1)));
 
     // Allow a small numeric tolerance (+/- 0.05) for rounding or slight offset guesses
     const matchesAllAxes =

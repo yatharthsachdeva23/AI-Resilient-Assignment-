@@ -236,7 +236,7 @@ export default function AdminDashboard() {
     const displayName = studentName ? `${studentName} (${rollNumber})` : rollNumber;
     if (
       !window.confirm(
-        `Reset attempt records, artwork, and photos for candidate ${displayName}?\n\n• The candidate will REMAIN registered in the roster with 0 attempts.\n• Their AI artwork, scores, webcam photos, and device bindings will be cleared.\n• The candidate can log in fresh from camera verification.\n\nProceed?`
+        `PURGE ALL AUDIT HISTORY for candidate ${displayName}?\n\n• The candidate will REMAIN registered in the roster as an unattempted student.\n• ALL historical records will be permanently wiped: webcam photos, generated artworks, scores, AI detection events, error logs, and telemetry.\n• All hardware device and IP locks are released.\n\nProceed with purge?`
       )
     ) {
       return;
@@ -762,7 +762,7 @@ export default function AdminDashboard() {
                                 <div>{st.studentName}</div>
                                 <div className="text-[10px] text-emerald-400 font-mono mt-0.5">
                                   <span className="bg-emerald-950/70 border border-emerald-800/60 px-1.5 py-0.2 rounded font-bold">
-                                    System Attempt #{st.systemAttemptNumber || (st.aiPenaltyCycles || 0) + 1}
+                                    System Attempt #{st.aiPenaltyCycles && st.aiPenaltyCycles > 0 ? st.aiPenaltyCycles : (st.systemAttemptNumber || 1)}
                                   </span>
                                 </div>
                               </td>

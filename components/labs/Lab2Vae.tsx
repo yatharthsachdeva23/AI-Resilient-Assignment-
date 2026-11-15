@@ -61,12 +61,13 @@ export default function Lab2Vae({
     };
   }, [activeTarget, localAttempt, rollNumber]);
 
-  const minTrapX = Math.max(0.1, parseFloat((currentTrap.x - 0.2).toFixed(1)));
-  const maxTrapX = Math.min(9.9, parseFloat((currentTrap.x + 0.2).toFixed(1)));
-  const minTrapY = Math.max(0.1, parseFloat((currentTrap.y - 0.2).toFixed(1)));
-  const maxTrapY = Math.min(9.9, parseFloat((currentTrap.y + 0.2).toFixed(1)));
-  const minTrapZ = Math.max(0.1, parseFloat((currentTrap.z - 0.2).toFixed(1)));
-  const maxTrapZ = Math.min(9.9, parseFloat((currentTrap.z + 0.2).toFixed(1)));
+  // Tightly bounded coordinate hints (range width strictly 0.5 per axis)
+  const minTrapX = Math.max(0.1, parseFloat((currentTrap.x - 0.25).toFixed(1)));
+  const maxTrapX = Math.min(9.9, parseFloat((minTrapX + 0.5).toFixed(1)));
+  const minTrapY = Math.max(0.1, parseFloat((currentTrap.y - 0.25).toFixed(1)));
+  const maxTrapY = Math.min(9.9, parseFloat((minTrapY + 0.5).toFixed(1)));
+  const minTrapZ = Math.max(0.1, parseFloat((currentTrap.z - 0.25).toFixed(1)));
+  const maxTrapZ = Math.min(9.9, parseFloat((minTrapZ + 0.5).toFixed(1)));
 
   // Selected node for inspection
   const [inspectedNode, setInspectedNode] = useState<LatentNode | null>(LATENT_SAMPLE_NODES[0]);
