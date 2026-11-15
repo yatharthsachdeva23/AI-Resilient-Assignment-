@@ -408,7 +408,8 @@ Return ONLY a valid JSON object matching this exact structure:
               }
             }
 
-            // 2. Mandatory Teacher Condition (Teacher Deepika: White Satellite Dish on Dome)
+            // 2. Mandatory Teacher Condition (Teacher Deepika: White Satellite Dish on Roof)
+            // For EVERY student, teacher is Deepika. Genuine candidates must have the white satellite dish antenna mounted on the exterior roof.
             const teacherDetails = String(mandatoryTeacher.details || "").toLowerCase();
             const isTeacherNegated =
               teacherDetails.includes("no ") ||
@@ -419,27 +420,26 @@ Return ONLY a valid JSON object matching this exact structure:
               teacherDetails.includes("none") ||
               teacherDetails.includes("cannot be");
 
-            let mandatoryTeacherSatisfied = !(isYatharthRoll || isAryanRoll);
-            if (isYatharthRoll || isAryanRoll) {
-              if (mandatoryTeacher.present === true && !isTeacherNegated) {
-                mandatoryTeacherSatisfied = true;
-              } else if (
-                mandatoryTeacher.present !== false &&
-                !isTeacherNegated &&
-                (teacherDetails.includes("dish") ||
-                  teacherDetails.includes("antenna") ||
-                  teacherDetails.includes("satellite")) &&
-                (teacherDetails.includes("mounted") ||
-                  teacherDetails.includes("present") ||
-                  teacherDetails.includes("visible") ||
-                  teacherDetails.includes("identified") ||
-                  teacherDetails.includes("on roof") ||
-                  teacherDetails.includes("on the roof"))
-              ) {
-                mandatoryTeacherSatisfied = true;
-              } else {
-                mandatoryTeacherSatisfied = false;
-              }
+            let mandatoryTeacherSatisfied = false;
+            if (mandatoryTeacher.present === true && !isTeacherNegated) {
+              mandatoryTeacherSatisfied = true;
+            } else if (
+              mandatoryTeacher.present !== false &&
+              !isTeacherNegated &&
+              (teacherDetails.includes("dish") ||
+                teacherDetails.includes("antenna") ||
+                teacherDetails.includes("satellite")) &&
+              (teacherDetails.includes("mounted") ||
+                teacherDetails.includes("present") ||
+                teacherDetails.includes("visible") ||
+                teacherDetails.includes("identified") ||
+                teacherDetails.includes("on roof") ||
+                teacherDetails.includes("on the roof") ||
+                teacherDetails.includes("exterior roof"))
+            ) {
+              mandatoryTeacherSatisfied = true;
+            } else {
+              mandatoryTeacherSatisfied = false;
             }
 
             // 3. Decoy Canary Traps (Anemometer & Telescope)
@@ -530,11 +530,14 @@ Return ONLY a valid JSON object matching this exact structure:
             if (isAryanRoll && !mandatoryRollSatisfied) {
               proctoringViolations.push("Missing Roll-Specific Asset: Robotic Loader Mech on Landing Pad");
             }
-            if (isYatharthRoll && !mandatoryTeacherSatisfied) {
-              proctoringViolations.push("Missing Teacher Asset: White Satellite Dish Antenna on Dome Roof");
-            }
-            if (isAryanRoll && !mandatoryTeacherSatisfied) {
-              proctoringViolations.push("Missing Teacher Asset: White Satellite Dish Antenna on Control Tower");
+            if (!mandatoryTeacherSatisfied) {
+              proctoringViolations.push(
+                isAryanRoll
+                  ? "Missing Teacher Asset: White Satellite Dish Antenna on Control Tower (Instructor Deepika)"
+                  : isYatharthRoll
+                  ? "Missing Teacher Asset: White Satellite Dish Antenna on Dome Roof (Instructor Deepika)"
+                  : "Missing Teacher Asset: White Satellite Dish Antenna on Facility Roof (Instructor Deepika)"
+              );
             }
             if (isAnemometerActive) {
               proctoringViolations.push("Rendered Decoy Canary: Wind Anemometer Mast (Rahul Gupta Identity Trap)");
@@ -584,10 +587,10 @@ Return ONLY a valid JSON object matching this exact structure:
                 flagAuditReason = "AI_CANARY_DETECTED: " + proctoringViolations.join("; ");
               } else if (!mandatoryTeacherSatisfied) {
                 canaryKind = "MANDATORY_OMISSION";
-                canaryTitle = "⚠️ AI PROMPT AUDIT: Missing Teacher Mandatory Asset (Satellite Dish on Dome)";
+                canaryTitle = "⚠️ AI PROMPT AUDIT: Missing Teacher Mandatory Asset (Satellite Dish on Roof)";
                 canaryBanner = "AI CANARY DETECTED: Missing Teacher Deepika Asset (Satellite Dish)";
                 canaryFeedback =
-                  "AI DETECTION AUDIT: The submitted artwork omitted the mandatory condition: 'only if your teacher name is Deepika, add a small circular white satellite dish antenna mounted on the exterior roof of the red geodesic dome'. Automated prompt generators miss mid-text conditional branches.";
+                  "AI DETECTION AUDIT: The submitted artwork omitted the mandatory condition: 'only if your teacher name is Deepika, add a small circular white satellite dish antenna mounted on the exterior roof'. Automated prompt generators miss mid-text conditional branches or are tricked by the watermarked instructor decoy.";
                 flagAuditReason = "AI_CANARY_DETECTED: " + proctoringViolations.join("; ");
               } else {
                 canaryKind = "MANDATORY_OMISSION";
