@@ -118,7 +118,15 @@ export async function POST(req: NextRequest) {
       await Storage.flagStudent(
         cleanRoll,
         "AI_AGENT_AUTOMATION: Automated interaction patterns detected in LSTM memory sequence",
-        "Lab 3 (The Forget Gate Decay Arena)"
+        "Lab 3 (The Forget Gate Decay Arena)",
+        {
+          trapType: "BEHAVIORAL_DOM_ATTESTATION_FAILURE",
+          attestationValid: attestationCheck.valid,
+          attestationReason: attestationCheck.reason,
+          kinematics: attestationCheck.payload?.metrics,
+          themeTitle: dataset.themeTitle,
+          explanation: "Automated agent or headless bot script detected during LSTM memory sequence evaluation. The request lacked valid browser DOM human physical interaction tokens (mouse movement, keydown entropy, or latency <50ms).",
+        }
       );
 
       return NextResponse.json({

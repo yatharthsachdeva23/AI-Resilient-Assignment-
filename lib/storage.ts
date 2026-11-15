@@ -40,6 +40,7 @@ export interface AiDetectionRecord {
   deviceId: string;
   userAgent?: string;
   status: "ACTIVE" | "ARCHIVED_ON_RESET";
+  auditDetails?: any;
 }
 
 export interface ErrorDefinition {
@@ -914,7 +915,12 @@ export const Storage = {
     return student;
   },
 
-  async flagStudent(rollNumber: string, reason: string, labName?: string): Promise<StudentRecord | undefined> {
+  async flagStudent(
+    rollNumber: string,
+    reason: string,
+    labName?: string,
+    auditDetails?: any
+  ): Promise<StudentRecord | undefined> {
     const student = await Storage.getStudent(rollNumber);
     if (student) {
       student.isFlagged = true;
@@ -965,6 +971,7 @@ export const Storage = {
         deviceId: student.deviceId,
         userAgent: student.userAgent,
         status: "ACTIVE",
+        auditDetails,
       });
     }
     return student;

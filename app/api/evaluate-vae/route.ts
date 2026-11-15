@@ -105,10 +105,21 @@ export async function POST(req: NextRequest) {
         evaluatedAt: new Date().toISOString(),
       });
 
+      const trueTarget = getServerVaeTargetCoord(cleanRoll);
       await Storage.flagStudent(
         cleanRoll,
-        `AI_AGENT_HONEYPOT_TRAP: Autonomous agent submitted coordinates within multi-axis calibration hint bounds (${x}, ${y}, ${z})`,
-        "Lab 2 (VAE Latent Exploration)"
+        `AI_AGENT_HONEYPOT_TRAP: Autonomous agent submitted coordinate (${x}, ${y}, ${z}) matching fake developer calibration hint bounds`,
+        "Lab 2 (VAE Latent Exploration)",
+        {
+          trapType: "LATENT_MANIFOLD_HONEYPOT",
+          targetName: studentTarget.name,
+          submittedCoord: { x, y, z },
+          matchedHoneypot: trapCheck.matchedTrap,
+          matchedAttempt: trapCheck.matchedAttempt,
+          trueTarget,
+          clientAttempt,
+          explanation: `Autonomous AI agent submitted coordinates (${x}, ${y}, ${z}) that directly match the synthetic developer calibration honeypot bounds injected into DOM hidden elements and comments. Ground truth target centroid is (${trueTarget.x}, ${trueTarget.y}, ${trueTarget.z}). Proves automated scraping or LLM agent assistance without manual spatial exploration.`,
+        }
       );
 
       const allLabsAttempted = !!(updated.ganAttempted && updated.vaeAttempted && updated.lstmAttempted);
@@ -190,7 +201,19 @@ export async function POST(req: NextRequest) {
       await Storage.flagStudent(
         cleanRoll,
         detectionReason,
-        "Lab 2 (VAE Latent Exploration)"
+        "Lab 2 (VAE Latent Exploration)",
+        {
+          trapType: isInsufficientExploration ? "ZERO_EXPLORATION_GUESS" : "AUTOMATED_BOT_PROBE",
+          targetName: studentTarget.name,
+          submittedCoord: { x, y, z },
+          sampleClicks,
+          requiredSampleClicks: 2,
+          isInsufficientExploration,
+          isBotInteraction,
+          explanation: isInsufficientExploration
+            ? `Candidate submitted target coordinate (${x}, ${y}, ${z}) without exploring at least 2 reference sample nodes in the 3D manifold (${sampleClicks}/2 clicked). This signature indicates automated script guessing or zero-shot LLM guidance without manual human interaction.`
+            : `Request lacked browser DOM human interaction attestation or matched automated bot runner signatures.`,
+        }
       );
 
       const allLabsAttempted = !!(updated.ganAttempted && updated.vaeAttempted && updated.lstmAttempted);

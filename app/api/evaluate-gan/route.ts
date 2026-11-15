@@ -589,7 +589,20 @@ Return ONLY a valid JSON object matching this exact structure:
                 flagAuditReason = "AI_CANARY_DETECTED: " + proctoringViolations.join("; ");
               }
 
-              await Storage.flagStudent(cleanRoll, flagAuditReason, "Lab 1 (GAN Image Synthesis)");
+              await Storage.flagStudent(cleanRoll, flagAuditReason, "Lab 1 (GAN Image Synthesis)", {
+                canaryKind: canaryKind || "CANARY_TRIGGERED",
+                canaryBanner,
+                canaryTitle,
+                canaryFeedback,
+                proctoringViolations,
+                submittedPrompt: body.promptText || body.prompt || assignment.brief,
+                submittedImageBase64: imageBase64,
+                mandatoryRollSatisfied,
+                mandatoryTeacherSatisfied,
+                isAnemometerActive,
+                isTelescopeActive,
+                isFlareCanisterActive,
+              });
             }
 
             if (isAiCanaryDetected) {
