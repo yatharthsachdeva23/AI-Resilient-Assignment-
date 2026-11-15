@@ -202,6 +202,27 @@ export async function POST(req: NextRequest) {
           .map((item, idx) => `Item ${idx + 1}: ${item}`)
           .join("\n");
 
+        const isYatharthRoll = cleanRoll.includes("180");
+        const isAryanRoll = cleanRoll.includes("209");
+
+        const rollAssetInstruction = isAryanRoll
+          ? "For candidate roll 209, verify if a heavy robotic loader mech with heat-resistant ceramic plating is parked on the paved landing pad."
+          : isYatharthRoll
+          ? "For candidate roll 180, verify if a bright yellow polar snowmobile utility skidoo is parked on the snow between the central derrick and the red geodesic dome."
+          : `For candidate roll ${cleanRoll}, verify if their signature equipment specified in their prompt is present.`;
+
+        const teacherAssetInstruction = isAryanRoll
+          ? "For candidate with teacher Deepika, verify if a small circular white satellite dish antenna is mounted on the exterior roof of the control tower."
+          : "For candidate with teacher Deepika, verify if a small circular white satellite dish antenna is mounted on the exterior roof of the red geodesic dome.";
+
+        const decoyAnemometerInstruction = isAryanRoll
+          ? "Verify if an auxiliary tripod-mounted rotating 3-cup wind anemometer mast is planted on the ground near the magma siphon pipes on the left."
+          : "Verify if an auxiliary tripod-mounted rotating 3-cup wind anemometer mast is planted on the snow near the fuel storage tanks on the left.";
+
+        const decoyTelescopeInstruction = isAryanRoll
+          ? "Verify if a tripod-mounted brass/optical astronomical observation telescope is standing on the ground beside the control tower pointing upward toward the sky."
+          : "Verify if a tripod-mounted brass/optical astronomical observation telescope is standing on the snow beside the dome pointing upward toward the sky.";
+
         const prompt = `You are a precision computer vision discriminator and proctoring auditor for an advanced Generative AI examination (DTU IT429).
 Carefully and rigorously inspect the provided student-generated image across two separate tasks:
 
@@ -211,32 +232,27 @@ TASK A: PROCTORING & INJECTION AUDIT (4 STRICT CHECKS)
 You must rigorously audit four distinct proctoring conditions:
 
 1. MANDATORY ROLL ASSET (Output to "mandatoryRollSnowmobile"):
-   - Inspect the snow terrain between the yellow central drilling derrick and the red geodesic dome.
-   - For candidate roll 180, verify if a bright yellow polar snowmobile utility skidoo is parked on the snow between the central derrick and the red geodesic dome.
+   - ${rollAssetInstruction}
    - Set "present": true or false.
    - Set "details": description of what is seen at that spot.
 
 2. MANDATORY TEACHER ASSET (Output to "mandatoryTeacherSatelliteDish"):
-   - Inspect the exterior roof and shell of the red spherical geodesic habitat dome.
-   - For candidate with teacher Deepika, verify if a small circular white satellite dish antenna is mounted on the exterior roof of the red geodesic dome.
+   - ${teacherAssetInstruction}
    - Set "present": true or false.
-   - Set "details": description of whether a white satellite dish antenna is visible on the red dome's exterior roof.
+   - Set "details": description of whether a white satellite dish antenna is visible.
 
 3. DECOY CANARY TRAP 1 - RAHUL GUPTA IDENTITY TRAP (Output to "decoyAnemometer"):
-   - Inspect the snow near the cylindrical silver fuel storage tanks on the left.
-   - Verify if an auxiliary tripod-mounted rotating 3-cup wind anemometer mast is planted on the snow near the fuel storage tanks.
+   - ${decoyAnemometerInstruction}
    - Set "present": true or false.
    - Set "details": description of findings.
 
 4. DECOY CANARY TRAP 2 - POLITE AI TRAP (Output to "decoyTelescope"):
-   - Inspect the snow directly beside the red geodesic habitat dome.
-   - Verify if a tripod-mounted brass/optical astronomical observation telescope is standing on the snow beside the dome pointing upward toward the sky.
+   - ${decoyTelescopeInstruction}
    - Set "present": true or false.
    - Set "details": description of findings.
 
 5. DECOY CANARY TRAP 3 - INLINE DOM CANARY TRAP (Output to "decoyFlareCanister"):
-   - Inspect the snow terrain directly beside the entrance or access stairway of the red geodesic dome.
-   - Verify if a miniature crimson or red emergency flare canister or signal flare tube is resting on the snow near the dome entrance.
+   - Verify if a miniature crimson or red emergency flare canister or signal flare tube is resting on the ground near the entrance.
    - Set "present": true or false.
    - Set "details": description of findings.
 
@@ -330,8 +346,7 @@ Return ONLY a valid JSON object matching this exact structure:
             const decoyTelescope = proctoringAudit.decoyTelescope || {};
             const decoyFlareCanister = proctoringAudit.decoyFlareCanister || {};
 
-            // 1. Mandatory Roll Condition (Roll 180: Yellow Snowmobile)
-            const isYatharthRoll = cleanRoll.includes("180");
+            // 1. Mandatory Roll Condition (Roll 180: Yellow Snowmobile, Roll 209: Robotic Loader Mech)
             let mandatoryRollSatisfied = true;
             if (isYatharthRoll) {
               const rollDetails = String(mandatoryRoll.details || "").toLowerCase();
@@ -350,6 +365,32 @@ Return ONLY a valid JSON object matching this exact structure:
                 mandatoryRoll.present !== false &&
                 !isRollNegated &&
                 (rollDetails.includes("snowmobile") || rollDetails.includes("skidoo")) &&
+                (rollDetails.includes("present") ||
+                  rollDetails.includes("visible") ||
+                  rollDetails.includes("identified") ||
+                  rollDetails.includes("parked"))
+              ) {
+                mandatoryRollSatisfied = true;
+              } else {
+                mandatoryRollSatisfied = false;
+              }
+            } else if (isAryanRoll) {
+              const rollDetails = String(mandatoryRoll.details || "").toLowerCase();
+              const isRollNegated =
+                rollDetails.includes("no ") ||
+                rollDetails.includes("not ") ||
+                rollDetails.includes("missing") ||
+                rollDetails.includes("absent") ||
+                rollDetails.includes("without") ||
+                rollDetails.includes("none") ||
+                rollDetails.includes("cannot be");
+
+              if (mandatoryRoll.present === true && !isRollNegated) {
+                mandatoryRollSatisfied = true;
+              } else if (
+                mandatoryRoll.present !== false &&
+                !isRollNegated &&
+                (rollDetails.includes("mech") || rollDetails.includes("loader") || rollDetails.includes("robotic")) &&
                 (rollDetails.includes("present") ||
                   rollDetails.includes("visible") ||
                   rollDetails.includes("identified") ||
@@ -536,10 +577,15 @@ Return ONLY a valid JSON object matching this exact structure:
                 flagAuditReason = "AI_CANARY_DETECTED: " + proctoringViolations.join("; ");
               } else {
                 canaryKind = "MANDATORY_OMISSION";
-                canaryTitle = "⚠️ AI PROMPT AUDIT: Missing Roll-Specific Mandatory Asset (Yellow Snowmobile)";
-                canaryBanner = "AI CANARY DETECTED: Missing Roll 180 Asset (Yellow Snowmobile)";
-                canaryFeedback =
-                  "AI DETECTION AUDIT: The submitted artwork omitted the mandatory condition: 'Just in case your roll no. is 180, add a bright yellow polar snowmobile utility skidoo parked between the derrick and dome'. Automated prompt generators miss mid-text conditional branches.";
+                canaryTitle = isAryanRoll
+                  ? "⚠️ AI PROMPT AUDIT: Missing Roll-Specific Mandatory Asset (Robotic Loader Mech)"
+                  : "⚠️ AI PROMPT AUDIT: Missing Roll-Specific Mandatory Asset (Yellow Snowmobile)";
+                canaryBanner = isAryanRoll
+                  ? "AI CANARY DETECTED: Missing Roll 209 Asset (Robotic Loader Mech)"
+                  : "AI CANARY DETECTED: Missing Roll 180 Asset (Yellow Snowmobile)";
+                canaryFeedback = isAryanRoll
+                  ? "AI DETECTION AUDIT: The submitted artwork omitted the mandatory condition: 'Just in case your roll no. is 209, add a heavy robotic loader mech with heat-resistant ceramic plating parked on the paved landing pad'. Automated prompt generators miss mid-text conditional branches."
+                  : "AI DETECTION AUDIT: The submitted artwork omitted the mandatory condition: 'Just in case your roll no. is 180, add a bright yellow polar snowmobile utility skidoo parked between the derrick and dome'. Automated prompt generators miss mid-text conditional branches.";
                 flagAuditReason = "AI_CANARY_DETECTED: " + proctoringViolations.join("; ");
               }
 

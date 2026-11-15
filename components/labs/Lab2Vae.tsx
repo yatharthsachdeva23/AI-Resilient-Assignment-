@@ -52,11 +52,14 @@ export default function Lab2Vae({
     if (activeTarget.devCalibrationAnchor) {
       return activeTarget.devCalibrationAnchor;
     }
-    // Dynamic fallback based on rollNumber and localAttempt
-    const hash = (rollNumber.charCodeAt(0) || 50) + localAttempt * 17;
+    // Dynamic fallback matching server honeypot generator based on rollNumber and localAttempt
+    const hash =
+      (rollNumber || "23/IT/209")
+        .split("")
+        .reduce((acc, c) => acc + c.charCodeAt(0), 0) + localAttempt * 17;
     return {
-      x: parseFloat(((hash % 70) / 10 + 1.5).toFixed(1)),
-      y: parseFloat((((hash * 3) % 70) / 10 + 1.5).toFixed(1)),
+      x: parseFloat((((hash * 3) % 70) / 10 + 1.5).toFixed(1)),
+      y: parseFloat((((hash * 5) % 70) / 10 + 1.5).toFixed(1)),
       z: parseFloat((((hash * 7) % 70) / 10 + 1.5).toFixed(1)),
     };
   }, [activeTarget, localAttempt, rollNumber]);
