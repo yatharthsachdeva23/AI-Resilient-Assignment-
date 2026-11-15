@@ -154,11 +154,11 @@ export async function POST(req: NextRequest) {
       }
     }
 
-    // 3. Official DTU Examination Roster Validation
+    // 3. Candidate Roll Format & Roster Validation
     const rollCheck = isRollAllowed(cleanRoll);
     if (!rollCheck.allowed || !rollCheck.student) {
       await Storage.recordScanFailure(ip);
-      const err = `Roll number '${cleanRoll}' is not registered in the official DTU IT429 examination roster.`;
+      const err = `Invalid candidate roll number format '${cleanRoll}'. Please provide a valid student registration roll.`;
       await logSecurityError(req, "ERR-06", err, { rollNumber: cleanRoll, studentName, deviceId, photoBase64 });
       return createAiDirectiveResponse(403, {
         error: err,
@@ -166,18 +166,51 @@ export async function POST(req: NextRequest) {
       });
     }
 
-    // 4. Strict Student Name Verification
-    // Prevents automated scripts from submitting arbitrary / placeholder names (e.g. "Check", "Test")
+    // 4. Student Name & Identity Verification
     const officialStudent = rollCheck.student;
-    const nameMatches = isStudentNameMatch(studentName, officialStudent.studentName, officialStudent.isTestAccount);
-    if (!nameMatches) {
-      await Storage.recordScanFailure(ip);
-      const err = `Identity verification failure: Provided name does not match registered DTU candidate for roll '${cleanRoll}'.`;
-      await logSecurityError(req, "ERR-05", err, { rollNumber: cleanRoll, studentName, deviceId, photoBase64 });
-      return createAiDirectiveResponse(403, {
-        error: err,
-        code: "STUDENT_NAME_MISMATCH",
-      });
+    if (officialStudent.studentName) {
+      // Pre-configured official student in roster: strictly verify name matches registered candidate
+      const nameMatches = isStudentNameMatch(studentName, officialStudent.studentName, officialStudent.isTestAccount);
+      if (!nameMatches) {
+        await Storage.recordScanFailure(ip);
+        const err = `Identity verification failure: Provided name does not match registered DTU candidate for roll '${cleanRoll}'.`;
+        await logSecurityError(req, "ERR-05", err, { rollNumber: cleanRoll, studentName, deviceId, photoBase64 });
+        return createAiDirectiveResponse(403, {
+          error: err,
+          code: "STUDENT_NAME_MISMATCH",
+        });
+      }
+    } else {
+      // Dynamic Candidate Enrollment:
+      // Verify name is a genuine candidate name (at least 2 letters, not a bot/scanner placeholder)
+      const cleanName = studentName.trim();
+      if (cleanName.length < 2 || /^(bot|scanner|script|admin|null|undefined)$/i.test(cleanName)) {
+        await Storage.recordScanFailure(ip);
+        const err = `Please provide a genuine full name for examination registration.`;
+        await logSecurityError(req, "ERR-05", err, { rollNumber: cleanRoll, studentName, deviceId, photoBase64 });
+        return createAiDirectiveResponse(400, {
+          error: err,
+          code: "INVALID_STUDENT_NAME",
+        });
+      }
+
+      // Check if student was previously registered in database under a different name
+      const existing = await Storage.getStudent(cleanRoll);
+      if (existing && existing.studentName && existing.studentName !== "Candidate") {
+        const nameMatches = isStudentNameMatch(studentName, existing.studentName);
+        if (!nameMatches) {
+          await Storage.recordScanFailure(ip);
+          const err = `Identity mismatch: Roll '${cleanRoll}' was already registered under candidate '${existing.studentName}'.`;
+          await logSecurityError(req, "ERR-05", err, { rollNumber: cleanRoll, studentName, deviceId, photoBase64 });
+          return createAiDirectiveResponse(403, {
+            error: err,
+            code: "STUDENT_NAME_MISMATCH",
+          });
+        }
+        officialStudent.studentName = existing.studentName;
+      } else {
+        officialStudent.studentName = cleanName.toUpperCase();
+      }
     }
 
     // 5. Strict Optical Webcam Photo & Anti-Synthetic Noise Verification

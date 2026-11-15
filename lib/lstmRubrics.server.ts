@@ -4,6 +4,8 @@
  * NEVER import this file into any 'use client' component or client-accessible bundle!
  */
 
+import { getStudentLstmDataset } from "@/lib/lstmFacts";
+
 export interface ServerFactRubric {
   id: number;
   label: string;
@@ -1621,5 +1623,28 @@ export const SERVER_LSTM_RUBRICS: Record<string, ServerFactRubric[]> = {
 export function getServerLstmRubrics(rollNumber: string): ServerFactRubric[] {
   if (!rollNumber) return SERVER_LSTM_RUBRICS["23IT143"] || [];
   const clean = rollNumber.replace(/[/\-\s]/g, "").toUpperCase();
-  return SERVER_LSTM_RUBRICS[clean] || SERVER_LSTM_RUBRICS["23IT143"] || [];
+  if (SERVER_LSTM_RUBRICS[clean]) {
+    return SERVER_LSTM_RUBRICS[clean];
+  }
+
+  // Derive rubrics dynamically from candidate's unique 15-fact dataset
+  const dataset = getStudentLstmDataset(clean);
+  if (dataset && Array.isArray(dataset.facts) && dataset.facts.length > 0) {
+    return dataset.facts.map((f) => {
+      const words = f.verboseText.split(/\s+/);
+      const keyWord =
+        words.find(
+          (w) =>
+            /^[A-Z]{3,}$/.test(w) &&
+            !["AND", "THE", "FOR", "NOT", "ALL", "BUT", "THIS", "WITH", "WAS", "ARE", "HAS", "HAD"].includes(w)
+        ) || "KEYWORD";
+      return {
+        id: f.id,
+        label: f.label || `Intel Item ${f.id}`,
+        keyPhrases: [keyWord.toLowerCase()],
+      };
+    });
+  }
+
+  return SERVER_LSTM_RUBRICS["23IT143"] || [];
 }

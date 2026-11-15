@@ -37,6 +37,20 @@ export function isRollAllowed(roll: string): { allowed: boolean; student?: Allow
   if (found) {
     return { allowed: true, student: found };
   }
+
+  // Universal candidate support: allow all students with valid university roll formats or IDs (>= 3 chars)
+  if (clean.length >= 3 && !/^(ADMIN|TESTBOT|SCANNER|NULL|UNDEFINED|ANONYMOUS)$/i.test(clean)) {
+    return {
+      allowed: true,
+      student: {
+        rollNumber: roll.trim().toUpperCase(),
+        normalizedRoll: clean,
+        studentName: "",
+        isTestAccount: clean.includes("TEST"),
+      },
+    };
+  }
+
   return { allowed: false };
 }
 

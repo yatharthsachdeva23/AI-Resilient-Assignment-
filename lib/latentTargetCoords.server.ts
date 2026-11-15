@@ -192,6 +192,74 @@ export const STUDENT_VAE_TARGETS: StudentVaeTarget[] = [
   },
 ];
 
+// Expanded catalog of distinct VAE latent target archetypes for universal candidate assignment
+export const ADDITIONAL_VAE_TARGET_ARCHETYPES = [
+  {
+    name: "Bioluminescent Abyssal Kraken Automaton",
+    description: "Deep-ocean cephalopod construct crafted from pressure-hardened titanium plates, articulated carbon-fiber tentacles, and pulsing turquoise bioluminescent fluid chambers.",
+  },
+  {
+    name: "Martian Sub-Regolith Cyber-Scarab",
+    description: "Heavy subterranean burrower featuring obsidian ceramic plating, diamond-tipped grinding mandibles, and amber infrared vision sensors for tunnel navigation.",
+  },
+  {
+    name: "Cryo-Titan Armored Polar Centurion",
+    description: "Arctic bipedal reconnaissance walker with frost-resistant ceramic armor, dual shoulder-mounted blizzard searchlights, and heavy pneumatic ice-cleat feet.",
+  },
+  {
+    name: "Stratospheric Solar-Condor Glider",
+    description: "High-altitude avian drone with flexible photovoltaic feather film wings, lightweight beryllium beak cowl, and dual thermal updraft telemetry sensors.",
+  },
+  {
+    name: "Volcanic Magma-Diver Salamander Drone",
+    description: "Amphibious crawler designed for molten lava exploration, constructed from heat-absorbing basalt alloy tiles and glowing orange thermite eye sensors.",
+  },
+  {
+    name: "Zero-G Luminescent Ion-Medusa",
+    description: "Orbital biomechanical organism featuring a translucent aerogel hydrostatic bell, fiber-optic trailing tentacles, and pulsing ultraviolet ionization rings.",
+  },
+  {
+    name: "Steampunk Clockwork Nautilus Submersible",
+    description: "Riveted brass and copper hydrostatic submarine with circular quartz viewports, dual bronze propulsion screws, and exposed clockwork gear assemblies.",
+  },
+  {
+    name: "Titan Hydrocarbon Dune-Stalker Rover",
+    description: "Quadruped planetary scout with methane-sealed actuator joints, parabolic atmospheric radio ears, and insulated cryogenic sample containment bay.",
+  },
+  {
+    name: "High-Altitude Apex Falcon Interceptor",
+    description: "Sleek cobalt-blue aerodynamic raptor construct with articulated supersonic wing surfaces and telescopic red laser targeting optics.",
+  },
+  {
+    name: "Subterranean Obsidian Chitin Burrower",
+    description: "Multi-segmented armored arthropod construct with glossy volcanic glass carapaces and vibrating acoustic resonance drill whiskers.",
+  },
+  {
+    name: "Deep-Sea Pelagic Viperfish Recon Drone",
+    description: "Abyssal deep-trench exploratory drone featuring hinged needle-toothed jaws, articulated pectoral hydro-foils, and a glowing green dorsal lure antenna.",
+  },
+  {
+    name: "Bio-Synthetic Jungle Mantis Automaton",
+    description: "Arboreal predator construct engineered with emerald-green carbon-chitin plating, serrated hydraulic raptorial forearms, and multifaceted compound optical cameras.",
+  },
+  {
+    name: "Asteroid Surface Regolith Crawler",
+    description: "Low-gravity hexapod with magnetic footpads, dual robotic manipulator claws, and solar-recharging gold-foil dorsal shell.",
+  },
+  {
+    name: "Solarpunk Iridescent Dragonfly Aerostat",
+    description: "Delicate aerial bio-drone with four independently flapping translucent holographic wings, polished copper fuselage, and miniature solar nectar battery.",
+  },
+  {
+    name: "Cryogenic Aurora Owl Sentinel",
+    description: "Silent nocturnal surveyor constructed from matte white ceramic alloy, cryo-cooled quantum sensor cowl, and midnight-blue holographic scanning eyes.",
+  },
+  {
+    name: "Coral-Reef Hydro-Morph Bio-Ray",
+    description: "Ethereal undulating manta construct with flexible marine-silicone wings, turquoise fiber-optic sensor margins, and an electric magnetic propulsion keel.",
+  },
+];
+
 export const DEFAULT_VAE_TARGET: StudentVaeTarget = {
   rollNumber: "DEFAULT",
   normalizedRoll: "DEFAULT",
@@ -206,8 +274,24 @@ export function getStudentVaeTarget(rollNumber: string): StudentVaeTarget {
   const found = STUDENT_VAE_TARGETS.find(
     (t) => t.normalizedRoll === clean || t.rollNumber.toUpperCase() === rollNumber.trim().toUpperCase()
   );
-  return found || {
-    ...DEFAULT_VAE_TARGET,
+  if (found) return found;
+
+  // Deterministically generate a unique target construct for any student roll number!
+  let hash = 0;
+  for (let i = 0; i < clean.length; i++) {
+    hash = (hash << 5) - hash + clean.charCodeAt(i);
+    hash |= 0;
+  }
+  const seed = Math.abs(hash);
+  const archetypeIdx = seed % ADDITIONAL_VAE_TARGET_ARCHETYPES.length;
+  const archetype = ADDITIONAL_VAE_TARGET_ARCHETYPES[archetypeIdx];
+  const sector = ((seed % 9) + 1).toString().padStart(2, "0");
+
+  return {
     rollNumber,
+    normalizedRoll: clean,
+    name: `${archetype.name} (Mod-0${sector})`,
+    description: `${archetype.description} Calibrated for candidate ${rollNumber} in latent space quadrant ${sector}.`,
+    fileName: `test_target_${clean.toLowerCase()}.jpg`,
   };
 }

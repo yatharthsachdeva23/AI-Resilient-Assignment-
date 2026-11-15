@@ -1244,6 +1244,155 @@ export const ROSTER_LSTM_DATASETS: StudentLstmDataset[] = [
   }
 ];
 
+// Additional thematic datasets for universal candidate support
+export const ADDITIONAL_LSTM_THEMES = [
+  {
+    themeTitle: "Martian Sub-Surface Drilling Telemetry Log",
+    facts: [
+      { id: 1, label: "Intel Item 1", verboseText: "martian geological drilling log confirmed that the deep permafrost extraction rig has activated primary carbide DRILL mechanism" },
+      { id: 2, label: "Intel Item 2", verboseText: "due to intense subterranean pressure shifts the mobile laboratory was relocated near the perimeter of VALLIS chasm" },
+      { id: 3, label: "Intel Item 3", verboseText: "ground penetrating subsurface RADAR telemetry confirmed water ice deposits beneath the basalt shelf" },
+      { id: 4, label: "Intel Item 4", verboseText: "high pressure robotic sample canisters have been sealed inside the reinforced secondary AIRLOCK chamber" },
+      { id: 5, label: "Intel Item 5", verboseText: "the security passcode to access the automated core storage vault was updated by planetary defense to CIPHER for entry" },
+      { id: 6, label: "Intel Item 6", verboseText: "the classified Martian paleohydrology report was authored under space agency directive by chief geologist ORLOV" },
+      { id: 7, label: "Intel Item 7", verboseText: "emergency telecommunication with orbital relay satellites must exclusively transmit across high frequency SIGNAL bands" },
+      { id: 8, label: "Intel Item 8", verboseText: "a heavy reserve cylinder of liquid nitrogen COOLANT was transferred to the main drill gantry earlier this morning" },
+      { id: 9, label: "Intel Item 9", verboseText: "to guide automated transport rovers through night dust storms technicians planted a flashing amber STROBE beacon on the ridge" },
+      { id: 10, label: "Intel Item 10", verboseText: "the top secret deep crust mineral extraction initiative has been registered under operational codename REDSHIFT by mission control" },
+      { id: 11, label: "Intel Item 11", verboseText: "automated seismological telemetry monitors confirmed that the secondary geophone station was anchored in SECTOR boundary" },
+      { id: 12, label: "Intel Item 12", verboseText: "the black box data recorder recovered from the unmanned scout drone contained detailed TELEMETRY logs" },
+      { id: 13, label: "Intel Item 13", verboseText: "overall operational command of the planetary expedition has been assigned to flight director KOROLEV" },
+      { id: 14, label: "Intel Item 14", verboseText: "the newly extracted hydrothermal crystal specimen glows under ultraviolet inspection with a distinct COBALT hue" },
+      { id: 15, label: "Intel Item 15", verboseText: "in the event of catastrophic structural breach or atmospheric loss technicians are authorized to broadcast emergency distress code ABORT" }
+    ]
+  },
+  {
+    themeTitle: "Titan Hydrocarbon Cryo-Refinery Transmission",
+    facts: [
+      { id: 1, label: "Intel Item 1", verboseText: "offshore planetary harvester telemetry confirmed that primary subsea intake pumps are extracting liquid METHANE from the bay" },
+      { id: 2, label: "Intel Item 2", verboseText: "severe atmospheric nitrogen wind shear required all maintenance barges to dock at the sheltered CRYOGENIC harbor" },
+      { id: 3, label: "Intel Item 3", verboseText: "automated safety monitoring confirms that pressure relief stacks will ignite the emergency burn FLARE before dawn" },
+      { id: 4, label: "Intel Item 4", verboseText: "high pressure centrifugal gas compressors have been locked inside the titanium TURBINE casing on the upper deck" },
+      { id: 5, label: "Intel Item 5", verboseText: "access to the deep hydrocarbon analysis terminal requires entering security clearance KEYPAD at the airlock" },
+      { id: 6, label: "Intel Item 6", verboseText: "the orbital meteorological survey detailing ethane cloud condensation was authored by lead researcher KANE" },
+      { id: 7, label: "Intel Item 7", verboseText: "undersea acoustic positioning signals transmitted from the moored exploration probe broadcast via SONAR frequency" },
+      { id: 8, label: "Intel Item 8", verboseText: "pressurized insulated storage canisters filled with liquid PROPANE were transferred to the automated freight barge" },
+      { id: 9, label: "Intel Item 9", verboseText: "to prevent cargo shuttles from colliding with floating methane icebergs technicians activated a high intensity BEACON at the pier" },
+      { id: 10, label: "Intel Item 10", verboseText: "the classified hydrocarbon distillation project has been designated under planetary code TITAN by naval authorities" },
+      { id: 11, label: "Intel Item 11", verboseText: "remote sensor buoys confirmed that the secondary isotopic monitoring array is moored along the outer VALVE manifold" },
+      { id: 12, label: "Intel Item 12", verboseText: "the flight memory unit recovered from the robotic scout drone stored continuous BUFFER logs of wind velocity" },
+      { id: 13, label: "Intel Item 13", verboseText: "piloting authority for the heavy atmospheric cargo lander was entrusted to certified transport captain VANCE" },
+      { id: 14, label: "Intel Item 14", verboseText: "illuminated under sodium floodlights the condensed ethane distillate shines with a deep AMBER luminescence" },
+      { id: 15, label: "Intel Item 15", verboseText: "in the catastrophic occurrence of hull decompression or manifold failure operators must transmit code MAYDAY" }
+    ]
+  },
+  {
+    themeTitle: "Jungle Canopy Eco-Acoustic Monitoring Stream",
+    facts: [
+      { id: 1, label: "Intel Item 1", verboseText: "canopy acoustic monitoring confirmed the central telemetry receiver is elevated above the primary CANOPY layer" },
+      { id: 2, label: "Intel Item 2", verboseText: "to monitor migratory avian frequency patterns researchers established the bio-acoustic laboratory inside the ACOUSTIC valley" },
+      { id: 3, label: "Intel Item 3", verboseText: "high sensitivity parabolic microphones are mounted rigidly upon the exterior bamboo LATTICE gantry" },
+      { id: 4, label: "Intel Item 4", verboseText: "microclimate humidity and barometric instruments are sealed inside weatherproof SENSORS housing on the lower mast" },
+      { id: 5, label: "Intel Item 5", verboseText: "digital authorization to calibrate the high gain sound spectrum analyzer requires inputting security CODEWORD at the portal" },
+      { id: 6, label: "Intel Item 6", verboseText: "the published biodiversity study on canopy bioacoustics was spearheaded under national grant by lead ecologist SILVA" },
+      { id: 7, label: "Intel Item 7", verboseText: "environmental data transmissions to the coastal research center are routed across directional micro-wave ANTENNA dishes" },
+      { id: 8, label: "Intel Item 8", verboseText: "an auxiliary solar charged lithium BATTERY storage module was hoisted to the treehouse research laboratory" },
+      { id: 9, label: "Intel Item 9", verboseText: "night survey drones are guided back to their charging perches by a narrow beam green OPTIC guide laser" },
+      { id: 10, label: "Intel Item 10", verboseText: "the international rainforest acoustic telemetry archive was registered under collaborative project AMAZON by conservation groups" },
+      { id: 11, label: "Intel Item 11", verboseText: "weather tracking instruments confirmed the secondary lightning detection array is situated beneath the RADOME shield" },
+      { id: 12, label: "Intel Item 12", verboseText: "the portable field recorder archived continuous multi-channel SPECTRO data of nocturnal amphibian choruses" },
+      { id: 13, label: "Intel Item 13", verboseText: "field logistics coordination and aerial drone reconnaissance have been directed by conservation ranger DUMAS" },
+      { id: 14, label: "Intel Item 14", verboseText: "the newly identified bioluminescent fungal mycelium exhibits a brilliant neon EMERALD radiance in darkness" },
+      { id: 15, label: "Intel Item 15", verboseText: "if storm lightning strikes the main mast or triggers electrical grounding faults all field stations must REBOOT" }
+    ]
+  },
+  {
+    themeTitle: "Asteroid Regolith Core Mining Telemetry",
+    facts: [
+      { id: 1, label: "Intel Item 1", verboseText: "deep space mining telemetry confirms the linear electromagnetic ore launcher has calibrated its CATAPULT mechanism" },
+      { id: 2, label: "Intel Item 2", verboseText: "due to low gravity orbital recoil the primary robotic excavator was anchored into bedrock with titanium HARPOON spikes" },
+      { id: 3, label: "Intel Item 3", verboseText: "thermal concentration mirrors have reached operational temperature to liquefy mined ore in the central SMELTER" },
+      { id: 4, label: "Intel Item 4", verboseText: "high speed containerized cargo pods are queued for launch through the electromagnetic COILGUN barrel" },
+      { id: 5, label: "Intel Item 5", verboseText: "the terminal passcode to release refined mineral ingots from the cargo bay was verified by security to ACCESS" },
+      { id: 6, label: "Intel Item 6", verboseText: "the deep orbital nickel-iron asteroid survey was authored by orbital astrophysics director CHANG" },
+      { id: 7, label: "Intel Item 7", verboseText: "telemetry relays between asteroid mining station and lunar transfer shuttles transmit across high gain BEACON frequency" },
+      { id: 8, label: "Intel Item 8", verboseText: "excess heat generated by continuous ore smelting is expelled into vacuum space via the deployable RADIATOR fins" },
+      { id: 9, label: "Intel Item 9", verboseText: "approaching cargo transport vessels align their docking trajectory using a high precision pulsed LASER beacon" },
+      { id: 10, label: "Intel Item 10", verboseText: "the asteroid resource development initiative was formally approved under mission code ORBITAL by the council" },
+      { id: 11, label: "Intel Item 11", verboseText: "attitude control telemetry confirmed cold-gas stabilization thrusters maintained orientation across THRUSTER axis" },
+      { id: 12, label: "Intel Item 12", verboseText: "the primary flight recorder retrieved from the autonomous ore carrier logged detailed LOGBOOK entries" },
+      { id: 13, label: "Intel Item 13", verboseText: "flight operations and cargo ejection sequencing have been commanded by orbital mining officer STONE" },
+      { id: 14, label: "Intel Item 14", verboseText: "under spectrometer analysis the concentrated platinum-group metal alloy displays a brilliant SILVER sheen" },
+      { id: 15, label: "Intel Item 15", verboseText: "in the critical event of power generator overload or magnetic containment failure technicians trigger SHUTDOWN" }
+    ]
+  },
+  {
+    themeTitle: "Subterranean Halite Supercomputing Log",
+    facts: [
+      { id: 1, label: "Intel Item 1", verboseText: "cavern computing logs confirmed that the underground secure facility has initialized advanced CRYPTO algorithms" },
+      { id: 2, label: "Intel Item 2", verboseText: "to ensure maximum thermal stability server racks were constructed deep within the ancient HALITE salt formation" },
+      { id: 3, label: "Intel Item 3", verboseText: "supercomputing processing blades operate at peak efficiency submerged completely in dielectric IMMERSION liquid" },
+      { id: 4, label: "Intel Item 4", verboseText: "heavy server replacement modules are transported smoothly across cavern aisles using an overhead GANTRY crane" },
+      { id: 5, label: "Intel Item 5", verboseText: "authentication to access the cryptographic core keys was reset by computational security to PASSWORD for entry" },
+      { id: 6, label: "Intel Item 6", verboseText: "the quantum algorithm fault tolerance research paper was written under defense directive by mathematician TURING" },
+      { id: 7, label: "Intel Item 7", verboseText: "secure fiber optic network data packets transmit between cavern modules across high speed ETHERNET trunks" },
+      { id: 8, label: "Intel Item 8", verboseText: "uninterruptible power during external grid fluctuations is guaranteed by a kinetic mechanical FLYWHEEL unit" },
+      { id: 9, label: "Intel Item 9", verboseText: "active computing load across memory clusters is visualized in real time via a three dimensional HOLOGRAM display" },
+      { id: 10, label: "Intel Item 10", verboseText: "the subterranean high performance computing infrastructure was registered under classified codename QUANTUM" },
+      { id: 11, label: "Intel Item 11", verboseText: "environmental climate sensors confirmed dehumidified air circulation flows continuously through DUCTING channels" },
+      { id: 12, label: "Intel Item 12", verboseText: "the hardware error monitoring log verified zero bit flips across all parity checked DIAGNOSTIC registers" },
+      { id: 13, label: "Intel Item 13", verboseText: "supercomputing architecture and algorithmic compiler development have been led by chief engineer LOVELACE" },
+      { id: 14, label: "Intel Item 14", verboseText: "ambient neon indicator strips illuminating server tank fluid glow with an intense and luminous VIOLET hue" },
+      { id: 15, label: "Intel Item 15", verboseText: "if coolant pumps fail or immersion temperatures exceed critical safety thresholds operators trigger system RESET" }
+    ]
+  },
+  {
+    themeTitle: "Solar Thermal Desert Heliostat Dispatch",
+    facts: [
+      { id: 1, label: "Intel Item 1", verboseText: "desert power plant telemetry confirmed that concentrated solar flux has reached the central RECEIVER tower apex" },
+      { id: 2, label: "Intel Item 2", verboseText: "to maximize energy capture thousands of dual-axis motorized mirrors were calibrated across HELIOSTAT field" },
+      { id: 3, label: "Intel Item 3", verboseText: "automated mirror cleaning trucks wash sand dust from the optical surfaces of all parabolic MIRRORS daily" },
+      { id: 4, label: "Intel Item 4", verboseText: "superheated molten nitrate salt is stored for 24-hour continuous generation inside insulated thermal STORAGE tanks" },
+      { id: 5, label: "Intel Item 5", verboseText: "the security clearance code to open the central control room turbine enclosure is verified as PASSPHRASE" },
+      { id: 6, label: "Intel Item 6", verboseText: "the renewable grid integration assessment was authored by clean energy research fellow FARADAY" },
+      { id: 7, label: "Intel Item 7", verboseText: "solar irradiance data from desert weather stations transmits to the central power dispatcher via TELEMETRY radio" },
+      { id: 8, label: "Intel Item 8", verboseText: "superheated steam drives the primary multi-stage electrical generation plant through the main TURBINE shaft" },
+      { id: 9, label: "Intel Item 9", verboseText: "ambient solar radiation intensity is monitored every second using a precision optical PYRANOMETER instrument" },
+      { id: 10, label: "Intel Item 10", verboseText: "the desert clean energy power project has been officially cataloged under regional title SOLARIS by grid operators" },
+      { id: 11, label: "Intel Item 11", verboseText: "high voltage electricity flows from the generator hall through the step-up substation TRANSFORMER yard" },
+      { id: 12, label: "Intel Item 12", verboseText: "continuous monitoring of power output and grid frequency is recorded in the automated electrical LOGGER terminal" },
+      { id: 13, label: "Intel Item 13", verboseText: "power generation dispatch and heliostat aiming coordinates are calculated by chief plant technician TESLA" },
+      { id: 14, label: "Intel Item 14", verboseText: "under the intense desert afternoon sun the molten salt flowing down the exterior riser tube glows with a GOLDEN light" },
+      { id: 15, label: "Intel Item 15", verboseText: "if receiver temperatures exceed the safe alloy melting point emergency defocus protocols prevent plant OVERHEAT" }
+    ]
+  }
+];
+
+function hashRoll(str: string): number {
+  let hash = 0;
+  const clean = str.trim().toUpperCase();
+  for (let i = 0; i < clean.length; i++) {
+    hash = (hash << 5) - hash + clean.charCodeAt(i);
+    hash |= 0;
+  }
+  return Math.abs(hash);
+}
+
+export function generateUniqueStudentLstmDataset(rollNumber: string): StudentLstmDataset {
+  const clean = rollNumber.replace(/[\/\-\s]/g, "").toUpperCase();
+  const seed = hashRoll(clean);
+  const themeIdx = seed % ADDITIONAL_LSTM_THEMES.length;
+  const theme = ADDITIONAL_LSTM_THEMES[themeIdx];
+  const sector = ((seed % 9) + 1).toString().padStart(2, "0");
+
+  return {
+    rollNumber,
+    normalizedRoll: clean,
+    themeTitle: `${theme.themeTitle} (Channel ${sector})`,
+    facts: theme.facts,
+  };
+}
+
 export const DEFAULT_LSTM_DATASET: StudentLstmDataset = ROSTER_LSTM_DATASETS[4]; // Default to Cyberpunk dataset
 
 export function getStudentLstmDataset(rollNumber: string): StudentLstmDataset {
@@ -1252,10 +1401,10 @@ export function getStudentLstmDataset(rollNumber: string): StudentLstmDataset {
   const found = ROSTER_LSTM_DATASETS.find(
     (d) => d.normalizedRoll === clean || d.rollNumber.toUpperCase() === rollNumber.trim().toUpperCase()
   );
-  return found || {
-    ...DEFAULT_LSTM_DATASET,
-    rollNumber,
-  };
+  if (found) return found;
+
+  // Deterministically generate unique 15-fact telemetry dataset for any student!
+  return generateUniqueStudentLstmDataset(rollNumber);
 }
 
 export const VERBOSE_STORY_FACTS = DEFAULT_LSTM_DATASET.facts;

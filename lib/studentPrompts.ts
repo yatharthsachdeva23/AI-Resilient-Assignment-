@@ -466,6 +466,255 @@ export const ROSTER_ASSIGNMENTS: StudentImageAssignment[] = [
   }
 ];
 
+// Expanded pool of distinct thematic assignments for universal candidate support
+export const ADDITIONAL_GAN_TEMPLATES = [
+  {
+    themeTitle: "Martian Sub-Surface Hydro-Drill Base",
+    brief: "Generate an expansive sci-fi establishing scene showing a pressurized Martian mining and water-extraction base inside an iron-oxide red canyon.",
+    checklist: [
+      "1. Pressurized habitat dome with hexagonal reinforced observation viewports",
+      "2. Colossal vertical rotary ice-core drill gantry with hydraulic stabilizers",
+      "3. Heavy-duty 8-wheeled pressurized rover with articulated cargo bed",
+      "4. Towering dust-cyclone filtration towers venting scrubbed gas plumes",
+      "5. Flexible heated water-conduit lines wrapped in thermal insulation",
+      "6. Red Martian iron-oxide canyon bedrock with jagged basalt cliffs",
+      "7. Dual communications satellite dish antennas angled toward Earth",
+      "8. Overhead salmon-pink atmospheric sky with distant dust devil swirling",
+      "9. Solar-panel solar farm array tracking the distant dim sun",
+      "10. Robotic sample-collection crane sorting core rock specimens",
+      "11. Pressurized airlock portal with yellow hazard warning perimeter stripes",
+      "12. Exterior lighting floodlights casting crisp rectangular beams",
+      "13. Cryogenic liquid oxygen storage spherical tanks with pressure relief valves",
+      "14. Field researcher in white and orange EVA exploration spacesuit",
+      "15. High-visibility orange windsock fluttering in thin Martian atmosphere",
+      "16. Paved reinforced landing pad with automated vertical cargo drone",
+      "17. Tracked bulldozer grading red regolith berms near the drill site",
+      "18. Emergency magnetic containment field generator pulsing subtle blue glow",
+      "19. Exposed geology stratification visible along excavated trench walls",
+      "20. Digital serial stenciling 'MARS-EXP' etched on primary dome airlock"
+    ]
+  },
+  {
+    themeTitle: "Titan Methane Sea Hydrocarbon Harvester",
+    brief: "Generate a moody planetary exploration scene depicting a massive floating refinery platform operating on a liquid methane sea on Saturn's moon Titan.",
+    checklist: [
+      "1. Massive floating semi-submersible platform hull anchored in dark methane sea",
+      "2. Twin cryogenic distillation towers venting pale blue condensation mist",
+      "3. Articulated titanium suction boom drawing liquid hydrocarbons from sea",
+      "4. Heavy offshore crane transferring insulated cryogenic container canisters",
+      "5. Thick hazy golden-orange nitrogen sky with dim outline of Saturn rings",
+      "6. Weathered methane icebergs floating in dark mirror-like hydrocarbon waters",
+      "7. Heated enclosed catwalk bridges connecting modular platform sections",
+      "8. High-pressure cryogenic relief valves venting continuous nitrogen steam",
+      "9. Robotic autonomous inspection submersible moored to lower platform pontoon",
+      "10. Industrial floodlight rigs casting amber pools across slick wet metal decking",
+      "11. Crew member in heated environmental survival exosuit on observation deck",
+      "12. Reinforced radar radome dome for atmospheric storm tracking",
+      "13. Emergency burn-off flare stack burning with controlled bright flare",
+      "14. Heavy steel mooring cables disappearing into depths of dark sea",
+      "15. Yellow diagonal safety stripes lining all perimeter handrails",
+      "16. Insulated storage spheres for liquefied ethane and methane products",
+      "17. Vertical ladder rungs with frost rime accumulation along gantry legs",
+      "18. Weather station anemometer measuring cryogenic surface wind speeds",
+      "19. Secondary support barge docked alongside platform with umbilical fuel hoses",
+      "20. Identification stenciling 'TITAN-RIG' displayed on central tower bulkheads"
+    ]
+  },
+  {
+    themeTitle: "Jungle Canopy Eco-Acoustic Monitoring Spire",
+    brief: "Generate an intricate solarpunk ecological scene showcasing a towering bio-acoustic research spire built into the Amazon rainforest canopy at sunrise.",
+    checklist: [
+      "1. Central lattice research spire wrapping harmoniously around a colossal ancient kapok tree",
+      "2. Multidirectional parabolic acoustic microphone dishes pointing through canopy leaves",
+      "3. Suspended timber and rope suspension catwalks stretching between treetop platforms",
+      "4. Hexagonal flexible solar fabric collector awnings unfurled above canopy line",
+      "5. Curved glass laboratory observation orb nestled among high branches",
+      "6. Dense multi-layered rainforest canopy below draped in early morning fog",
+      "7. Flying flock of scarlet macaws in formation soaring above treetop level",
+      "8. Rainwater condensation collection nets channeling clear droplets into glass carboys",
+      "9. Field biologist in khaki field gear calibrating bio-acoustic frequency receiver",
+      "10. Miniature drone perching on solar perch with dual optical sensor lenses",
+      "11. Epiphytic orchids, ferns, and hanging bromeliads flourishing on structural beams",
+      "12. Warm golden sunrise rays piercing through morning canopy mist",
+      "13. Vertical pneumatic service lift climbing along central tree trunk rail",
+      "14. Weather monitoring anemometer and barometric sensor cluster at spire mast",
+      "15. Glowing holographic spectrogram monitor displaying bird call waveform in laboratory",
+      "16. Distant meandering jungle river reflecting morning orange sunlight",
+      "17. High-tensile stabilizer guy-wires anchored securely to distant tree crotches",
+      "18. Exterior copper lightning arrestor rod extending above top observation platform",
+      "19. Canvas sunshades fluttering gently in the humid tropical breeze",
+      "20. Biological research serial code 'ECO-SPY' engraved on instrument housing"
+    ]
+  },
+  {
+    themeTitle: "Asteroid Belt Mass-Driver Mining Outpost",
+    brief: "Generate an ultra-detailed hard sci-fi scene of a robotic asteroid mining outpost with an electromagnetic mass-driver rail catapult in deep space.",
+    checklist: [
+      "1. Jagged, cratered metallic asteroid surface illuminated by harsh directional sunlight",
+      "2. Linear electromagnetic mass-driver coilgun track extending across asteroid ridge",
+      "3. Heavy hydraulic anchoring harpoons driven deep into nickel-iron asteroid bedrock",
+      "4. Robotic excavation spider-rig gouging mineral ore from active excavation trench",
+      "5. Solar concentrator parabolic mirror melting mined regolith in smelting furnace",
+      "6. Pitch-black starfield backdrop with Milky Way galaxy and distant bright stars",
+      "7. Containerized mineral cargo pods aligned in electromagnetic loading magazine",
+      "8. Attitude-control cold-gas thrusters venting white gas bursts from gantry sides",
+      "9. Rotating pressurized habitat ring generating artificial centrifugal gravity",
+      "10. Long umbilical power cables and flexible coolant lines snaking across boulders",
+      "11. Autonomous cargo tug drone with glowing blue ion propulsion engines",
+      "12. Laser range-finding telemetry beacon casting bright green guidance dots",
+      "13. Thermal radiator panels radiating excess smelting heat with subtle red glow",
+      "14. Astronaut in heavy extra-vehicular work rig tethered to safety rail line",
+      "15. High-gain microwave dish antenna beaming telemetry data back to inner planets",
+      "16. Floating dust particulate clouds suspended in zero-gravity above excavation site",
+      "17. Yellow and black hazard chevron stripes bordering mass-driver ejection port",
+      "18. Strobe beacon lights flashing along extremities of launch catapult track",
+      "19. Crushed ore hopper with vibration sieves sorting precious metal nodules",
+      "20. Industrial stencil 'BELT-MINER' stamped onto primary habitat module"
+    ]
+  },
+  {
+    themeTitle: "Subterranean Halite Liquid-Cooled Data Crypt",
+    brief: "Generate an awe-inspiring subterranean computational facility installed inside a vast translucent white halite salt mine cavern.",
+    checklist: [
+      "1. Massive natural white and pink crystalline halite salt cavern walls and ceiling",
+      "2. Modular computing server racks submerged in glowing fluorocarbon immersion fluid tanks",
+      "3. Elevated steel grated catwalks with green LED floor pathway illumination",
+      "4. Heavy overhead gantry crane moving an immersion tank along cavern ceiling rails",
+      "5. Large-diameter stainless steel cryogenic coolant pipes insulated against condensation",
+      "6. Ambient deep cyan and neon-violet illumination reflecting off translucent salt crystals",
+      "7. Overhead ventilation ductwork circulating dry, climate-controlled dehumidified air",
+      "8. Bundles of glowing neon-blue fiber-optic cabling running along cable trays",
+      "9. Systems engineer in cleanroom antistatic jumpsuit holding diagnostic tablet",
+      "10. Wall-mounted holographic computational load monitor displaying 3D topology",
+      "11. Polished concrete floor with perimeter water-drainage trenches",
+      "12. Heavy reinforced blast door with biometric iris scanner entrance console",
+      "13. Digital thermometer display showing server room ambient temperature '12.4°C'",
+      "14. Emergency halon fire-suppression gas canisters mounted along rock buttresses",
+      "15. Natural salt stalactites hanging from cavern roof outside operational perimeter",
+      "16. Backup battery flywheel uninterruptible power supply cabinets with status LEDs",
+      "17. High-contrast safety yellow handrails bordering all elevated catwalk platforms",
+      "18. Security surveillance dome camera with red indicator light surveying server aisle",
+      "19. Acoustic damping baffle panels mounted between server banks to muffle pump hum",
+      "20. Facility identification mark 'CRYPT-HAL' stenciled on central distribution rack"
+    ]
+  },
+  {
+    themeTitle: "Solar Thermal Desert Heliostat Monolith",
+    brief: "Generate a panoramic clean-energy industrial scene featuring a vast desert solar thermal power plant with thousands of heliostat mirrors focusing on a glowing central molten-salt receiver tower.",
+    checklist: [
+      "1. Central concrete solar receiver tower towering hundreds of meters above desert floor",
+      "2. Blinding white incandescent focal point at tower apex where concentrated solar beams converge",
+      "3. Thousands of geometric curved glass heliostat mirrors arranged in concentric circular rings",
+      "4. Blazing sun in cloudless cyan desert sky casting sharp, high-contrast shadows",
+      "5. Rising shimmering atmospheric heat mirage waves distorting distant mountain ranges",
+      "6. Insulated downcomer pipes carrying glowing molten nitrate salt down tower exterior",
+      "7. Steam turbine generator building at base of tower with high-voltage transformer yard",
+      "8. Power transmission pylons carrying high-voltage lines toward the desert horizon",
+      "9. Maintenance technician in reflective sun visor driving an all-terrain electric utility cart",
+      "10. Automated mirror-washing vehicle spraying deionized water onto dusty heliostat surfaces",
+      "11. Hard-packed desert caliche ground with sparse drought-resistant saltbush shrubs",
+      "12. Circular asphalt perimeter access roads dividing mirror array sectors",
+      "13. Meteorological weather station with pyranometer measuring solar irradiance",
+      "14. Thermal energy storage tanks containing molten salt for nighttime power generation",
+      "15. Flashing white aviation warning strobe light at the absolute pinnacle of tower",
+      "16. Perimeter chain-link security fence with desert dust accumulated at base",
+      "17. Water cooling towers releasing clean white condensation plumes into dry desert air",
+      "18. High-contrast yellow hazard signage marking molten salt transport lines",
+      "19. Distant dust plume trailing behind inspection truck on remote access track",
+      "20. Industrial generation plant designation 'SOLAR-ONE' etched on turbine hall wall"
+    ]
+  },
+  {
+    themeTitle: "Floating Mangrove Ocean Desalination Station",
+    brief: "Generate an uplifting oceanic solarpunk scene depicting an autonomous modular desalination facility styled after floating mangrove root systems in a tropical turquoise sea.",
+    checklist: [
+      "1. Modular floating bio-composite hexagonal platforms anchored in crystal-clear turquoise waters",
+      "2. Artificial biomimetic mangrove root stilts extending into coral reef lagoon beneath hulls",
+      "3. Transparent domed solar evaporative condensation stills glistening with distilled droplets",
+      "4. Reverse-osmosis high-pressure membrane tubes mounted on lower platform decks",
+      "5. Overhead photovoltaic flexible canopy providing shade and electrical power",
+      "6. Lush hydroponic vegetation and flowering bougainvillea flourishing on platform perimeters",
+      "7. Small solar-powered maintenance catamaran docked at floating pontoon slipway",
+      "8. Clear freshwater storage bladders floating partially submerged in calm lagoon",
+      "9. School of vibrant tropical reef fish swimming around submerged biomimetic roots",
+      "10. Marine environmental scientist in sun hat testing water salinity with digital probe",
+      "11. Gentle ocean wave ripples refracting sunlight into caustic patterns on sea floor",
+      "12. Weather monitoring station with wind-turbine and humidity telemetry sensors",
+      "13. Distant green volcanic tropical island peaks rising against blue sky with puffy trade-wind clouds",
+      "14. Flexible umbilical freshwater transfer hose running toward coastal storage facility",
+      "15. High-visibility navigational marker buoys bobbing with solar flashing beacons",
+      "16. Sea turtle swimming peacefully in open water near outer perimeter anchoring cables",
+      "17. Timber decking catwalks connecting hexagonal pods with nautical rope safety railings",
+      "18. Brine dispersion nozzles spraying diluted saline back into deep ocean currents",
+      "19. Retractable canvas awnings billowing gently in warm maritime sea breeze",
+      "20. Ecological station registration 'AQUA-DESAL' printed on primary solar dome"
+    ]
+  },
+  {
+    themeTitle: "Volcanic Fumarole Mineral Extraction Gantry",
+    brief: "Generate an intense industrial geology scene showing a specialized acid-resistant harvesting rig erected over active sulfur fumaroles in an Icelandic volcanic field.",
+    checklist: [
+      "1. Heavy-duty titanium harvesting gantry straddling a cluster of roaring yellow sulfur fumaroles",
+      "2. Dense billowing clouds of pale yellow sulfur steam and water vapor venting from vents",
+      "3. Vibrant neon-yellow and orange crystallized sulfur mineral crusts coating the ground",
+      "4. High-temperature titanium vacuum intake hoods capturing volatile sublimated gases",
+      "5. Heavy condensation coils separating pure sulfur and rare volcanic mineral precipitates",
+      "6. Jagged black basalt and volcanic rhyolite volcanic field under overcast stormy skies",
+      "7. Field volcanologist in silver aluminized heat-protective suit and full-face respirator mask",
+      "8. Heavy tracked tracked transport loader equipped with heat-shielded bucket scoop",
+      "9. Insulated acid-resistant pipeline transporting condensed mineral slurry to processing plant",
+      "10. Portable digital seismograph and volcanic gas spectrometer station on tripod",
+      "11. Warning lights flashing amber along catwalk safety barriers over steaming fissures",
+      "12. Pools of bubbling geothermal mud with bursting mineral bubbles in foreground",
+      "13. Stainless steel collection drums stacked neatly on raised heat-insulated wooden pallets",
+      "14. Distant snow-dusted volcano cone looming dramatically in the background horizon",
+      "15. Hydraulic pressure gauges and manual safety release wheel valves along intake manifold",
+      "16. Heavy emergency eyewash and chemical shower station installed near vehicle staging area",
+      "17. Black rubber insulated power cables elevated on support tripods above hot ground",
+      "18. Weather-scoured steel storage shipping containers housing field laboratory computers",
+      "19. Heat haze mirage shimmering intensely directly above the primary fumarole vent",
+      "20. Hazardous geology site registration 'VULCAN-EXT' stenciled on gantry crossbeam"
+    ]
+  }
+];
+
+function hashRollString(str: string): number {
+  let hash = 0;
+  const clean = str.trim().toUpperCase();
+  for (let i = 0; i < clean.length; i++) {
+    hash = (hash << 5) - hash + clean.charCodeAt(i);
+    hash |= 0;
+  }
+  return Math.abs(hash);
+}
+
+export function generateUniqueStudentGanAssignment(rollNumber: string, candidateName?: string): StudentImageAssignment {
+  const clean = rollNumber.replace(/[\/\-\s]/g, "").toUpperCase();
+  const seed = hashRollString(clean);
+  const templateIdx = seed % ADDITIONAL_GAN_TEMPLATES.length;
+  const template = ADDITIONAL_GAN_TEMPLATES[templateIdx];
+
+  const rollNumeric = clean.replace(/[^0-9]/g, "") || "99";
+  const sectorNum = ((seed % 12) + 1).toString().padStart(2, "0");
+  const uniqueTitle = `${template.themeTitle} (Sector ${sectorNum})`;
+
+  const customizedChecklist = template.checklist.map((item, idx) => {
+    if (idx === 19) {
+      return `20. Identification serial marking 'EXAM-${clean.slice(-4) || rollNumeric}' stenciled onto the primary structural hull`;
+    }
+    return item;
+  });
+
+  return {
+    rollNumber,
+    normalizedRoll: clean,
+    studentName: candidateName || `Candidate (${rollNumber})`,
+    themeTitle: uniqueTitle,
+    brief: `${template.brief} Customized for candidate roll ${rollNumber}.`,
+    checklist: customizedChecklist,
+  };
+}
+
 // Fallback assignment for testing or unlisted students
 export const DEFAULT_ASSIGNMENT: StudentImageAssignment = {
   rollNumber: "DEFAULT",
@@ -497,15 +746,14 @@ export const DEFAULT_ASSIGNMENT: StudentImageAssignment = {
   ]
 };
 
-export function getStudentAssignment(rollNumber: string): StudentImageAssignment {
+export function getStudentAssignment(rollNumber: string, candidateName?: string): StudentImageAssignment {
   if (!rollNumber) return DEFAULT_ASSIGNMENT;
   const clean = rollNumber.replace(/[\/\-\s]/g, "").toUpperCase();
   const found = ROSTER_ASSIGNMENTS.find(
     (a) => a.normalizedRoll === clean || a.rollNumber.toUpperCase() === rollNumber.trim().toUpperCase()
   );
-  return found || {
-    ...DEFAULT_ASSIGNMENT,
-    rollNumber,
-    studentName: `Candidate (${rollNumber})`,
-  };
+  if (found) return found;
+
+  // Dynamically generate a distinct, unique scenario for any student roll number!
+  return generateUniqueStudentGanAssignment(rollNumber, candidateName);
 }
