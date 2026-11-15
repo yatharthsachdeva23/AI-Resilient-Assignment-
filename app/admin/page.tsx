@@ -281,7 +281,8 @@ export default function AdminDashboard() {
   const isCompletedAllLabs = (s: any) =>
     Boolean(s.ganAttempted && s.vaeAttempted && s.lstmAttempted);
 
-  const hasPriorPenalty = (s: any) => (s.aiPenaltyCycles || 0) > 0;
+  const hasPriorPenalty = (s: any) =>
+    (s.aiPenaltyCycles || 0) > 0 || (s.overallScore || 0) < 0 || Boolean(s.isFlagged);
 
   // Student is eligible for a leaderboard ranking if they completed all 3 labs, OR carry an official penalty score from a flagged attempt
   const isRankEligible = (s: any) => isCompletedAllLabs(s) || hasPriorPenalty(s);
@@ -923,12 +924,20 @@ export default function AdminDashboard() {
                                     {st.overallScore || 0} / 100
                                   </span>
                                 ) : hasPriorPenalty(st) ? (
-                                  <span
-                                    className="inline-block px-3 py-1 rounded-xl text-sm font-bold bg-red-950/80 text-red-300 border border-red-700 font-mono"
-                                    title={`Prior system attempt penalty on record (-${(st.aiPenaltyCycles || 0) * 5} marks). Lab scores update live and composite will recalculate once all 3 labs are done.`}
-                                  >
-                                    -{(st.aiPenaltyCycles || 0) * 5} / 100
-                                  </span>
+                                  (() => {
+                                    const penaltyMarks =
+                                      (st.overallScore && st.overallScore < 0)
+                                        ? st.overallScore
+                                        : -Math.max(5, (st.aiPenaltyCycles || 1) * 5);
+                                    return (
+                                      <span
+                                        className="inline-block px-3 py-1 rounded-xl text-sm font-bold bg-red-950/80 text-red-300 border border-red-700 font-mono"
+                                        title={`Prior system attempt penalty on record (${penaltyMarks} marks). Lab scores update live and composite will recalculate once all 3 labs are done.`}
+                                      >
+                                        {penaltyMarks} / 100
+                                      </span>
+                                    );
+                                  })()
                                 ) : (
                                   <span
                                     className="px-2 py-0.5 rounded text-[11px] font-bold bg-slate-800 text-slate-500"
@@ -2089,7 +2098,7 @@ export default function AdminDashboard() {
                       {isCompletedAllLabs(fullAuditStudent)
                         ? `${fullAuditStudent.overallScore ?? 0} / 100`
                         : hasPriorPenalty(fullAuditStudent)
-                        ? `-${(fullAuditStudent.aiPenaltyCycles || 0) * 5} / 100`
+                        ? `${fullAuditStudent.overallScore && fullAuditStudent.overallScore < 0 ? fullAuditStudent.overallScore : `-${Math.max(5, (fullAuditStudent.aiPenaltyCycles || 1) * 5)}`} / 100`
                         : "— (Incomplete)"}
                     </span>
                   </div>

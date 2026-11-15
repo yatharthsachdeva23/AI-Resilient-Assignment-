@@ -613,18 +613,34 @@ export default function StudentPortal() {
                 {/* Overall Score Badge */}
                 {(() => {
                   const allLabsAttempted = !!(studentProgress?.ganAttempted && studentProgress?.vaeAttempted && studentProgress?.lstmAttempted);
+                  const isFlaggedAttempt = !!studentProgress?.isFlagged;
                   const isAiRevealed = !!(studentProgress?.isFlagged && allLabsAttempted);
-                  const penalty = (studentProgress?.aiPenaltyCycles || 0) * 5;
+                  const penaltyCycles = (studentProgress?.aiPenaltyCycles || 0);
+                  const priorPenaltyMarks = penaltyCycles > 0 ? penaltyCycles * 5 : 0;
+                  const activePenaltyMarks = isFlaggedAttempt ? ((penaltyCycles + 1) * 5) : priorPenaltyMarks;
 
                   let displayScore: number;
-                  if (isAiRevealed) {
-                    displayScore = -(((studentProgress?.aiPenaltyCycles || 0) + 1) * 5);
+                  if (isAiRevealed || isFlaggedAttempt) {
+                    displayScore = -activePenaltyMarks;
                   } else if (!allLabsAttempted) {
-                    // While other labs are not attempted, score remains at baseline penalty (-5) or 0
-                    displayScore = -penalty;
+                    displayScore = -priorPenaltyMarks;
                   } else {
                     displayScore = studentProgress?.overallScore ?? 0;
                   }
+
+                  const hasPenalty =
+                    displayScore < 0 ||
+                    priorPenaltyMarks > 0 ||
+                    isFlaggedAttempt ||
+                    (studentProgress?.overallScore && studentProgress.overallScore < 0);
+
+                  const effectivePenalty = Math.abs(
+                    displayScore !== 0
+                      ? displayScore
+                      : priorPenaltyMarks > 0
+                      ? priorPenaltyMarks
+                      : 5
+                  );
 
                   const attemptedCount = [
                     studentProgress?.ganAttempted,
@@ -647,24 +663,44 @@ export default function StudentPortal() {
                         </button>
                       </div>
                       <div className="text-3xl font-bold font-mono">
-                        {!allLabsAttempted ? (
+                        {hasPenalty ? (
+                          <>
+                            <span className="text-red-400">-{effectivePenalty}</span>{" "}
+                            <span className="text-slate-400 text-lg">/ 100</span>
+                          </>
+                        ) : !allLabsAttempted ? (
                           <span className="text-slate-500">—</span>
                         ) : (
-                          <span
-                            className={
-                              displayScore < 0 || isAiRevealed || (studentProgress?.aiPenaltyCycles || 0) > 0
-                                ? "text-red-400"
-                                : "text-amber-400"
-                            }
-                          >
-                            {displayScore}
-                          </span>
-                        )}{" "}
-                        <span className="text-slate-400 text-lg">/ 100</span>
+                          <>
+                            <span
+                              className={
+                                displayScore >= 70
+                                  ? "text-emerald-400"
+                                  : displayScore >= 40
+                                  ? "text-cyan-400"
+                                  : "text-amber-400"
+                              }
+                            >
+                              {displayScore}
+                            </span>{" "}
+                            <span className="text-slate-400 text-lg">/ 100</span>
+                          </>
+                        )}
                       </div>
-                      {isAiRevealed ? (
+                      {isAiRevealed || isFlaggedAttempt ? (
                         <div className="text-[10px] text-red-400 font-mono mt-1 font-bold">
-                          STATUS: REVOKED (CARELESS AI DETECTED &bull; -{((studentProgress?.aiPenaltyCycles || 0) + 1) * 5} MARKS)
+                          STATUS: REVOKED (CARELESS AI DETECTED &bull; -{activePenaltyMarks} MARKS)
+                        </div>
+                      ) : hasPenalty ? (
+                        <div className="space-y-0.5 mt-1">
+                          <div className="text-[10px] text-red-400 font-mono font-bold">
+                            Penalty on Record: -{effectivePenalty} Marks
+                          </div>
+                          {!allLabsAttempted && (
+                            <div className="text-[9px] text-slate-400 font-mono">
+                              Reattempting Labs ({attemptedCount}/3 Done) &bull; Composite recalculates once all labs complete
+                            </div>
+                          )}
                         </div>
                       ) : !allLabsAttempted ? (
                         <div className="space-y-0.5 mt-1">
@@ -674,10 +710,6 @@ export default function StudentPortal() {
                           <div className="text-[9px] text-slate-500 font-mono">
                             Composite score calculated once all 3 labs are complete
                           </div>
-                        </div>
-                      ) : (studentProgress?.aiPenaltyCycles || 0) > 0 ? (
-                        <div className="text-[10px] text-red-400 font-mono mt-1 font-bold">
-                          Penalty Applied: -{(studentProgress?.aiPenaltyCycles || 0) * 5} Marks
                         </div>
                       ) : (
                         <div className="text-[10px] text-slate-500 font-mono mt-1">Average across all 3 labs</div>

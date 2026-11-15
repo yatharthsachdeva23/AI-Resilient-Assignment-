@@ -13,6 +13,7 @@ export interface LivenessChallenge {
   title: string;
   instruction: string;
   guidance: string;
+  emoji: string;
 }
 
 export const LIVENESS_CHALLENGES: LivenessChallenge[] = [
@@ -21,30 +22,35 @@ export const LIVENESS_CHALLENGES: LivenessChallenge[] = [
     title: "Smile Visibly",
     instruction: "Smile visibly at the camera",
     guidance: "Candidate must visibly smile or grin in Frame 2 compared to neutral Frame 1.",
+    emoji: "😊",
   },
   {
     id: "TURN_LEFT",
     title: "Turn Head Left",
     instruction: "Turn your head slightly towards your left",
     guidance: "Candidate's head must turn visibly towards their left shoulder in Frame 2.",
+    emoji: "👈",
   },
   {
     id: "TURN_RIGHT",
     title: "Turn Head Right",
     instruction: "Turn your head slightly towards your right",
     guidance: "Candidate's head must turn visibly towards their right shoulder in Frame 2.",
+    emoji: "👉",
   },
   {
     id: "TILT_UP",
     title: "Tilt Chin Up",
     instruction: "Tilt your chin slightly up towards the ceiling",
     guidance: "Candidate's chin/head must tilt upward in Frame 2 compared to Frame 1.",
+    emoji: "👆",
   },
   {
     id: "BLINK",
     title: "Blink Both Eyes",
     instruction: "Blink both eyes clearly at the camera",
     guidance: "Candidate must close or blink both eyes in Frame 2.",
+    emoji: "😉",
   },
 ];
 
@@ -498,8 +504,9 @@ export default function WebcamCapture({ onPhotoConfirmed, onCancel }: WebcamCapt
 
             {activeChallenge && livenessStep === 2 && (
               <div className="flex flex-col items-center justify-center space-y-2.5 animate-in zoom-in-95 duration-200">
-                <div className="px-4 py-2 bg-gradient-to-r from-amber-500/30 via-orange-500/30 to-amber-500/30 border-2 border-amber-400 rounded-2xl text-amber-200 font-black text-xs sm:text-sm tracking-wide shadow-xl shadow-amber-950/60 max-w-xs animate-pulse">
-                  👉 {activeChallenge.instruction.toUpperCase()}
+                <div className="px-4 py-2.5 bg-gradient-to-r from-amber-500/30 via-orange-500/30 to-amber-500/30 border-2 border-amber-400 rounded-2xl text-amber-200 font-black text-xs sm:text-sm tracking-wide shadow-xl shadow-amber-950/60 max-w-xs animate-pulse flex items-center justify-center gap-2">
+                  <span className="text-xl sm:text-2xl shrink-0">{activeChallenge.emoji}</span>
+                  <span>{activeChallenge.instruction.toUpperCase()}</span>
                 </div>
 
                 {countdown !== null ? (
@@ -554,7 +561,7 @@ export default function WebcamCapture({ onPhotoConfirmed, onCancel }: WebcamCapt
         <div className="mb-4 px-3.5 py-2 rounded-xl bg-emerald-950/90 border border-emerald-500/60 text-emerald-300 text-xs font-mono flex items-center justify-center gap-2 shadow-md">
           <UserCheck className="w-4 h-4 text-emerald-400 shrink-0" />
           <span>
-            Identity Verified: Human Presence Confirmed ({activeChallenge?.instruction || "Live Presence"})
+            Identity Verified: Human Presence Confirmed ({activeChallenge?.emoji ? `${activeChallenge.emoji} ` : ""}{activeChallenge?.instruction || "Live Presence"})
           </span>
         </div>
       )}

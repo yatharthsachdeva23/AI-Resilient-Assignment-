@@ -865,8 +865,13 @@ export const Storage = {
 
     if (!allAttempted) {
       // Composite score won't be calculated for the system attempt where the student didn't attempt all the labs
-      const penalty = (student.aiPenaltyCycles || 0) * 5;
-      student.overallScore = penalty > 0 ? -penalty : 0;
+      if (student.isFlagged) {
+        const penalty = ((student.aiPenaltyCycles || 0) + 1) * 5;
+        student.overallScore = -penalty;
+      } else {
+        const penalty = (student.aiPenaltyCycles || 0) * 5;
+        student.overallScore = penalty > 0 ? -penalty : 0;
+      }
     } else {
       // All 3 labs completed!
       if (student.isFlagged) {
@@ -922,8 +927,9 @@ export const Storage = {
     student.lstmAttempted = false;
     student.lstmAttempts = 0;
 
-    // When reset, the score remains -5 (or -5 * cycles) as the initial composite score
-    const penalty = (student.aiPenaltyCycles || 0) * 5;
+    // When reset after a flagged cycle, ensure penalty cycle is at least 1 and score is -5
+    student.aiPenaltyCycles = Math.max(1, student.aiPenaltyCycles || 1);
+    const penalty = student.aiPenaltyCycles * 5;
     student.overallScore = -penalty;
 
     if (redis) {
