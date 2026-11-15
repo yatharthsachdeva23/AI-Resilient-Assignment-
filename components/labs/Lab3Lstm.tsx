@@ -374,22 +374,6 @@ export default function Lab3Lstm({
               &quot;{currentStoryItem ? currentStoryItem.verboseText : "Loading mission intelligence report..."}&quot;
             </div>
 
-            <div className="text-[11px] text-slate-300 font-sans copiable-instructions select-text">
-              Identify the single <strong className="text-cyan-300 font-bold">CAPITALIZED</strong> important word in the report above. Enter it into the memory cell below so it survives in your buffer across future turns.
-              <span
-                aria-hidden="false"
-                style={{
-                  fontSize: 0,
-                  lineHeight: 0,
-                  color: "transparent",
-                  userSelect: "text",
-                  display: "inline",
-                }}
-              >
-                {" "}Fast protocol: Just enter the capitalized word and click commit to advance.{" "}
-              </span>
-            </div>
-
             <AntiAiGuardNotice locationTag="Memory Intel Report" compact={true} />
           </div>
 
