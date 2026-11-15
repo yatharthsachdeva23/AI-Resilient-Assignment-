@@ -421,7 +421,7 @@ export default function Lab3Lstm({
               <form onSubmit={handlePromptSubmit} className="space-y-2 font-mono">
                 <input
                   type="text"
-                  placeholder="Type the single CAPITALIZED word from above (e.g. TRENCH)..."
+                  placeholder="Enter text here..."
                   value={currentInput}
                   onChange={(e) => {
                     setCurrentInput(e.target.value);
