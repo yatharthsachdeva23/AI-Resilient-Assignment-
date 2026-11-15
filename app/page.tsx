@@ -163,6 +163,7 @@ export default function StudentPortal() {
           "FOREIGN_IP_BLOCKED",
           "SAME_WIFI_ANOTHER_LAPTOP_BLOCKED",
           "SAME_DEVICE_ANOTHER_STUDENT_BLOCKED",
+          "DEVICE_SWITCH_PROHIBITED",
           "SCANNER_IP_LOCKED",
           "AUTOMATED_AGENT_REFUSAL",
         ];

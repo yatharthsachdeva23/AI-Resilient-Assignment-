@@ -482,7 +482,7 @@ export const Storage = {
     rollNumber: string
   ): Promise<{
     locked: boolean;
-    reasonType?: "SAME_DEVICE" | "SAME_IP_ANOTHER_DEVICE";
+    reasonType?: "SAME_DEVICE" | "SAME_IP_ANOTHER_DEVICE" | "STUDENT_ALREADY_BOUND_TO_DIFFERENT_DEVICE";
     assignedTo?: string;
   }> {
     const cleanRoll = rollNumber.trim().toUpperCase();
@@ -493,7 +493,24 @@ export const Storage = {
       return { locked: false };
     }
 
-    // 1. Device Hardware Check (Same Laptop / Browser session)
+    // 1. Student-to-Device Guard (Strict One Student = One Device Only)
+    // If this candidate has already entered the exam on Device A, they are permanently locked to Device A.
+    // They are strictly forbidden from opening/continuing the exam on Device B later on!
+    const existingStudent = await Storage.getStudent(cleanRoll);
+    if (
+      existingStudent &&
+      existingStudent.deviceId &&
+      existingStudent.deviceId !== "unassigned" &&
+      existingStudent.deviceId !== deviceId
+    ) {
+      return {
+        locked: true,
+        reasonType: "STUDENT_ALREADY_BOUND_TO_DIFFERENT_DEVICE",
+        assignedTo: existingStudent.deviceId,
+      };
+    }
+
+    // 2. Device Hardware Check (Same Laptop / Browser session)
     let assignedDeviceRoll: string | undefined;
     if (redis) {
       try {
@@ -610,16 +627,19 @@ export const Storage = {
       if (!existing.systemAttemptNumber) existing.systemAttemptNumber = 1;
       if (!existing.allFacePhotos) existing.allFacePhotos = [];
       if (!existing.allLab1Images) existing.allLab1Images = [];
-      existing.deviceId = record.deviceId;
+      // Maintain strict One Student = One Device binding: never overwrite a previously assigned device
+      if (!existing.deviceId || existing.deviceId === "unassigned") {
+        existing.deviceId = record.deviceId;
+      }
       existing.ipAddress = record.ipAddress;
       existing.userAgent = record.userAgent;
 
       // Always bind device and IP mapping for existing students
-      deviceToRollMap.set(record.deviceId, cleanRoll);
+      deviceToRollMap.set(existing.deviceId, cleanRoll);
       if (record.ipAddress && record.ipAddress !== "unknown") {
         ipToRollMap.set(record.ipAddress, {
           rollNumber: cleanRoll,
-          deviceId: record.deviceId,
+          deviceId: existing.deviceId,
         });
       }
 

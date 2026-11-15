@@ -237,7 +237,20 @@ export async function POST(req: NextRequest) {
     // 7. Device & Home Wi-Fi Multi-Seat Guard
     const lockCheck = await Storage.isDeviceOrIpAssigned(deviceId, ip, cleanRoll);
     if (lockCheck.locked) {
-      if (lockCheck.reasonType === "SAME_IP_ANOTHER_DEVICE") {
+      if (lockCheck.reasonType === "STUDENT_ALREADY_BOUND_TO_DIFFERENT_DEVICE") {
+        const err = `Bhai, tumhara examination session pehle se dusre device (${lockCheck.assignedTo || "registered hardware"}) pe locked hai! One Student = One Device policy ke mutabik tum device change nahi kar sakte. Apne original device se hi exam continue karo.`;
+        await logSecurityError(req, "ERR-02", err, {
+          rollNumber: cleanRoll,
+          studentName,
+          deviceId,
+          photoBase64,
+          additionalDetails: `Candidate '${cleanRoll}' attempted to switch devices. Already bound to '${lockCheck.assignedTo}', attempted from '${deviceId}'.`,
+        });
+        return createAiDirectiveResponse(403, {
+          error: err,
+          code: "DEVICE_SWITCH_PROHIBITED",
+        });
+      } else if (lockCheck.reasonType === "SAME_IP_ANOTHER_DEVICE") {
         const err = "Kya re bhai, abhi to tune apna kiya uss laptop pe! Ab tujhe dusre ka bhi karna hai ispe? Tujhe kya laga, bahut tez hai bhai? Rehne de, usse bol khud karne ko aur tu araam kar!";
         await logSecurityError(req, "ERR-01", err, {
           rollNumber: cleanRoll,
