@@ -314,6 +314,38 @@ const redis = redisConfig
   ? new Redis({ url: redisConfig.url, token: redisConfig.token })
   : null;
 
+// Circuit breaker for Upstash Redis to prevent serverless stalls when quota is exceeded or DB is suspended
+let redisCircuitOpenUntil = 0;
+let consecutiveRedisErrors = 0;
+
+export function isRedisAvailable(): boolean {
+  if (!redis) return false;
+  if (Date.now() < redisCircuitOpenUntil) return false;
+  return true;
+}
+
+export function recordRedisSuccess(): void {
+  consecutiveRedisErrors = 0;
+}
+
+export function recordRedisFailure(err: any): void {
+  consecutiveRedisErrors++;
+  const msg = String(err?.message || err || "").toLowerCase();
+  const isSuspensionOrLimit =
+    msg.includes("limit") ||
+    msg.includes("quota") ||
+    msg.includes("suspend") ||
+    msg.includes("max daily request") ||
+    msg.includes("forbidden") ||
+    msg.includes("unauthorized") ||
+    consecutiveRedisErrors >= 3;
+
+  if (isSuspensionOrLimit) {
+    redisCircuitOpenUntil = Date.now() + 60_000;
+    console.warn(`[Upstash Circuit Breaker] Redis is unavailable or suspended (${msg}). Serving from memory cache for 60s.`);
+  }
+}
+
 function sanitizeRecord(student?: StudentRecord): StudentRecord | undefined {
   if (!student) return student;
   if (Array.isArray(student.history)) {
@@ -343,10 +375,11 @@ function sanitizeRecord(student?: StudentRecord): StudentRecord | undefined {
 }
 
 export const Storage = {
-  getRedisInfo(): { connected: boolean; urlHost?: string | null } {
+  getRedisInfo(): { connected: boolean; urlHost?: string | null; isCircuitOpen?: boolean } {
     return {
-      connected: !!redis,
+      connected: isRedisAvailable(),
       urlHost: redisConfig?.url ? new URL(redisConfig.url).hostname : null,
+      isCircuitOpen: Date.now() < redisCircuitOpenUntil,
     };
   },
   async getStudent(rollNumber: string): Promise<StudentRecord | undefined> {
@@ -354,20 +387,26 @@ export const Storage = {
     const clean = rollNumber.trim().toUpperCase();
     const normalized = normalizeKey(clean);
 
-    if (redis) {
+    if (isRedisAvailable()) {
       try {
-        const student = await redis.get<StudentRecord>(`dtu:student:${clean}`);
-        if (student) return sanitizeRecord(student);
+        const student = await redis!.get<StudentRecord>(`dtu:student:${clean}`);
+        if (student) {
+          recordRedisSuccess();
+          return sanitizeRecord(student);
+        }
 
         // Try normalized lookup across rolls
-        const allRolls = (await redis.smembers("dtu:all_rolls")) || [];
+        const allRolls = (await redis!.smembers("dtu:all_rolls")) || [];
         for (const r of allRolls) {
           if (normalizeKey(r as string) === normalized) {
-            const found = await redis.get<StudentRecord>(`dtu:student:${r}`);
+            const found = await redis!.get<StudentRecord>(`dtu:student:${r}`);
+            recordRedisSuccess();
             return sanitizeRecord(found || undefined);
           }
         }
+        recordRedisSuccess();
       } catch (e) {
+        recordRedisFailure(e);
         console.error("Redis getStudent error, falling back to memory:", e);
       }
     }
@@ -382,16 +421,16 @@ export const Storage = {
   async getAllStudents(): Promise<StudentRecord[]> {
     const existingMap = new Map<string, StudentRecord>();
 
-    if (redis) {
+    if (isRedisAvailable()) {
       try {
-        let allRolls = (await redis.smembers("dtu:all_rolls")) || [];
+        let allRolls = (await redis!.smembers("dtu:all_rolls")) || [];
         if (allRolls.length === 0) {
           try {
-            const keys = await redis.keys("dtu:student:*");
+            const keys = await redis!.keys("dtu:student:*");
             for (const k of keys) {
               const r = k.replace("dtu:student:", "");
               allRolls.push(r);
-              await redis.sadd("dtu:all_rolls", r);
+              await redis!.sadd("dtu:all_rolls", r);
             }
           } catch (e) {
             // Ignore scan failure
@@ -399,15 +438,21 @@ export const Storage = {
         }
 
         if (allRolls.length > 0) {
-          for (const roll of allRolls) {
-            const st = await redis.get<StudentRecord>(`dtu:student:${roll}`);
-            if (st) {
-              const clean = sanitizeRecord(st);
-              if (clean) existingMap.set(normalizeKey(clean.rollNumber), clean);
+          // Optimized MGET: Fetch all students in ONE single Redis command instead of a loop of individual GETs!
+          const keys = allRolls.map((roll) => `dtu:student:${roll}`);
+          const records = await redis!.mget<(StudentRecord | null)[]>(...keys);
+          if (Array.isArray(records)) {
+            for (const st of records) {
+              if (st) {
+                const clean = sanitizeRecord(st);
+                if (clean) existingMap.set(normalizeKey(clean.rollNumber), clean);
+              }
             }
           }
         }
+        recordRedisSuccess();
       } catch (e) {
+        recordRedisFailure(e);
         console.error("Redis getAllStudents error, falling back to memory:", e);
       }
     }
@@ -1030,19 +1075,22 @@ export const Storage = {
     return log;
   },
 
-  async getAccessLogs(): Promise<AccessLogEntry[]> {
-    if (redis) {
+  async getAccessLogs(limit: number = 50): Promise<AccessLogEntry[]> {
+    if (isRedisAvailable()) {
       try {
-        const rawLogs = await redis.lrange("dtu:access_logs", 0, 249);
+        const rawLogs = await redis!.lrange("dtu:access_logs", 0, Math.min(limit - 1, 99));
         if (rawLogs && rawLogs.length > 0) {
+          recordRedisSuccess();
           return rawLogs.map((l: any) => (typeof l === "string" ? JSON.parse(l) : l));
         }
+        recordRedisSuccess();
       } catch (e) {
+        recordRedisFailure(e);
         console.error("Redis getAccessLogs error:", e);
       }
     }
 
-    return accessLogs;
+    return accessLogs.slice(0, limit);
   },
 
   // AI Detection Audit Logging
@@ -1058,11 +1106,13 @@ export const Storage = {
       aiDetections.pop();
     }
 
-    if (redis) {
+    if (isRedisAvailable()) {
       try {
-        await redis.lpush("dtu:ai_detections", JSON.stringify(record));
-        await redis.ltrim("dtu:ai_detections", 0, 499);
+        await redis!.lpush("dtu:ai_detections", JSON.stringify(record));
+        await redis!.ltrim("dtu:ai_detections", 0, 499);
+        recordRedisSuccess();
       } catch (e) {
+        recordRedisFailure(e);
         console.error("Redis recordAiDetection error:", e);
       }
     }
@@ -1070,18 +1120,21 @@ export const Storage = {
     return record;
   },
 
-  async getAiDetections(): Promise<AiDetectionRecord[]> {
-    if (redis) {
+  async getAiDetections(limit: number = 50): Promise<AiDetectionRecord[]> {
+    if (isRedisAvailable()) {
       try {
-        const raw = await redis.lrange("dtu:ai_detections", 0, 499);
+        const raw = await redis!.lrange("dtu:ai_detections", 0, Math.min(limit - 1, 99));
         if (raw && raw.length > 0) {
+          recordRedisSuccess();
           return raw.map((l: any) => (typeof l === "string" ? JSON.parse(l) : l));
         }
+        recordRedisSuccess();
       } catch (e) {
+        recordRedisFailure(e);
         console.error("Redis getAiDetections error:", e);
       }
     }
-    return aiDetections;
+    return aiDetections.slice(0, limit);
   },
 
   // Security & Error Detection Logging
@@ -1097,11 +1150,13 @@ export const Storage = {
       errorLogs.pop();
     }
 
-    if (redis) {
+    if (isRedisAvailable()) {
       try {
-        await redis.lpush("dtu:error_logs", JSON.stringify(log));
-        await redis.ltrim("dtu:error_logs", 0, 499);
+        await redis!.lpush("dtu:error_logs", JSON.stringify(log));
+        await redis!.ltrim("dtu:error_logs", 0, 499);
+        recordRedisSuccess();
       } catch (e) {
+        recordRedisFailure(e);
         console.error("Redis recordErrorLog error:", e);
       }
     }
@@ -1109,18 +1164,21 @@ export const Storage = {
     return log;
   },
 
-  async getErrorLogs(): Promise<ErrorLogEntry[]> {
-    if (redis) {
+  async getErrorLogs(limit: number = 50): Promise<ErrorLogEntry[]> {
+    if (isRedisAvailable()) {
       try {
-        const raw = await redis.lrange("dtu:error_logs", 0, 499);
+        const raw = await redis!.lrange("dtu:error_logs", 0, Math.min(limit - 1, 99));
         if (raw && raw.length > 0) {
+          recordRedisSuccess();
           return raw.map((l: any) => (typeof l === "string" ? JSON.parse(l) : l));
         }
+        recordRedisSuccess();
       } catch (e) {
+        recordRedisFailure(e);
         console.error("Redis getErrorLogs error:", e);
       }
     }
-    return errorLogs;
+    return errorLogs.slice(0, limit);
   },
 
   async resetStudentAttempts(rollNumber: string): Promise<StudentRecord> {
@@ -1521,17 +1579,19 @@ export const Storage = {
     const cleanIp = ip ? ip.trim() : "127.0.0.1";
     const key = `dtu:ratelimit:${action}:${cleanIp}`;
 
-    if (redis) {
+    if (isRedisAvailable()) {
       try {
-        const count = await redis.incr(key);
+        const count = await redis!.incr(key);
         if (count === 1) {
-          await redis.expire(key, windowSeconds);
+          await redis!.expire(key, windowSeconds);
         }
+        recordRedisSuccess();
         if (count > maxRequests) {
           return { allowed: false, remaining: 0 };
         }
         return { allowed: true, remaining: Math.max(0, maxRequests - count) };
       } catch (e) {
+        recordRedisFailure(e);
         console.error("Redis rate limit error, falling back to memory:", e);
       }
     }
@@ -1553,11 +1613,13 @@ export const Storage = {
 
   async isIpScannerLocked(ip: string): Promise<boolean> {
     const cleanIp = ip ? ip.trim() : "127.0.0.1";
-    if (redis) {
+    if (isRedisAvailable()) {
       try {
-        const lock = await redis.get(`dtu:scanlock:${cleanIp}`);
+        const lock = await redis!.get(`dtu:scanlock:${cleanIp}`);
+        recordRedisSuccess();
         if (lock) return true;
       } catch (e) {
+        recordRedisFailure(e);
         console.error("Redis scanlock check error:", e);
       }
     }

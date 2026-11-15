@@ -93,7 +93,7 @@ export default function AdminDashboard() {
   const [fullAuditStudent, setFullAuditStudent] = useState<any | null>(null);
   const [selectedAiAudit, setSelectedAiAudit] = useState<any | null>(null);
   const [autoRefresh, setAutoRefresh] = useState(true);
-  const [refreshCountdown, setRefreshCountdown] = useState(15);
+  const [refreshCountdown, setRefreshCountdown] = useState(30);
 
   const fetchStudents = async (keyOverride?: string, isLightweight = true) => {
     const keyToUse = (
@@ -281,15 +281,15 @@ export default function AdminDashboard() {
     const poll = () => {
       if (typeof document !== "undefined" && document.visibilityState === "visible") {
         fetchStudents(undefined, true);
-        setRefreshCountdown(15);
+        setRefreshCountdown(30);
       }
     };
 
     if (isAuthenticated && passkey && autoRefresh) {
-      interval = setInterval(poll, 15000);
+      interval = setInterval(poll, 30000);
       timer = setInterval(() => {
         if (typeof document !== "undefined" && document.visibilityState === "visible") {
-          setRefreshCountdown((prev) => (prev > 1 ? prev - 1 : 15));
+          setRefreshCountdown((prev) => (prev > 1 ? prev - 1 : 30));
         }
       }, 1000);
     }
@@ -305,7 +305,7 @@ export default function AdminDashboard() {
     const handleVisibility = () => {
       if (typeof document !== "undefined" && document.visibilityState === "visible" && isAuthenticated && passkey) {
         fetchStudents(undefined, true);
-        setRefreshCountdown(15);
+        setRefreshCountdown(30);
       }
     };
     document.addEventListener("visibilitychange", handleVisibility);
