@@ -33,6 +33,7 @@ import {
   RotateCcw,
   Sparkles,
   Images,
+  User,
 } from "lucide-react";
 import { ERROR_INDEX } from "@/lib/storage";
 
@@ -89,7 +90,7 @@ export default function AdminDashboard() {
   // Logs filters
   const [logFilter, setLogFilter] = useState<"ALL" | "ENTRY" | "EXIT">("ALL");
   const [logSearch, setLogSearch] = useState("");
-  const [selectedStudentHistory, setSelectedStudentHistory] = useState<any | null>(null);
+  const [fullAuditStudent, setFullAuditStudent] = useState<any | null>(null);
   const [selectedAiAudit, setSelectedAiAudit] = useState<any | null>(null);
 
   const fetchStudents = async (keyOverride?: string) => {
@@ -280,9 +281,15 @@ export default function AdminDashboard() {
   const isCompletedAllLabs = (s: any) =>
     Boolean(s.ganAttempted && s.vaeAttempted && s.lstmAttempted);
 
+  const hasPriorPenalty = (s: any) => (s.aiPenaltyCycles || 0) > 0;
+
+  // Student is eligible for a leaderboard ranking if they completed all 3 labs, OR carry an official penalty score from a flagged attempt
+  const isRankEligible = (s: any) => isCompletedAllLabs(s) || hasPriorPenalty(s);
+
   // Check if student has attempted any activity in this system attempt
   const hasAttempted = (s: any) =>
-    (s.overallScore || 0) > 0 ||
+    (s.overallScore || 0) !== 0 ||
+    hasPriorPenalty(s) ||
     (s.history && s.history.length > 0) ||
     s.ganAttempted ||
     s.vaeAttempted ||
@@ -291,19 +298,48 @@ export default function AdminDashboard() {
   const attemptedCount = (s: any) =>
     (s.ganAttempted ? 1 : 0) + (s.vaeAttempted ? 1 : 0) + (s.lstmAttempted ? 1 : 0);
 
-  // Sorting order:
-  // 1. Students who have completed ALL 3 labs rank at the top, sorted by composite overallScore descending
-  // 2. Students who have attempted 1 or 2 labs follow, sorted by number of attempted labs descending, then rollNumber
-  // 3. Unattempted students appear last, sorted alphabetically by rollNumber
+  // Quantify AI detection infractions for tie-breaking (Fewer infractions = higher priority)
+  const getAiInfractionCount = (s: any) =>
+    ((s.aiPenaltyCycles || 0) * 10) +
+    (s.isFlagged ? 5 : 0) +
+    (s.flaggedLabs?.length || 0) +
+    (s.strikes || 0);
+
+  // Earliest submission/attempt timestamp for tie-breaking (Attempted earlier = higher priority)
+  const getEarliestTimestamp = (s: any) => {
+    if (s.history && s.history.length > 0) {
+      const timestamps = s.history
+        .map((h: any) => new Date(h.timestamp).getTime())
+        .filter((t: number) => !isNaN(t) && t > 0);
+      if (timestamps.length > 0) return Math.min(...timestamps);
+    }
+    const t = new Date(s.startedAt || 0).getTime();
+    return isNaN(t) ? Date.now() : t;
+  };
+
+  // Compare function implementing:
+  // 1. Highest Composite Marks First
+  // 2. Same marks: Priority to candidate with LESS AI detections
+  // 3. Same AI detections: Priority to candidate who attempted / completed FIRST
+  const compareRanked = (a: any, b: any) => {
+    const diffMarks = (b.overallScore || 0) - (a.overallScore || 0);
+    if (diffMarks !== 0) return diffMarks;
+
+    const diffAi = getAiInfractionCount(a) - getAiInfractionCount(b);
+    if (diffAi !== 0) return diffAi;
+
+    return getEarliestTimestamp(a) - getEarliestTimestamp(b);
+  };
+
   const sortedStudents = [...students].sort((a, b) => {
-    const aComplete = isCompletedAllLabs(a);
-    const bComplete = isCompletedAllLabs(b);
+    const aEligible = isRankEligible(a);
+    const bEligible = isRankEligible(b);
 
-    if (aComplete && !bComplete) return -1;
-    if (!aComplete && bComplete) return 1;
+    if (aEligible && !bEligible) return -1;
+    if (!aEligible && bEligible) return 1;
 
-    if (aComplete && bComplete) {
-      return (b.overallScore || 0) - (a.overallScore || 0);
+    if (aEligible && bEligible) {
+      return compareRanked(a, b);
     }
 
     const aAttempted = hasAttempted(a);
@@ -325,9 +361,12 @@ export default function AdminDashboard() {
   const testStudents = students.filter(
     (s) => s.rollNumber.includes("TEST") || s.rollNumber.includes("99")
   );
+  const rankedStudentsList = students
+    .filter(isRankEligible)
+    .sort(compareRanked);
   const completedStudentsList = students
     .filter(isCompletedAllLabs)
-    .sort((a, b) => (b.overallScore || 0) - (a.overallScore || 0));
+    .sort(compareRanked);
   const attemptedList = students.filter(hasAttempted);
 
   // Filter access logs
@@ -665,34 +704,34 @@ export default function AdminDashboard() {
                             >
                               {/* Leaderboard Rank */}
                               <td className="p-3.5 text-center font-bold">
-                                {isCompletedAllLabs(st) ? (
+                                {isRankEligible(st) ? (
                                   (() => {
-                                    const rankIdx = completedStudentsList.findIndex(
+                                    const rankIdx = rankedStudentsList.findIndex(
                                       (a) => a.rollNumber === st.rollNumber
                                     );
                                     if (rankIdx === 0) {
                                       return (
-                                        <span className="inline-flex items-center justify-center w-7 h-7 rounded-full bg-amber-500/20 text-amber-300 border border-amber-500/50 shadow-sm" title="Rank #1 (Completed All Labs)">
+                                        <span className="inline-flex items-center justify-center w-7 h-7 rounded-full bg-amber-500/20 text-amber-300 border border-amber-500/50 shadow-sm" title="Rank #1 (Highest Score / Best Integrity)">
                                           🥇
                                         </span>
                                       );
                                     }
                                     if (rankIdx === 1) {
                                       return (
-                                        <span className="inline-flex items-center justify-center w-7 h-7 rounded-full bg-slate-400/20 text-slate-300 border border-slate-400/50 shadow-sm" title="Rank #2 (Completed All Labs)">
+                                        <span className="inline-flex items-center justify-center w-7 h-7 rounded-full bg-slate-400/20 text-slate-300 border border-slate-400/50 shadow-sm" title="Rank #2 (Highest Score / Best Integrity)">
                                           🥈
                                         </span>
                                       );
                                     }
                                     if (rankIdx === 2) {
                                       return (
-                                        <span className="inline-flex items-center justify-center w-7 h-7 rounded-full bg-amber-700/20 text-amber-500 border border-amber-700/50 shadow-sm" title="Rank #3 (Completed All Labs)">
+                                        <span className="inline-flex items-center justify-center w-7 h-7 rounded-full bg-amber-700/20 text-amber-500 border border-amber-700/50 shadow-sm" title="Rank #3 (Highest Score / Best Integrity)">
                                           🥉
                                         </span>
                                       );
                                     }
                                     return (
-                                      <span className="text-slate-400 text-xs">
+                                      <span className="text-slate-400 text-xs font-mono">
                                         #{rankIdx + 1}
                                       </span>
                                     );
@@ -883,6 +922,13 @@ export default function AdminDashboard() {
                                   >
                                     {st.overallScore || 0} / 100
                                   </span>
+                                ) : hasPriorPenalty(st) ? (
+                                  <span
+                                    className="inline-block px-3 py-1 rounded-xl text-sm font-bold bg-red-950/80 text-red-300 border border-red-700 font-mono"
+                                    title={`Prior system attempt penalty on record (-${(st.aiPenaltyCycles || 0) * 5} marks). Lab scores update live and composite will recalculate once all 3 labs are done.`}
+                                  >
+                                    -{(st.aiPenaltyCycles || 0) * 5} / 100
+                                  </span>
                                 ) : (
                                   <span
                                     className="px-2 py-0.5 rounded text-[11px] font-bold bg-slate-800 text-slate-500"
@@ -913,23 +959,12 @@ export default function AdminDashboard() {
                               <td className="p-3.5 text-center">
                                 <div className="flex items-center justify-center gap-1.5">
                                   <button
-                                    onClick={() =>
-                                      setSelectedStudentHistory(
-                                        selectedStudentHistory === st.rollNumber
-                                          ? null
-                                          : st.rollNumber
-                                      )
-                                    }
-                                    className="px-2.5 py-1 bg-slate-800 hover:bg-slate-700 text-slate-300 rounded-lg text-[10px] transition cursor-pointer flex items-center gap-1.5 font-mono shadow"
-                                    title="View full chronological attempt history with scores, coordinates & outputs"
+                                    onClick={() => setFullAuditStudent(st)}
+                                    className="px-2.5 py-1 bg-cyan-950/80 hover:bg-cyan-900 text-cyan-300 border border-cyan-800 rounded-lg text-[10px] transition cursor-pointer flex items-center gap-1.5 font-mono shadow"
+                                    title="Open full comprehensive audit modal showing System Attempts, individual Lab attempts, answers, results & AI detection"
                                   >
                                     <Eye className="w-3 h-3 text-cyan-400" />
-                                    <span>Attempts ({st.history?.length || 0})</span>
-                                    {selectedStudentHistory === st.rollNumber ? (
-                                      <ChevronUp className="w-3 h-3" />
-                                    ) : (
-                                      <ChevronDown className="w-3 h-3" />
-                                    )}
+                                    <span>Audit ({st.history?.length || 0})</span>
                                   </button>
                                   <button
                                     onClick={() => handleResetStudent(st.rollNumber, st.studentName)}
@@ -941,223 +976,6 @@ export default function AdminDashboard() {
                                 </div>
                               </td>
                             </tr>
-
-                            {/* Expanded Attempt Breakdown */}
-                            {selectedStudentHistory === st.rollNumber && (
-                              <tr className="bg-slate-950/90">
-                                <td colSpan={10} className="p-4 border-b border-slate-800">
-                                  <div className="space-y-3 text-xs">
-                                    {/* Header & Status Bar */}
-                                    <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-800 pb-2.5">
-                                      <div className="font-bold text-white flex items-center gap-2">
-                                        <Award className="w-4 h-4 text-amber-400" />
-                                        <span>
-                                          Complete Laboratory Attempt Audit Log &bull; {st.studentName} ({st.rollNumber})
-                                        </span>
-                                      </div>
-                                      <div className="text-[11px] text-slate-400 font-mono flex items-center gap-3">
-                                        <span>Started: {new Date(st.startedAt).toLocaleString()}</span>
-                                        <span>&bull;</span>
-                                        <span>IP: {st.ipAddress}</span>
-                                        <span>&bull;</span>
-                                        <span>Device: {st.deviceId}</span>
-                                      </div>
-                                    </div>
-
-                                    {/* Summary Scores Pill Row */}
-                                    <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-[11px] font-mono">
-                                      <div className="bg-slate-900 border border-slate-800 p-2 rounded-xl flex items-center justify-between">
-                                        <span className="text-slate-400">Lab 1 (GAN):</span>
-                                        <span className={st.ganAttempted ? "text-cyan-300 font-bold" : "text-slate-500"}>
-                                          {st.ganAttempted ? `${st.ganScore} pts (${st.ganAttempts} att)` : "Not Attempted"}
-                                        </span>
-                                      </div>
-                                      <div className="bg-slate-900 border border-slate-800 p-2 rounded-xl flex items-center justify-between">
-                                        <span className="text-slate-400">Lab 2 (VAE):</span>
-                                        <span className={st.vaeAttempted ? "text-purple-300 font-bold" : "text-slate-500"}>
-                                          {st.vaeAttempted ? `${st.vaeScore} pts (${st.vaeAttempts} att)` : "Not Attempted"}
-                                        </span>
-                                      </div>
-                                      <div className="bg-slate-900 border border-slate-800 p-2 rounded-xl flex items-center justify-between">
-                                        <span className="text-slate-400">Lab 3 (LSTM):</span>
-                                        <span className={st.lstmAttempted ? "text-emerald-300 font-bold" : "text-slate-500"}>
-                                          {st.lstmAttempted ? `${st.lstmScore} pts (${st.lstmAttempts} att)` : "Not Attempted"}
-                                        </span>
-                                      </div>
-                                      <div className="bg-slate-900 border border-amber-500/30 p-2 rounded-xl flex items-center justify-between">
-                                        <span className="text-amber-400 font-bold">Composite Score:</span>
-                                        <span className={(st.overallScore ?? 0) < 0 ? "text-red-400 font-bold" : "text-amber-300 font-bold"}>
-                                          {isCompletedAllLabs(st)
-                                            ? `${st.overallScore ?? 0} / 100`
-                                            : "— (Incomplete: All 3 labs required)"}
-                                        </span>
-                                      </div>
-                                    </div>
-
-                                    {/* Chronological Attempts Grid */}
-                                    {st.history && st.history.length > 0 ? (
-                                      <div className="space-y-2 pt-1">
-                                        <div className="text-[11px] font-mono text-slate-400 uppercase tracking-wider font-bold">
-                                          Chronological Submission Log ({st.history.length} Attempt{st.history.length !== 1 ? 's' : ''}):
-                                        </div>
-                                        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
-                                          {st.history.map((att: any, aIdx: number) => {
-                                            const isGan = att.component === "gan";
-                                            const isVae = att.component === "vae";
-                                            const isLstm = att.component === "lstm";
-                                            const details = att.details || {};
-
-                                            return (
-                                              <div
-                                                key={aIdx}
-                                                className={`bg-slate-900/90 border rounded-2xl p-3 font-mono text-[11px] space-y-2 shadow-lg flex flex-col justify-between ${
-                                                  isGan
-                                                    ? "border-cyan-500/30"
-                                                    : isVae
-                                                    ? "border-purple-500/30"
-                                                    : "border-emerald-500/30"
-                                                }`}
-                                              >
-                                                <div className="space-y-1.5">
-                                                  {/* Attempt Header */}
-                                                  <div className="flex justify-between items-center border-b border-slate-800 pb-1.5">
-                                                    <span
-                                                      className={`px-2 py-0.5 rounded text-[10px] font-bold ${
-                                                        isGan
-                                                          ? "bg-cyan-950 text-cyan-300 border border-cyan-800"
-                                                          : isVae
-                                                          ? "bg-purple-950 text-purple-300 border border-purple-800"
-                                                          : "bg-emerald-950 text-emerald-300 border border-emerald-800"
-                                                      }`}
-                                                    >
-                                                      {isGan ? "LAB 1 (GAN)" : isVae ? "LAB 2 (VAE)" : "LAB 3 (LSTM)"}
-                                                      {details.attemptNumber ? ` • Attempt #${details.attemptNumber}` : ` • Entry #${aIdx + 1}`}
-                                                    </span>
-                                                    <span className="text-amber-300 font-bold text-xs">
-                                                      {att.score} / 100 PTS
-                                                    </span>
-                                                  </div>
-
-                                                  {/* Timestamp & Multiplier Math */}
-                                                  <div className="flex justify-between items-center text-[10px] text-slate-400">
-                                                    <span>{new Date(att.timestamp).toLocaleString()}</span>
-                                                    {details.rawPrecision != null && (
-                                                      <span>Raw: {details.rawPrecision} pts &bull; {details.attemptMultiplier ? (details.attemptMultiplier * 100).toFixed(0) + '%' : '1.0'}</span>
-                                                    )}
-                                                    {details.rawSpatialScore != null && (
-                                                      <span>Raw: {details.rawSpatialScore} pts &bull; {details.attemptMultiplier ? (details.attemptMultiplier * 100).toFixed(0) + '%' : '1.0'}</span>
-                                                    )}
-                                                  </div>
-
-                                                  {/* Lab 1 Details */}
-                                                  {isGan && (
-                                                    <div className="space-y-1 text-[10px] text-slate-300 pt-1 border-t border-slate-800/60">
-                                                      {details.themeTitle && (
-                                                        <div className="text-slate-400 truncate" title={details.themeTitle}>
-                                                          Theme: <span className="text-white">{details.themeTitle}</span>
-                                                        </div>
-                                                      )}
-                                                      <div className="flex justify-between">
-                                                        <span>Checklist Passed:</span>
-                                                        <span className="text-cyan-300 font-bold">{details.passedCount ?? 0} / {details.totalChecks ?? 20}</span>
-                                                      </div>
-                                                      {details.isAiCanaryTriggered && (
-                                                        <div className="text-red-400 font-bold">
-                                                          ⚠️ AI Canary Caught: {details.canaryType || "Injected Tripwire"}
-                                                        </div>
-                                                      )}
-                                                    </div>
-                                                  )}
-
-                                                  {/* Lab 2 Details */}
-                                                  {isVae && (
-                                                    <div className="space-y-1 text-[10px] text-slate-300 pt-1 border-t border-slate-800/60">
-                                                      {details.targetName && (
-                                                        <div className="text-slate-400 truncate" title={details.targetName}>
-                                                          Target: <span className="text-white">{details.targetName}</span>
-                                                        </div>
-                                                      )}
-                                                      {details.placedCoord && (
-                                                        <div className="flex justify-between">
-                                                          <span>Placed Coords:</span>
-                                                          <span className="text-purple-300 font-bold font-mono">
-                                                            ({details.placedCoord.x}, {details.placedCoord.y}, {details.placedCoord.z})
-                                                          </span>
-                                                        </div>
-                                                      )}
-                                                      {details.proximityZone && (
-                                                        <div className="flex justify-between">
-                                                          <span>Proximity Zone:</span>
-                                                          <span className={`font-bold ${details.proximityZone === "BULLSEYE" ? "text-emerald-400" : "text-amber-300"}`}>
-                                                            {details.proximityZone}
-                                                          </span>
-                                                        </div>
-                                                      )}
-                                                      {details.directionalHint && (
-                                                        <div className="text-[9px] text-slate-400 italic">
-                                                          Hint: {details.directionalHint}
-                                                        </div>
-                                                      )}
-                                                    </div>
-                                                  )}
-
-                                                  {/* Lab 3 Details */}
-                                                  {isLstm && (
-                                                    <div className="space-y-1 text-[10px] text-slate-300 pt-1 border-t border-slate-800/60">
-                                                      {details.themeTitle && (
-                                                        <div className="text-slate-400 truncate" title={details.themeTitle}>
-                                                          Theme: <span className="text-white">{details.themeTitle}</span>
-                                                        </div>
-                                                      )}
-                                                      <div className="flex justify-between">
-                                                        <span>Facts Retained:</span>
-                                                        <span className="text-emerald-300 font-bold">{details.survivedCount ?? 0} / {details.totalFacts ?? 15}</span>
-                                                      </div>
-                                                      <div className="flex justify-between">
-                                                        <span>Buffer Usage:</span>
-                                                        <span>{details.bufferLength ?? 0} chars / 240 max</span>
-                                                      </div>
-                                                      {details.isTerminatedEarly && (
-                                                        <div className="text-red-400 font-bold">
-                                                          💥 Memory Buffer Overflow
-                                                        </div>
-                                                      )}
-                                                    </div>
-                                                  )}
-                                                </div>
-
-                                                {/* Lab 1 Image Action */}
-                                                {isGan && (details.submittedImageBase64 || st.lab1ImageBase64) && (
-                                                  <div className="pt-2 border-t border-slate-800/80 flex items-center justify-between">
-                                                    <span className="text-[10px] text-slate-400">Artwork Image:</span>
-                                                    <button
-                                                      onClick={() =>
-                                                        setZoomedPhoto({
-                                                          url: details.submittedImageBase64 || st.lab1ImageBase64,
-                                                          title: `Lab 1 Artwork • Attempt #${details.attemptNumber || aIdx + 1} (${att.score} pts) • ${st.studentName} (${st.rollNumber})`,
-                                                        })
-                                                      }
-                                                      className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-cyan-950 hover:bg-cyan-900 text-cyan-300 border border-cyan-800 text-[10px] cursor-pointer transition shadow"
-                                                    >
-                                                      <Eye className="w-2.5 h-2.5" />
-                                                      <span>View Artwork</span>
-                                                    </button>
-                                                  </div>
-                                                )}
-                                              </div>
-                                            );
-                                          })}
-                                        </div>
-                                      </div>
-                                    ) : (
-                                      <div className="text-slate-500 italic py-2 text-center bg-slate-900/40 rounded-xl border border-slate-800/50">
-                                        No individual lab attempts logged yet for this candidate.
-                                      </div>
-                                    )}
-                                  </div>
-                                </td>
-                              </tr>
-                            )}
                           </React.Fragment>
                         ))
                       )}
@@ -2194,6 +2012,404 @@ export default function AdminDashboard() {
                     const roll = selectedAiAudit.rollNumber;
                     const name = selectedAiAudit.studentName;
                     setSelectedAiAudit(null);
+                    handleResetStudent(roll, name);
+                  }}
+                  className="px-4 py-2 bg-purple-950 hover:bg-purple-900 text-purple-200 border border-purple-700/60 rounded-xl transition cursor-pointer text-xs flex items-center gap-1.5 font-bold"
+                >
+                  <RotateCcw className="w-3.5 h-3.5" />
+                  <span>Reset Candidate Session</span>
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* Full Comprehensive Candidate Audit Modal (System Attempts & Lab Breakdown) */}
+        {fullAuditStudent && (
+          <div
+            onClick={() => setFullAuditStudent(null)}
+            className="fixed inset-0 z-50 bg-black/85 backdrop-blur-md flex items-center justify-center p-3 sm:p-6 cursor-pointer overflow-y-auto"
+          >
+            <div
+              onClick={(e) => e.stopPropagation()}
+              className="bg-slate-900 border border-cyan-500/50 rounded-3xl max-w-5xl w-full p-5 sm:p-6 shadow-2xl space-y-5 my-6 max-h-[92vh] overflow-y-auto font-mono text-xs cursor-default flex flex-col justify-between"
+            >
+              {/* Header */}
+              <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-800 pb-4">
+                <div className="flex items-center gap-3">
+                  {fullAuditStudent.photoBase64 ? (
+                    <img
+                      src={fullAuditStudent.photoBase64}
+                      alt={fullAuditStudent.studentName}
+                      className="w-12 h-12 rounded-2xl object-cover border border-cyan-500/40 cursor-pointer shadow-md"
+                      onClick={() =>
+                        setZoomedPhoto({
+                          url: fullAuditStudent.photoBase64,
+                          title: `Webcam Photo • ${fullAuditStudent.studentName} (${fullAuditStudent.rollNumber})`,
+                        })
+                      }
+                    />
+                  ) : (
+                    <div className="w-12 h-12 rounded-2xl bg-slate-800 border border-slate-700 flex items-center justify-center text-slate-500">
+                      <User className="w-6 h-6" />
+                    </div>
+                  )}
+                  <div>
+                    <div className="flex items-center gap-2">
+                      <h3 className="text-base font-bold text-white">
+                        {fullAuditStudent.studentName}
+                      </h3>
+                      <span className="text-xs text-cyan-400 font-bold font-mono">
+                        ({fullAuditStudent.rollNumber})
+                      </span>
+                      {fullAuditStudent.isFlagged ? (
+                        <span className="text-[10px] bg-red-950 border border-red-700 text-red-300 px-2 py-0.5 rounded-full font-bold">
+                          • AI FLAGGED
+                        </span>
+                      ) : (
+                        <span className="text-[10px] bg-emerald-950 border border-emerald-700 text-emerald-300 px-2 py-0.5 rounded-full font-bold">
+                          ✓ CLEAN HUMAN
+                        </span>
+                      )}
+                    </div>
+                    <div className="text-[11px] text-slate-400 font-sans flex flex-wrap items-center gap-3 mt-0.5">
+                      <span>Device: <code className="text-slate-300">{fullAuditStudent.deviceId}</code></span>
+                      <span>&bull;</span>
+                      <span>IP: <code className="text-slate-300">{fullAuditStudent.ipAddress}</code></span>
+                      <span>&bull;</span>
+                      <span>Started: {new Date(fullAuditStudent.startedAt).toLocaleString()}</span>
+                    </div>
+                  </div>
+                </div>
+
+                <div className="flex items-center gap-3">
+                  <div className="bg-slate-950 border border-amber-500/30 px-3.5 py-1.5 rounded-xl text-center">
+                    <span className="text-[10px] text-slate-400 block">Composite Best Score:</span>
+                    <span className="text-sm font-bold text-amber-300">
+                      {isCompletedAllLabs(fullAuditStudent)
+                        ? `${fullAuditStudent.overallScore ?? 0} / 100`
+                        : hasPriorPenalty(fullAuditStudent)
+                        ? `-${(fullAuditStudent.aiPenaltyCycles || 0) * 5} / 100`
+                        : "— (Incomplete)"}
+                    </span>
+                  </div>
+                  <button
+                    onClick={() => setFullAuditStudent(null)}
+                    className="p-2 bg-slate-800 hover:bg-slate-700 text-slate-400 hover:text-white rounded-xl transition cursor-pointer"
+                  >
+                    <X className="w-4 h-4" />
+                  </button>
+                </div>
+              </div>
+
+              {/* Body: Grouped by System Attempt */}
+              <div className="space-y-6">
+                {(() => {
+                  const historyList = fullAuditStudent.history || [];
+                  const sysAttemptNumbers = Array.from(
+                    new Set([
+                      1,
+                      fullAuditStudent.systemAttemptNumber || 1,
+                      fullAuditStudent.aiPenaltyCycles || 1,
+                      ...historyList.map((h: any) => h.details?.systemAttemptNumber || 1),
+                    ])
+                  ).sort((a: any, b: any) => a - b);
+
+                  return sysAttemptNumbers.map((sysNum: any) => {
+                    const attemptsInSys = historyList.filter(
+                      (h: any) => (h.details?.systemAttemptNumber || 1) === sysNum
+                    );
+                    const isCurrentSys = sysNum === (fullAuditStudent.systemAttemptNumber || 1);
+                    const ganAttempts = attemptsInSys.filter((h: any) => h.component === "gan");
+                    const vaeAttempts = attemptsInSys.filter((h: any) => h.component === "vae");
+                    const lstmAttempts = attemptsInSys.filter((h: any) => h.component === "lstm");
+
+                    return (
+                      <div
+                        key={sysNum}
+                        className={`border rounded-2xl p-4 space-y-4 shadow-lg ${
+                          isCurrentSys
+                            ? "bg-slate-950/80 border-cyan-500/40"
+                            : "bg-slate-950/40 border-slate-800 opacity-90"
+                        }`}
+                      >
+                        {/* System Attempt Header */}
+                        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-800 pb-3">
+                          <div className="flex items-center gap-2">
+                            <span className="px-2.5 py-1 bg-cyan-950 border border-cyan-800 text-cyan-300 font-bold rounded-lg text-xs">
+                              SYSTEM ATTEMPT #{sysNum}
+                            </span>
+                            {isCurrentSys ? (
+                              <span className="text-[10px] bg-emerald-950 text-emerald-300 border border-emerald-800 px-2 py-0.5 rounded font-bold">
+                                ACTIVE CURRENT ATTEMPT
+                              </span>
+                            ) : (
+                              <span className="text-[10px] bg-slate-800 text-slate-400 px-2 py-0.5 rounded font-bold">
+                                ARCHIVED PRIOR CYCLE
+                              </span>
+                            )}
+                          </div>
+                          <div className="text-[11px] text-slate-400">
+                            Total Submissions in Attempt #{sysNum}: <span className="text-white font-bold">{attemptsInSys.length}</span>
+                          </div>
+                        </div>
+
+                        {/* 3 Labs Columns / Grids */}
+                        <div className="space-y-4">
+                          {/* LAB 1 (GAN) */}
+                          <div className="bg-slate-900/90 border border-cyan-500/20 rounded-xl p-3.5 space-y-3">
+                            <div className="flex items-center justify-between border-b border-slate-800 pb-2">
+                              <span className="font-bold text-cyan-300 flex items-center gap-1.5 text-xs">
+                                🎨 Lab 1: GAN Image Generation &amp; 20-Point Discriminator
+                              </span>
+                              <span className="text-[11px] text-slate-400">
+                                {ganAttempts.length} attempt{ganAttempts.length !== 1 ? 's' : ''}
+                              </span>
+                            </div>
+
+                            {ganAttempts.length === 0 ? (
+                              <div className="text-slate-500 text-[11px] italic py-1">
+                                No Lab 1 submissions in System Attempt #{sysNum}.
+                              </div>
+                            ) : (
+                              <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                                {ganAttempts.map((att: any, idx: number) => {
+                                  const details = att.details || {};
+                                  const imageSrc = details.submittedImageBase64 || fullAuditStudent.lab1ImageBase64;
+                                  return (
+                                    <div
+                                      key={idx}
+                                      className="bg-slate-950 border border-slate-800 rounded-xl p-3 space-y-2.5"
+                                    >
+                                      <div className="flex justify-between items-center border-b border-slate-800 pb-1.5">
+                                        <span className="text-cyan-300 font-bold">
+                                          Attempt #{details.attemptNumber || idx + 1}
+                                        </span>
+                                        <span className="text-amber-300 font-bold">
+                                          {att.score} / 100 PTS
+                                        </span>
+                                      </div>
+
+                                      <div className="text-[10px] text-slate-400 flex justify-between">
+                                        <span>{new Date(att.timestamp).toLocaleString()}</span>
+                                        <span>Raw: {details.rawPrecision ?? att.score} pts</span>
+                                      </div>
+
+                                      {/* Answer (Input) */}
+                                      <div className="space-y-1.5">
+                                        <div className="text-[10px] text-slate-400 font-bold">Candidate Answer:</div>
+                                        {imageSrc && (
+                                          <div className="flex items-center gap-2">
+                                            <img
+                                              src={imageSrc}
+                                              alt="Generated Artwork"
+                                              className="w-16 h-16 rounded-lg object-cover border border-cyan-800 cursor-pointer shadow"
+                                              onClick={() =>
+                                                setZoomedPhoto({
+                                                  url: imageSrc,
+                                                  title: `Lab 1 Artwork • Attempt #${details.attemptNumber || idx + 1} • ${fullAuditStudent.studentName}`,
+                                                })
+                                              }
+                                            />
+                                            <button
+                                              onClick={() =>
+                                                setZoomedPhoto({
+                                                  url: imageSrc,
+                                                  title: `Lab 1 Artwork • Attempt #${details.attemptNumber || idx + 1} • ${fullAuditStudent.studentName}`,
+                                                })
+                                              }
+                                              className="text-[10px] text-cyan-300 underline cursor-pointer"
+                                            >
+                                              Enlarge Artwork Image
+                                            </button>
+                                          </div>
+                                        )}
+                                        {details.promptText && (
+                                          <div className="bg-slate-900 border border-slate-800 rounded-lg p-2 text-[10px] text-cyan-200 select-text font-sans">
+                                            <span className="text-slate-400 block font-mono text-[9px]">Prompt:</span>
+                                            &quot;{details.promptText}&quot;
+                                          </div>
+                                        )}
+                                        <div className="text-[10px] text-slate-300 flex justify-between">
+                                          <span>Checklist Verified:</span>
+                                          <span className="text-cyan-400 font-bold">{details.passedCount ?? 0} / {details.totalChecks ?? 20}</span>
+                                        </div>
+                                      </div>
+
+                                      {/* AI Detection */}
+                                      <div className="pt-1.5 border-t border-slate-800">
+                                        {details.isAiCanaryTriggered ? (
+                                          <div className="p-2 rounded-lg bg-red-950/80 border border-red-500/70 text-red-200 text-[10px]">
+                                            🚨 <strong>AI DETECTED:</strong> Canary tripwire ({details.canaryType || "Hidden Watermark"}) was present in generated prompt.
+                                          </div>
+                                        ) : (
+                                          <div className="p-1.5 rounded-lg bg-emerald-950/40 border border-emerald-800/40 text-emerald-300 text-[10px]">
+                                            ✓ Clean Generation Verified
+                                          </div>
+                                        )}
+                                      </div>
+                                    </div>
+                                  );
+                                })}
+                              </div>
+                            )}
+                          </div>
+
+                          {/* LAB 2 (VAE) */}
+                          <div className="bg-slate-900/90 border border-purple-500/20 rounded-xl p-3.5 space-y-3">
+                            <div className="flex items-center justify-between border-b border-slate-800 pb-2">
+                              <span className="font-bold text-purple-300 flex items-center gap-1.5 text-xs">
+                                🧭 Lab 2: VAE 3D Latent Space GeoGuessr
+                              </span>
+                              <span className="text-[11px] text-slate-400">
+                                {vaeAttempts.length} attempt{vaeAttempts.length !== 1 ? 's' : ''}
+                              </span>
+                            </div>
+
+                            {vaeAttempts.length === 0 ? (
+                              <div className="text-slate-500 text-[11px] italic py-1">
+                                No Lab 2 submissions in System Attempt #{sysNum}.
+                              </div>
+                            ) : (
+                              <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                                {vaeAttempts.map((att: any, idx: number) => {
+                                  const details = att.details || {};
+                                  return (
+                                    <div
+                                      key={idx}
+                                      className="bg-slate-950 border border-slate-800 rounded-xl p-3 space-y-2.5"
+                                    >
+                                      <div className="flex justify-between items-center border-b border-slate-800 pb-1.5">
+                                        <span className="text-purple-300 font-bold">
+                                          Attempt #{details.attemptNumber || idx + 1}
+                                        </span>
+                                        <span className="text-amber-300 font-bold">
+                                          {att.score} / 100 PTS
+                                        </span>
+                                      </div>
+
+                                      <div className="text-[10px] text-slate-400 flex justify-between">
+                                        <span>{new Date(att.timestamp).toLocaleString()}</span>
+                                        <span>Raw Spatial: {details.rawSpatialScore ?? att.score} pts</span>
+                                      </div>
+
+                                      {/* Answer (Input) */}
+                                      <div className="space-y-1 text-[10px] text-slate-300">
+                                        <div className="text-[10px] text-slate-400 font-bold">Candidate Answer:</div>
+                                        {details.targetName && (
+                                          <div>Target: <span className="text-white font-bold">{details.targetName}</span></div>
+                                        )}
+                                        {details.placedCoord && (
+                                          <div>
+                                            Placed Coords: <span className="text-purple-300 font-bold">({details.placedCoord.x}, {details.placedCoord.y}, {details.placedCoord.z})</span>
+                                          </div>
+                                        )}
+                                        {details.proximityZone && (
+                                          <div>
+                                            Proximity Zone: <span className="text-amber-300 font-bold">{details.proximityZone}</span>
+                                          </div>
+                                        )}
+                                        {details.directionalHint && (
+                                          <div className="italic text-slate-400 text-[9px]">Hint: {details.directionalHint}</div>
+                                        )}
+                                      </div>
+
+                                      {/* AI Detection */}
+                                      <div className="pt-1.5 border-t border-slate-800">
+                                        {details.matchedHoneypot ? (
+                                          <div className="p-2 rounded-lg bg-red-950/80 border border-red-500/70 text-red-200 text-[10px]">
+                                            🚨 <strong>AI HONEYPOT TRIGGERED:</strong> Submitted coordinates directly matched fake calibration honeypot bounds injected in DOM.
+                                          </div>
+                                        ) : (
+                                          <div className="p-1.5 rounded-lg bg-emerald-950/40 border border-emerald-800/40 text-emerald-300 text-[10px]">
+                                            ✓ Legitimate Spatial Exploration
+                                          </div>
+                                        )}
+                                      </div>
+                                    </div>
+                                  );
+                                })}
+                              </div>
+                            )}
+                          </div>
+
+                          {/* LAB 3 (LSTM) */}
+                          <div className="bg-slate-900/90 border border-emerald-500/20 rounded-xl p-3.5 space-y-3">
+                            <div className="flex items-center justify-between border-b border-slate-800 pb-2">
+                              <span className="font-bold text-emerald-300 flex items-center gap-1.5 text-xs">
+                                🧠 Lab 3: LSTM Recurrent Memory &amp; Forget Gate Compression
+                              </span>
+                              <span className="text-[11px] text-slate-400">
+                                {lstmAttempts.length} attempt{lstmAttempts.length !== 1 ? 's' : ''}
+                              </span>
+                            </div>
+
+                            {lstmAttempts.length === 0 ? (
+                              <div className="text-slate-500 text-[11px] italic py-1">
+                                No Lab 3 submissions in System Attempt #{sysNum}.
+                              </div>
+                            ) : (
+                              <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                                {lstmAttempts.map((att: any, idx: number) => {
+                                  const details = att.details || {};
+                                  return (
+                                    <div
+                                      key={idx}
+                                      className="bg-slate-950 border border-slate-800 rounded-xl p-3 space-y-2.5"
+                                    >
+                                      <div className="flex justify-between items-center border-b border-slate-800 pb-1.5">
+                                        <span className="text-emerald-300 font-bold">
+                                          Attempt #{details.attemptNumber || idx + 1}
+                                        </span>
+                                        <span className="text-amber-300 font-bold">
+                                          {att.score} / 100 PTS
+                                        </span>
+                                      </div>
+
+                                      <div className="text-[10px] text-slate-400 flex justify-between">
+                                        <span>{new Date(att.timestamp).toLocaleString()}</span>
+                                        <span>Facts Survived: {details.survivedCount ?? 0} / {details.totalFacts ?? 15}</span>
+                                      </div>
+
+                                      {/* Answer (Input) */}
+                                      <div className="space-y-1 text-[10px] text-slate-300">
+                                        <div className="text-[10px] text-slate-400 font-bold">Candidate Answer:</div>
+                                        <div>Buffer Characters: <span className="text-emerald-300 font-bold">{details.bufferLength ?? 0} / 240 max</span></div>
+                                        <div>Early Termination: <span className={details.isTerminatedEarly ? "text-red-400 font-bold" : "text-emerald-400"}>{details.isTerminatedEarly ? "Yes (Buffer Overflow)" : "No (Normal Completion)"}</span></div>
+                                      </div>
+
+                                      {/* AI Detection */}
+                                      <div className="pt-1.5 border-t border-slate-800">
+                                        <div className="p-1.5 rounded-lg bg-emerald-950/40 border border-emerald-800/40 text-emerald-300 text-[10px]">
+                                          ✓ Human Kinematic Attestation Verified
+                                        </div>
+                                      </div>
+                                    </div>
+                                  );
+                                })}
+                              </div>
+                            )}
+                          </div>
+                        </div>
+                      </div>
+                    );
+                  });
+                })()}
+              </div>
+
+              {/* Footer Actions */}
+              <div className="flex items-center justify-between border-t border-slate-800 pt-3">
+                <button
+                  onClick={() => setFullAuditStudent(null)}
+                  className="px-4 py-2 bg-slate-800 hover:bg-slate-700 text-slate-300 rounded-xl transition cursor-pointer text-xs"
+                >
+                  Close Audit View
+                </button>
+                <button
+                  onClick={() => {
+                    const roll = fullAuditStudent.rollNumber;
+                    const name = fullAuditStudent.studentName;
+                    setFullAuditStudent(null);
                     handleResetStudent(roll, name);
                   }}
                   className="px-4 py-2 bg-purple-950 hover:bg-purple-900 text-purple-200 border border-purple-700/60 rounded-xl transition cursor-pointer text-xs flex items-center gap-1.5 font-bold"

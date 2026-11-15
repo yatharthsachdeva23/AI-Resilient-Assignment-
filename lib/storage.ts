@@ -824,7 +824,10 @@ export const Storage = {
       component,
       score,
       timestamp: new Date().toISOString(),
-      details,
+      details: {
+        ...(details || {}),
+        systemAttemptNumber: details?.systemAttemptNumber || student.systemAttemptNumber || 1,
+      },
     };
     student.history.push(attempt);
 

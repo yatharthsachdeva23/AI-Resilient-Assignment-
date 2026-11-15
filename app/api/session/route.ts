@@ -238,7 +238,7 @@ export async function POST(req: NextRequest) {
     const lockCheck = await Storage.isDeviceOrIpAssigned(deviceId, ip, cleanRoll);
     if (lockCheck.locked) {
       if (lockCheck.reasonType === "STUDENT_ALREADY_BOUND_TO_DIFFERENT_DEVICE") {
-        const err = `Bhai, tumhara examination session pehle se dusre device (${lockCheck.assignedTo || "registered hardware"}) pe locked hai! One Student = One Device policy ke mutabik tum device change nahi kar sakte. Apne original device se hi exam continue karo.`;
+        const err = "bhai ek bande ka exam kitni jagah doge sabne ussi ka karna hai kya?";
         await logSecurityError(req, "ERR-02", err, {
           rollNumber: cleanRoll,
           studentName,
