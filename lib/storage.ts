@@ -331,6 +331,14 @@ function sanitizeRecord(student?: StudentRecord): StudentRecord | undefined {
   } else if (!student.systemAttemptNumber || student.systemAttemptNumber < 1) {
     student.systemAttemptNumber = 1;
   }
+
+  // Composite score won't be calculated for the system attempt where the student didn't attempt all the labs
+  const allAttempted = Boolean(student.ganAttempted && student.vaeAttempted && student.lstmAttempted);
+  if (!allAttempted) {
+    const penalty = (student.aiPenaltyCycles || 0) * 5;
+    student.overallScore = penalty > 0 ? -penalty : 0;
+  }
+
   return student;
 }
 
@@ -830,21 +838,12 @@ export const Storage = {
       if (score > student.lstmScore) student.lstmScore = score;
     }
 
-    const allAttempted = student.ganAttempted && student.vaeAttempted && student.lstmAttempted;
+    const allAttempted = Boolean(student.ganAttempted && student.vaeAttempted && student.lstmAttempted);
 
     if (!allAttempted) {
-      // While other labs are not attempted yet, compute running average of attempted labs so dashboard shows positive score (e.g. 100/100)
-      const attemptedScores = [
-        student.ganAttempted ? student.ganScore : null,
-        student.vaeAttempted ? student.vaeScore : null,
-        student.lstmAttempted ? student.lstmScore : null,
-      ].filter((s): s is number => s !== null);
-
-      const runningAvg = attemptedScores.length > 0
-        ? Math.round(attemptedScores.reduce((a, b) => a + b, 0) / attemptedScores.length)
-        : 0;
-
-      student.overallScore = runningAvg;
+      // Composite score won't be calculated for the system attempt where the student didn't attempt all the labs
+      const penalty = (student.aiPenaltyCycles || 0) * 5;
+      student.overallScore = penalty > 0 ? -penalty : 0;
     } else {
       // All 3 labs completed!
       if (student.isFlagged) {

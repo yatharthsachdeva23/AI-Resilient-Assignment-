@@ -646,15 +646,19 @@ export default function StudentPortal() {
                         </button>
                       </div>
                       <div className="text-3xl font-bold font-mono">
-                        <span
-                          className={
-                            displayScore < 0 || isAiRevealed || (studentProgress?.aiPenaltyCycles || 0) > 0
-                              ? "text-red-400"
-                              : "text-amber-400"
-                          }
-                        >
-                          {displayScore}
-                        </span>{" "}
+                        {!allLabsAttempted ? (
+                          <span className="text-slate-500">—</span>
+                        ) : (
+                          <span
+                            className={
+                              displayScore < 0 || isAiRevealed || (studentProgress?.aiPenaltyCycles || 0) > 0
+                                ? "text-red-400"
+                                : "text-amber-400"
+                            }
+                          >
+                            {displayScore}
+                          </span>
+                        )}{" "}
                         <span className="text-slate-400 text-lg">/ 100</span>
                       </div>
                       {isAiRevealed ? (
@@ -662,8 +666,13 @@ export default function StudentPortal() {
                           STATUS: REVOKED (CARELESS AI DETECTED &bull; -{((studentProgress?.aiPenaltyCycles || 0) + 1) * 5} MARKS)
                         </div>
                       ) : !allLabsAttempted ? (
-                        <div className="text-[10px] text-amber-400/90 font-mono mt-1 font-semibold">
-                          In Progress ({attemptedCount} of 3 Labs Done)
+                        <div className="space-y-0.5 mt-1">
+                          <div className="text-[10px] text-amber-400/90 font-mono font-semibold">
+                            In Progress ({attemptedCount} of 3 Labs Done)
+                          </div>
+                          <div className="text-[9px] text-slate-500 font-mono">
+                            Composite score calculated once all 3 labs are complete
+                          </div>
                         </div>
                       ) : (studentProgress?.aiPenaltyCycles || 0) > 0 ? (
                         <div className="text-[10px] text-red-400 font-mono mt-1 font-bold">

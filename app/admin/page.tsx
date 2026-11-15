@@ -277,7 +277,10 @@ export default function AdminDashboard() {
     return () => clearInterval(interval);
   }, [isAuthenticated, passkey]);
 
-  // Sort students: active attempts with scores first (descending), then pending students alphabetically
+  const isCompletedAllLabs = (s: any) =>
+    Boolean(s.ganAttempted && s.vaeAttempted && s.lstmAttempted);
+
+  // Check if student has attempted any activity in this system attempt
   const hasAttempted = (s: any) =>
     (s.overallScore || 0) > 0 ||
     (s.history && s.history.length > 0) ||
@@ -285,14 +288,34 @@ export default function AdminDashboard() {
     s.vaeAttempted ||
     s.lstmAttempted;
 
+  const attemptedCount = (s: any) =>
+    (s.ganAttempted ? 1 : 0) + (s.vaeAttempted ? 1 : 0) + (s.lstmAttempted ? 1 : 0);
+
+  // Sorting order:
+  // 1. Students who have completed ALL 3 labs rank at the top, sorted by composite overallScore descending
+  // 2. Students who have attempted 1 or 2 labs follow, sorted by number of attempted labs descending, then rollNumber
+  // 3. Unattempted students appear last, sorted alphabetically by rollNumber
   const sortedStudents = [...students].sort((a, b) => {
+    const aComplete = isCompletedAllLabs(a);
+    const bComplete = isCompletedAllLabs(b);
+
+    if (aComplete && !bComplete) return -1;
+    if (!aComplete && bComplete) return 1;
+
+    if (aComplete && bComplete) {
+      return (b.overallScore || 0) - (a.overallScore || 0);
+    }
+
     const aAttempted = hasAttempted(a);
     const bAttempted = hasAttempted(b);
     if (aAttempted && !bAttempted) return -1;
     if (!aAttempted && bAttempted) return 1;
+
     if (aAttempted && bAttempted) {
-      return (b.overallScore || 0) - (a.overallScore || 0);
+      const diffCount = attemptedCount(b) - attemptedCount(a);
+      if (diffCount !== 0) return diffCount;
     }
+
     return a.rollNumber.localeCompare(b.rollNumber);
   });
 
@@ -302,6 +325,9 @@ export default function AdminDashboard() {
   const testStudents = students.filter(
     (s) => s.rollNumber.includes("TEST") || s.rollNumber.includes("99")
   );
+  const completedStudentsList = students
+    .filter(isCompletedAllLabs)
+    .sort((a, b) => (b.overallScore || 0) - (a.overallScore || 0));
   const attemptedList = students.filter(hasAttempted);
 
   // Filter access logs
@@ -493,12 +519,12 @@ export default function AdminDashboard() {
                 <div>
                   <div className="text-xs font-mono text-slate-400">Class Average:</div>
                   <div className="text-xl font-bold text-amber-300">
-                    {attemptedList.length > 0
+                    {completedStudentsList.length > 0
                       ? `${Math.round(
-                          attemptedList.reduce((a, s) => a + (s.overallScore || 0), 0) /
-                            attemptedList.length
+                          completedStudentsList.reduce((a, s) => a + (s.overallScore || 0), 0) /
+                            completedStudentsList.length
                         )} / 100`
-                      : "No attempts yet"}
+                      : "No completed attempts yet"}
                   </div>
                 </div>
               </div>
@@ -639,28 +665,28 @@ export default function AdminDashboard() {
                             >
                               {/* Leaderboard Rank */}
                               <td className="p-3.5 text-center font-bold">
-                                {hasAttempted(st) ? (
+                                {isCompletedAllLabs(st) ? (
                                   (() => {
-                                    const rankIdx = attemptedList.findIndex(
+                                    const rankIdx = completedStudentsList.findIndex(
                                       (a) => a.rollNumber === st.rollNumber
                                     );
                                     if (rankIdx === 0) {
                                       return (
-                                        <span className="inline-flex items-center justify-center w-7 h-7 rounded-full bg-amber-500/20 text-amber-300 border border-amber-500/50 shadow-sm">
+                                        <span className="inline-flex items-center justify-center w-7 h-7 rounded-full bg-amber-500/20 text-amber-300 border border-amber-500/50 shadow-sm" title="Rank #1 (Completed All Labs)">
                                           🥇
                                         </span>
                                       );
                                     }
                                     if (rankIdx === 1) {
                                       return (
-                                        <span className="inline-flex items-center justify-center w-7 h-7 rounded-full bg-slate-400/20 text-slate-300 border border-slate-400/50 shadow-sm">
+                                        <span className="inline-flex items-center justify-center w-7 h-7 rounded-full bg-slate-400/20 text-slate-300 border border-slate-400/50 shadow-sm" title="Rank #2 (Completed All Labs)">
                                           🥈
                                         </span>
                                       );
                                     }
                                     if (rankIdx === 2) {
                                       return (
-                                        <span className="inline-flex items-center justify-center w-7 h-7 rounded-full bg-amber-700/20 text-amber-500 border border-amber-700/50 shadow-sm">
+                                        <span className="inline-flex items-center justify-center w-7 h-7 rounded-full bg-amber-700/20 text-amber-500 border border-amber-700/50 shadow-sm" title="Rank #3 (Completed All Labs)">
                                           🥉
                                         </span>
                                       );
@@ -671,6 +697,10 @@ export default function AdminDashboard() {
                                       </span>
                                     );
                                   })()
+                                ) : hasAttempted(st) ? (
+                                  <span className="text-amber-400/90 font-mono text-[10px] bg-amber-950/40 border border-amber-800/40 px-2 py-0.5 rounded" title="Student has not attempted all 3 labs yet">
+                                    In Progress ({attemptedCount(st)}/3)
+                                  </span>
                                 ) : (
                                   <span className="text-slate-600 font-mono text-xs">—</span>
                                 )}
@@ -839,7 +869,7 @@ export default function AdminDashboard() {
 
                               {/* Composite Best Score */}
                               <td className="p-3.5 text-center">
-                                {hasAttempted(st) ? (
+                                {isCompletedAllLabs(st) ? (
                                   <span
                                     className={`inline-block px-3 py-1 rounded-xl text-sm font-bold ${
                                       (st.overallScore ?? 0) < 0
@@ -854,8 +884,11 @@ export default function AdminDashboard() {
                                     {st.overallScore || 0} / 100
                                   </span>
                                 ) : (
-                                  <span className="text-slate-500 text-[11px] font-mono px-2 py-0.5 rounded bg-slate-900/60 border border-slate-800">
-                                    Not Attempted
+                                  <span
+                                    className="px-2 py-0.5 rounded text-[11px] font-bold bg-slate-800 text-slate-500"
+                                    title="Composite score is not calculated until candidate attempts all 3 labs"
+                                  >
+                                    —
                                   </span>
                                 )}
                               </td>
@@ -954,7 +987,9 @@ export default function AdminDashboard() {
                                       <div className="bg-slate-900 border border-amber-500/30 p-2 rounded-xl flex items-center justify-between">
                                         <span className="text-amber-400 font-bold">Composite Score:</span>
                                         <span className={(st.overallScore ?? 0) < 0 ? "text-red-400 font-bold" : "text-amber-300 font-bold"}>
-                                          {st.overallScore ?? 0} / 100
+                                          {isCompletedAllLabs(st)
+                                            ? `${st.overallScore ?? 0} / 100`
+                                            : "— (Incomplete: All 3 labs required)"}
                                         </span>
                                       </div>
                                     </div>
