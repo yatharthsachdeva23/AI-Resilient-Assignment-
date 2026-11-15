@@ -96,10 +96,16 @@ export function middleware(req: NextRequest) {
 
 export const config = {
   matcher: [
-    /*
-     * Match all request paths except for:
-     * - _next/static, _next/image, favicon.ico, and static assets in public/
-     */
-    "/((?!_next/static|_next/image|favicon.ico|dtu-logo.png|.*\\.(?:svg|png|jpg|jpeg|gif|webp)$).*)",
+    "/",
+    "/admin",
+    "/api/session",
+    "/api/session/log-event",
+    "/api/session/lstm-step",
+    "/api/evaluate-gan",
+    "/api/evaluate-vae",
+    "/api/evaluate-lstm",
+    "/api/verify",
+    "/api/verify-face",
+    "/api/verify-security",
   ],
 };

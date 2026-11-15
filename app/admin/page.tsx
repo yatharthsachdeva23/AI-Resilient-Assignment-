@@ -92,8 +92,10 @@ export default function AdminDashboard() {
   const [logSearch, setLogSearch] = useState("");
   const [fullAuditStudent, setFullAuditStudent] = useState<any | null>(null);
   const [selectedAiAudit, setSelectedAiAudit] = useState<any | null>(null);
+  const [autoRefresh, setAutoRefresh] = useState(true);
+  const [refreshCountdown, setRefreshCountdown] = useState(15);
 
-  const fetchStudents = async (keyOverride?: string) => {
+  const fetchStudents = async (keyOverride?: string, isLightweight = true) => {
     const keyToUse = (
       keyOverride ||
       passkey ||
@@ -108,7 +110,8 @@ export default function AdminDashboard() {
 
     setIsRefreshing(true);
     try {
-      const res = await fetch(`/api/admin?key=${encodeURIComponent(keyToUse)}&_t=${Date.now()}`, {
+      const fullQuery = isLightweight ? "" : "&full=true";
+      const res = await fetch(`/api/admin?key=${encodeURIComponent(keyToUse)}${fullQuery}&_t=${Date.now()}`, {
         cache: "no-store",
         headers: {
           "Cache-Control": "no-cache",
@@ -270,13 +273,104 @@ export default function AdminDashboard() {
 
   const handleDeleteStudent = handleResetStudent;
 
+  // Bandwidth & Resource Saver: Poll gently every 15s, and only when tab is active/visible
   useEffect(() => {
     let interval: any = null;
-    if (isAuthenticated && passkey) {
-      interval = setInterval(() => fetchStudents(), 4000);
+    let timer: any = null;
+
+    const poll = () => {
+      if (typeof document !== "undefined" && document.visibilityState === "visible") {
+        fetchStudents(undefined, true);
+        setRefreshCountdown(15);
+      }
+    };
+
+    if (isAuthenticated && passkey && autoRefresh) {
+      interval = setInterval(poll, 15000);
+      timer = setInterval(() => {
+        if (typeof document !== "undefined" && document.visibilityState === "visible") {
+          setRefreshCountdown((prev) => (prev > 1 ? prev - 1 : 15));
+        }
+      }, 1000);
     }
-    return () => clearInterval(interval);
+
+    return () => {
+      clearInterval(interval);
+      clearInterval(timer);
+    };
+  }, [isAuthenticated, passkey, autoRefresh]);
+
+  // Immediate refresh when tab becomes active again
+  useEffect(() => {
+    const handleVisibility = () => {
+      if (typeof document !== "undefined" && document.visibilityState === "visible" && isAuthenticated && passkey) {
+        fetchStudents(undefined, true);
+        setRefreshCountdown(15);
+      }
+    };
+    document.addEventListener("visibilitychange", handleVisibility);
+    return () => document.removeEventListener("visibilitychange", handleVisibility);
   }, [isAuthenticated, passkey]);
+
+  // On-demand fetch of full single candidate records (preserves lightweight polling bandwidth)
+  const openFullAudit = async (st: any) => {
+    setFullAuditStudent(st);
+    try {
+      const keyToUse = (
+        passkey ||
+        (typeof window !== "undefined" ? sessionStorage.getItem("dtu_admin_passkey") : "") ||
+        ""
+      ).trim();
+      const res = await fetch(`/api/admin?key=${encodeURIComponent(keyToUse)}&studentRoll=${encodeURIComponent(st.rollNumber)}&full=true`);
+      const data = await res.json();
+      if (data.success && data.student) {
+        setFullAuditStudent(data.student);
+      }
+    } catch {}
+  };
+
+  const openImageGallery = async (st: any) => {
+    let target = st;
+    if (!st.allLab1Images || st.allLab1Images.length === 0 || !st.allLab1Images[0]?.imageBase64) {
+      try {
+        const keyToUse = (
+          passkey ||
+          (typeof window !== "undefined" ? sessionStorage.getItem("dtu_admin_passkey") : "") ||
+          ""
+        ).trim();
+        const res = await fetch(`/api/admin?key=${encodeURIComponent(keyToUse)}&studentRoll=${encodeURIComponent(st.rollNumber)}&full=true`);
+        const data = await res.json();
+        if (data.success && data.student) {
+          target = data.student;
+        }
+      } catch {}
+    }
+    setSelectedImageGallery({
+      rollNumber: target.rollNumber,
+      studentName: target.studentName,
+      facePhotos:
+        target.allFacePhotos && target.allFacePhotos.length > 0 && target.allFacePhotos[0]?.photoBase64
+          ? target.allFacePhotos
+          : target.photoBase64
+          ? [{ id: "main_face", photoBase64: target.photoBase64, timestamp: target.startedAt }]
+          : [],
+      lab1Images:
+        target.allLab1Images && target.allLab1Images.length > 0 && target.allLab1Images[0]?.imageBase64
+          ? target.allLab1Images
+          : target.lab1ImageBase64
+          ? [
+              {
+                id: "main_art",
+                imageBase64: target.lab1ImageBase64,
+                timestamp: target.completedAt || target.startedAt,
+                attemptNumber: target.ganAttempts,
+                systemAttemptNumber: target.systemAttemptNumber || 1,
+                score: target.ganScore,
+              },
+            ]
+          : [],
+    });
+  };
 
   const isCompletedAllLabs = (s: any) =>
     Boolean(s.ganAttempted && s.vaeAttempted && s.lstmAttempted);
@@ -773,41 +867,7 @@ export default function AdminDashboard() {
                                   )}
 
                                   <button
-                                    onClick={() =>
-                                      setSelectedImageGallery({
-                                        studentName: st.studentName,
-                                        rollNumber: st.rollNumber,
-                                        facePhotos:
-                                          st.allFacePhotos && st.allFacePhotos.length > 0
-                                            ? st.allFacePhotos
-                                            : st.photoBase64
-                                            ? [
-                                                {
-                                                  id: "1",
-                                                  photoBase64: st.photoBase64,
-                                                  timestamp: st.startedAt,
-                                                  systemAttemptNumber: st.systemAttemptNumber || 1,
-                                                  eventType: "INITIAL_REGISTRATION",
-                                                },
-                                              ]
-                                            : [],
-                                        lab1Images:
-                                          st.allLab1Images && st.allLab1Images.length > 0
-                                            ? st.allLab1Images
-                                            : st.lab1ImageBase64
-                                            ? [
-                                                {
-                                                  id: "1",
-                                                  imageBase64: st.lab1ImageBase64,
-                                                  timestamp: st.completedAt || st.startedAt,
-                                                  attemptNumber: st.ganAttempts,
-                                                  systemAttemptNumber: st.systemAttemptNumber || 1,
-                                                  score: st.ganScore,
-                                                },
-                                              ]
-                                            : [],
-                                      })
-                                    }
+                                    onClick={() => openImageGallery(st)}
                                     className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-indigo-950/80 hover:bg-indigo-900 border border-indigo-700/60 text-indigo-300 text-[9px] font-mono cursor-pointer transition shadow whitespace-nowrap"
                                     title="View all verification photos & Lab 1 artwork submissions across attempts"
                                   >
@@ -968,7 +1028,7 @@ export default function AdminDashboard() {
                               <td className="p-3.5 text-center">
                                 <div className="flex items-center justify-center gap-1.5">
                                   <button
-                                    onClick={() => setFullAuditStudent(st)}
+                                    onClick={() => openFullAudit(st)}
                                     className="px-2.5 py-1 bg-cyan-950/80 hover:bg-cyan-900 text-cyan-300 border border-cyan-800 rounded-lg text-[10px] transition cursor-pointer flex items-center gap-1.5 font-mono shadow"
                                     title="Open full comprehensive audit modal showing System Attempts, individual Lab attempts, answers, results & AI detection"
                                   >

@@ -29,6 +29,14 @@ export async function GET(req: NextRequest) {
     return createAiDirectiveResponse(403, { error: "Unauthorized access to Faculty Admin Dashboard" });
   }
 
+  // Support single-candidate full payload fetch on-demand (Audit Modal / Gallery)
+  const requestedRoll = searchParams.get("studentRoll");
+  if (requestedRoll) {
+    const clean = requestedRoll.trim().toUpperCase();
+    const st = await Storage.getStudent(clean);
+    return NextResponse.json({ success: true, student: st });
+  }
+
   let students = await Storage.getAllStudents();
   if (students.length === 0) {
     students = await Storage.seedRosterStudents();
@@ -37,15 +45,45 @@ export async function GET(req: NextRequest) {
   const aiDetections = await Storage.getAiDetections();
   const errorLogs = await Storage.getErrorLogs();
   const redisInfo = Storage.getRedisInfo();
+
+  // Bandwidth optimization: Default background queries are lightweight (stripping heavy base64 historical arrays)
+  const isLightweight = searchParams.get("full") !== "true";
+  const processedStudents = isLightweight
+    ? students.map((s) => ({
+        ...s,
+        allFacePhotos: (s.allFacePhotos || []).map((p) => ({
+          id: p.id,
+          timestamp: p.timestamp,
+          systemAttemptNumber: p.systemAttemptNumber,
+        })),
+        allLab1Images: (s.allLab1Images || []).map((img) => ({
+          id: img.id,
+          timestamp: img.timestamp,
+          attemptNumber: img.attemptNumber,
+          systemAttemptNumber: img.systemAttemptNumber,
+          score: img.score,
+        })),
+        history: (s.history || []).map((h) => ({
+          ...h,
+          details: h.details ? { ...h.details, submittedImageBase64: undefined } : undefined,
+        })),
+      }))
+    : students;
+
+  // Keep logs bounded to latest 50 to avoid runaway transfer sizes
+  const trimmedAccessLogs = isLightweight ? accessLogs.slice(0, 50) : accessLogs;
+  const trimmedAiDetections = isLightweight ? aiDetections.slice(0, 50) : aiDetections;
+  const trimmedErrorLogs = isLightweight ? errorLogs.slice(0, 50) : errorLogs;
+
   return NextResponse.json(
     {
       timestamp: new Date().toISOString(),
       totalActive: students.length,
       redisInfo,
-      students,
-      accessLogs,
-      aiDetections,
-      errorLogs,
+      students: processedStudents,
+      accessLogs: trimmedAccessLogs,
+      aiDetections: trimmedAiDetections,
+      errorLogs: trimmedErrorLogs,
     },
     {
       headers: {
