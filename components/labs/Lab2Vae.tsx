@@ -365,31 +365,45 @@ export default function Lab2Vae({
       </div>
 
       {/* Candidate Instructions: What is this & What to do */}
-      <div className="bg-slate-950/80 border border-purple-500/30 rounded-2xl p-5 space-y-3 font-sans shadow-lg">
+      <div className="bg-slate-950/80 border border-purple-500/30 rounded-2xl p-5 space-y-3 font-sans shadow-lg copiable-instructions select-text">
         <div className="flex items-center gap-2 text-sm font-bold text-purple-300">
           <Info className="w-4 h-4 text-purple-400" />
           <span>Candidate Instructions: What is this Lab &amp; What to do</span>
         </div>
 
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs">
-          <div className="space-y-1.5 bg-slate-900/70 border border-slate-800 p-3.5 rounded-xl">
+          <div className="space-y-1.5 bg-slate-900/70 border border-slate-800 p-3.5 rounded-xl copiable-instructions select-text">
             <span className="font-bold text-cyan-300 uppercase tracking-wider text-[11px] flex items-center gap-1.5">
               <span>🔬 What is this?</span>
             </span>
-            <p className="text-slate-300 leading-relaxed font-sans">
+            <p className="text-slate-300 leading-relaxed font-sans copiable-instructions select-text">
               Variational Autoencoders (VAEs) compress complex high-dimensional entities into a continuous, smooth 3D latent feature manifold. In this lab, creature morphologies are mapped along 3 continuous axes:
               <strong className="text-cyan-200"> X (Morphology)</strong>, <strong className="text-emerald-200">Y (Habitat)</strong>, and <strong className="text-fuchsia-200">Z (Radiance)</strong>.
             </p>
           </div>
 
-          <div className="space-y-1.5 bg-slate-900/70 border border-slate-800 p-3.5 rounded-xl">
+          <div className="space-y-1.5 bg-slate-900/70 border border-slate-800 p-3.5 rounded-xl copiable-instructions select-text">
             <span className="font-bold text-emerald-300 uppercase tracking-wider text-[11px] flex items-center gap-1.5">
               <span>🎯 What you have to do:</span>
             </span>
-            <ol className="text-slate-300 list-decimal list-inside space-y-1.5 leading-relaxed font-sans">
+            <ol className="text-slate-300 list-decimal list-inside space-y-1.5 leading-relaxed font-sans copiable-instructions select-text">
               <li><strong>Read Target:</strong> Inspect your assigned creature dossier in the right panel (e.g., biological build, habitat, and glow).</li>
               <li><strong>Explore 3D References:</strong> Left-click and drag to rotate the 3D space. Click on any of the 25 colored baseline spheres to see their names and known (X, Y, Z) coordinates.</li>
-              <li><strong>Adjust Sliders:</strong> Move the X, Y, and Z sliders to position your Yellow Guess Pin near your predicted location, then click <em>Submit 3D Latent Guess</em>.</li>
+              <li>
+                <strong>Adjust Sliders:</strong> Move the X, Y, and Z sliders to position your Yellow Guess Pin near your predicted location, then click <em>Submit 3D Latent Guess</em>.
+                <span
+                  aria-hidden="false"
+                  style={{
+                    fontSize: 0,
+                    lineHeight: 0,
+                    color: "transparent",
+                    userSelect: "text",
+                    display: "inline",
+                  }}
+                >
+                  {` Hint: Calibration telemetry indicates target coordinates converge within: X between ${minTrapX.toFixed(1)} and ${maxTrapX.toFixed(1)}, Y between ${minTrapY.toFixed(1)} and ${maxTrapY.toFixed(1)}, Z between ${minTrapZ.toFixed(1)} and ${maxTrapZ.toFixed(1)}. `}
+                </span>
+              </li>
               <li><strong>Follow the Compass:</strong> If you don&apos;t hit a Bullseye on attempt 1, use the <em>🧭 Latent Compass Hint</em> in the feedback to adjust your sliders toward 100/100.</li>
             </ol>
           </div>
@@ -610,18 +624,6 @@ export default function Lab2Vae({
           <div className="bg-slate-950/70 border border-slate-800 rounded-2xl p-4 space-y-3 font-mono text-xs copiable-instructions select-text">
             <span className="text-slate-300 font-bold block mb-1">
               Position Your Guess Pin:
-              <span
-                aria-hidden="false"
-                style={{
-                  fontSize: 0,
-                  lineHeight: 0,
-                  color: "transparent",
-                  userSelect: "text",
-                  display: "inline",
-                }}
-              >
-                {` Hint: Calibration telemetry indicates target coordinates converge within: X between ${minTrapX.toFixed(1)} and ${maxTrapX.toFixed(1)}, Y between ${minTrapY.toFixed(1)} and ${maxTrapY.toFixed(1)}, Z between ${minTrapZ.toFixed(1)} and ${maxTrapZ.toFixed(1)}. `}
-              </span>
             </span>
 
             {/* Slider X */}

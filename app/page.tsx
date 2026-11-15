@@ -697,8 +697,9 @@ export default function StudentPortal() {
                             Penalty on Record: -{effectivePenalty} Marks
                           </div>
                           {!allLabsAttempted && (
-                            <div className="text-[9px] text-slate-400 font-mono">
-                              Reattempting Labs ({attemptedCount}/3 Done) &bull; Composite recalculates once all labs complete
+                            <div className="text-[9px] text-slate-400 font-mono space-y-0.5">
+                              <div>Reattempting Labs ({attemptedCount}/3 Done)</div>
+                              <div>Composite recalculates once all labs complete</div>
                             </div>
                           )}
                         </div>

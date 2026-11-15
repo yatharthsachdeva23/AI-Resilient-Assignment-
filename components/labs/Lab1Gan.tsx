@@ -220,27 +220,27 @@ export default function Lab1Gan({
         </div>
 
         {/* Candidate Instructions: What is this & What to do */}
-        <div className="bg-slate-900/80 border border-cyan-500/30 rounded-2xl p-4 space-y-3 font-sans shadow-lg">
+        <div className="bg-slate-900/80 border border-cyan-500/30 rounded-2xl p-4 space-y-3 font-sans shadow-lg copiable-instructions select-text">
           <div className="flex items-center gap-2 text-sm font-bold text-cyan-300">
             <Info className="w-4 h-4 text-cyan-400" />
             <span>Candidate Instructions: What is this Lab &amp; What to do</span>
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs">
-            <div className="space-y-1.5 bg-slate-950/70 border border-slate-800 p-3.5 rounded-xl">
+            <div className="space-y-1.5 bg-slate-950/70 border border-slate-800 p-3.5 rounded-xl copiable-instructions select-text">
               <span className="font-bold text-cyan-300 uppercase tracking-wider text-[11px] flex items-center gap-1.5">
                 <span>🔬 What is this?</span>
               </span>
-              <p className="text-slate-300 leading-relaxed font-sans">
+              <p className="text-slate-300 leading-relaxed font-sans copiable-instructions select-text">
                 Generative Adversarial Networks (GANs) and modern generative vision models synthesize images from prompts, evaluated by a discriminator. This lab tests your capability to overcome spatial binding and multi-attribute composition limits across a strict 20-point computer vision discriminator checklist.
               </p>
             </div>
 
-            <div className="space-y-1.5 bg-slate-950/70 border border-slate-800 p-3.5 rounded-xl">
+            <div className="space-y-1.5 bg-slate-950/70 border border-slate-800 p-3.5 rounded-xl copiable-instructions select-text">
               <span className="font-bold text-emerald-300 uppercase tracking-wider text-[11px] flex items-center gap-1.5">
                 <span>🎯 What you have to do:</span>
               </span>
-              <ol className="text-slate-300 list-decimal list-inside space-y-1.5 leading-relaxed font-sans">
+              <ol className="text-slate-300 list-decimal list-inside space-y-1.5 leading-relaxed font-sans copiable-instructions select-text">
                 <li><strong>Examine Specifications:</strong> Review your assigned 20 required visual attributes in the dossier below (subject details, environment, lighting, and composition).</li>
                 <li><strong>Generate Artwork:</strong> Open any generative AI image tool (Midjourney, DALL-E 3, Bing Image Creator, FLUX, Stable Diffusion, etc.) and write a prompt incorporating all 20 elements.</li>
                 <li><strong>Upload &amp; Evaluate:</strong> Save your generated image (PNG/JPG/WebP) and upload it below. Our discriminator will evaluate each attribute (5 pts each, up to 100/100).</li>
