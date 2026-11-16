@@ -193,7 +193,7 @@ export async function POST(req: NextRequest) {
       const updated = await Storage.recordAttempt(cleanRoll, "vae", 0, {
         targetName: studentTarget.name,
         placedCoord: { x, y, z },
-        proximityZone: "BULLSEYE",
+        proximityZone: "COLD",
         rawSpatialScore: 0,
         attemptNumber: currentAttemptNumber,
         attemptMultiplier: 1.0,
@@ -204,8 +204,8 @@ export async function POST(req: NextRequest) {
         sampleClicks,
         requiredSampleClicks: 2,
         simulatedUserScore: 100,
-        proximityFeedback: "Direct Hit! (Bullseye - High Latent Alignment)",
-        directionalHint: "Direct alignment achieved!",
+        proximityFeedback: "Zero Exploration Detected (insufficient reference nodes inspected)",
+        directionalHint: "Uncalibrated guess: candidate inspected fewer than 2 reference sample nodes in 3D manifold.",
         evaluatedAt: new Date().toISOString(),
       });
 

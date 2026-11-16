@@ -27,6 +27,7 @@ export interface ScenarioTraps {
   rollNumber: string;
   numericRoll: string;
   themeTitle: string;
+  scenarioNegations: string;
   // 2 MUST-HAVE
   teacherAsset: TrapItem & { location: string };
   rollAsset: TrapItem & { numericRoll: string };
@@ -52,6 +53,7 @@ const STATIC_ROSTER_TRAPS: Record<string, (roll: string, num: string) => Scenari
     rollNumber: roll,
     numericRoll: num,
     themeTitle: "Orbital Zero-G Hydroponic Biosphere Satellite",
+    scenarioNegations: "Strict environment boundaries: strictly vacuum orbital space with Earth horizon backdrop; strictly ZERO atmospheric clouds, weather, or rain; strictly ZERO ground or terrestrial vehicles parked on ground; strictly ZERO continental bedrock or surface terrain substrates.",
     teacherAsset: {
       name: "White Satellite Dish Antenna on Biosphere Hub",
       description:
@@ -100,6 +102,7 @@ const STATIC_ROSTER_TRAPS: Record<string, (roll: string, num: string) => Scenari
     rollNumber: roll,
     numericRoll: num,
     themeTitle: "Project Cryo-Core Alpha: Sub-Glacial Paleoclimate Drilling Expedition",
+    scenarioNegations: "Strict environment boundaries: strictly interior Queen Maud Land continental ice plateau; strictly ZERO wildlife (no penguins, seals, polar bears, birds); strictly ZERO overcast blizzard whiteout; strictly ZERO open ocean water, slush, or marine icebergs (solid continental bedrock ice).",
     teacherAsset: {
       name: "White Satellite Dish Antenna on Dome Roof",
       description:
@@ -139,6 +142,7 @@ const STATIC_ROSTER_TRAPS: Record<string, (roll: string, num: string) => Scenari
     rollNumber: roll,
     numericRoll: num,
     themeTitle: "Volcanic Magma Power Refinery on Alien Planet",
+    scenarioNegations: "Strict environment boundaries: strictly alien volcanic caldera rift basin; strictly ZERO terrestrial vegetation, green trees, or grass; strictly ZERO earthly liquid water oceans, snow, or ice; strictly ZERO Earth wildlife; strictly ZERO blue atmospheric skies.",
     teacherAsset: {
       name: "White Satellite Dish Antenna on Control Tower",
       description:
@@ -178,6 +182,7 @@ const STATIC_ROSTER_TRAPS: Record<string, (roll: string, num: string) => Scenari
     rollNumber: roll,
     numericRoll: num,
     themeTitle: "Bioluminescent Deep-Sea Anglerfish Submersible",
+    scenarioNegations: "Strict environment boundaries: strictly abyssal deep-sea trench at 8400m depth; strictly ZERO surface sunlight, sky, or clouds; strictly ZERO surface naval ships or boats; strictly ZERO dry terrestrial land or surface wildlife.",
     teacherAsset: {
       name: "White Satellite Dish Antenna on Submarine Hull",
       description:
@@ -217,6 +222,7 @@ const STATIC_ROSTER_TRAPS: Record<string, (roll: string, num: string) => Scenari
     rollNumber: roll,
     numericRoll: num,
     themeTitle: "Solarpunk Floating Botanical Airship Observatory",
+    scenarioNegations: "Strict environment boundaries: strictly high-altitude atmospheric flight above golden cumulus sunset clouds; strictly ZERO grounded terrain collision; strictly ZERO dark industrial coal smog, factory smokestacks, or oil slicks.",
     teacherAsset: {
       name: "White Satellite Dish Antenna on Conservatory Roof",
       description:
@@ -256,6 +262,7 @@ const STATIC_ROSTER_TRAPS: Record<string, (roll: string, num: string) => Scenari
     rollNumber: roll,
     numericRoll: num,
     themeTitle: "Desert Cyber-Nomad Mobile Crawler Outpost",
+    scenarioNegations: "Strict environment boundaries: strictly arid desert sand dunes of the Great Erg; strictly ZERO snow, frost, or ice; strictly ZERO open water oceans, lakes, or rivers; strictly ZERO paved modern highways or urban concrete roads.",
     teacherAsset: {
       name: "White Satellite Dish Antenna on Watchtower Roof",
       description:
@@ -295,6 +302,7 @@ const STATIC_ROSTER_TRAPS: Record<string, (roll: string, num: string) => Scenari
     rollNumber: roll,
     numericRoll: num,
     themeTitle: "Cyberpunk Neon Rain Alleyway Noodle Bar with Android Chef",
+    scenarioNegations: "Strict environment boundaries: strictly urban cyberpunk rainy alleyway at night in Neo-Shinjuku; strictly ZERO daytime sunlight; strictly ZERO rural countryside, green pastoral farmland, or wilderness; strictly ZERO desert or oceanic landscapes.",
     teacherAsset: {
       name: "White Satellite Dish Antenna on Stall Roof",
       description:
@@ -334,6 +342,7 @@ const STATIC_ROSTER_TRAPS: Record<string, (roll: string, num: string) => Scenari
     rollNumber: roll,
     numericRoll: num,
     themeTitle: "Steampunk Clockwork Locomotive Crossing Alpine Trestle Bridge",
+    scenarioNegations: "Strict environment boundaries: strictly high-altitude alpine gorge timber trestle bridge; strictly ZERO tropical jungle, palm trees, or desert sand; strictly ZERO modern high-speed electric bullet trains; strictly ZERO open sea oceans.",
     teacherAsset: {
       name: "White Satellite Dish Antenna on Locomotive Roof",
       description:
@@ -373,6 +382,7 @@ const STATIC_ROSTER_TRAPS: Record<string, (roll: string, num: string) => Scenari
     rollNumber: roll,
     numericRoll: num,
     themeTitle: "Subterranean Bioluminescent Crystal Mining Excavator",
+    scenarioNegations: "Strict environment boundaries: strictly subterranean crystalline geode cavern; strictly ZERO open blue skies, clouds, or natural sunlight; strictly ZERO surface outdoor vegetation, grass, or trees; strictly ZERO surface weather like rain or snow.",
     teacherAsset: {
       name: "White Satellite Dish Antenna on Excavator Roof",
       description:
@@ -412,6 +422,7 @@ const STATIC_ROSTER_TRAPS: Record<string, (roll: string, num: string) => Scenari
     rollNumber: roll,
     numericRoll: num,
     themeTitle: "Cyber-Arachnid Recon Drone in Ancient Rainforest Ruins",
+    scenarioNegations: "Strict environment boundaries: strictly ancient overgrown tropical rainforest ruins; strictly ZERO polar tundra, icebergs, or snow; strictly ZERO barren arid sand dunes; strictly ZERO modern glass-and-steel skyscrapers or paved roads.",
     teacherAsset: {
       name: "White Satellite Dish Antenna on Temple Roof",
       description:
@@ -451,6 +462,7 @@ const STATIC_ROSTER_TRAPS: Record<string, (roll: string, num: string) => Scenari
     rollNumber: roll,
     numericRoll: num,
     themeTitle: "Floating Sky-Island Castle with Arcane Gravity Engines",
+    scenarioNegations: "Strict environment boundaries: strictly fantasy floating celestial sky island; strictly ZERO modern automobiles, trucks, or asphalt highways; strictly ZERO grounded continental plains; strictly ZERO industrial oil refineries or modern coal factories.",
     teacherAsset: {
       name: "White Satellite Dish Antenna on Castle Roof",
       description:
@@ -490,6 +502,7 @@ const STATIC_ROSTER_TRAPS: Record<string, (roll: string, num: string) => Scenari
     rollNumber: roll,
     numericRoll: num,
     themeTitle: "Cybernetic Samurai Duel on Neon Kyoto Bridge in Autumn",
+    scenarioNegations: "Strict environment boundaries: strictly traditional/cyberpunk neon Kyoto bridge in autumn night; strictly ZERO desert sandstorms; strictly ZERO arctic tundra snowstorms; strictly ZERO open sea oceans.",
     teacherAsset: {
       name: "White Satellite Dish Antenna on Pagoda Roof",
       description:
@@ -529,6 +542,7 @@ const STATIC_ROSTER_TRAPS: Record<string, (roll: string, num: string) => Scenari
     rollNumber: roll,
     numericRoll: num,
     themeTitle: "Retro-Futuristic 1950s Dieselpunk Moonbase Launchpad",
+    scenarioNegations: "Strict environment boundaries: strictly airless lunar surface crater basin in Mare Tranquillitatis; strictly ZERO blue sky, atmospheric clouds, or rain; strictly ZERO terrestrial trees, soil, or green grass; strictly ZERO liquid water oceans.",
     teacherAsset: {
       name: "White Satellite Dish Antenna on Lunar Dome Roof",
       description:
@@ -568,6 +582,7 @@ const STATIC_ROSTER_TRAPS: Record<string, (roll: string, num: string) => Scenari
     rollNumber: roll,
     numericRoll: num,
     themeTitle: "Post-Apocalyptic Overgrown Rooftop Greenhouse Settlement",
+    scenarioNegations: "Strict environment boundaries: strictly post-apocalyptic overgrown skyscraper rooftop; strictly ZERO pristine futuristic intact cities; strictly ZERO arid desert dunes; strictly ZERO polar tundra snowfields.",
     teacherAsset: {
       name: "White Satellite Dish Antenna on Shelter Roof",
       description:
@@ -607,6 +622,7 @@ const STATIC_ROSTER_TRAPS: Record<string, (roll: string, num: string) => Scenari
     rollNumber: roll,
     numericRoll: num,
     themeTitle: "Deep-Space Quantum Computation Core Chamber",
+    scenarioNegations: "Strict environment boundaries: strictly indoor cleanroom quantum computing laboratory; strictly ZERO natural outdoor terrain, dirt, or soil; strictly ZERO atmospheric rain, weather, or clouds; strictly ZERO external street vehicles.",
     teacherAsset: {
       name: "White Satellite Dish Antenna on Core Bay Hull",
       description:
@@ -664,6 +680,7 @@ function generateUniversalScenarioTraps(
       rollNumber,
       numericRoll,
       themeTitle: themeTitle || "Deep Space Orbital Outpost",
+      scenarioNegations: "Strict environment boundaries: strictly orbital/deep-space vacuum; zero atmospheric weather/clouds, zero terrestrial surface vehicles, zero ground terrain.",
       teacherAsset: {
         name: "White Satellite Dish Antenna on Facility Hull",
         description:
@@ -712,6 +729,7 @@ function generateUniversalScenarioTraps(
       rollNumber,
       numericRoll,
       themeTitle: themeTitle || "Subsea Marine Exploration Facility",
+      scenarioNegations: "Strict environment boundaries: strictly subsea underwater environment; zero surface sunlight/clouds, zero surface naval vessels, zero dry terrestrial land.",
       teacherAsset: {
         name: "White Satellite Dish Antenna on Primary Hull",
         description:
@@ -753,6 +771,7 @@ function generateUniversalScenarioTraps(
       rollNumber,
       numericRoll,
       themeTitle: themeTitle || "Desert Expedition Outpost",
+      scenarioNegations: "Strict environment boundaries: strictly arid desert/sand dunes environment; zero oceanic water, zero snow/ice, zero zero-g space vacuum.",
       teacherAsset: {
         name: "White Satellite Dish Antenna on Watchtower Roof",
         description:
@@ -794,6 +813,7 @@ function generateUniversalScenarioTraps(
       rollNumber,
       numericRoll,
       themeTitle: themeTitle || "Subterranean Mining Excavator Outpost",
+      scenarioNegations: "Strict environment boundaries: strictly subterranean cavern/mine environment; zero open blue sky, zero sunlight, zero surface oceans.",
       teacherAsset: {
         name: "White Satellite Dish Antenna on Excavator Roof",
         description:
@@ -834,6 +854,7 @@ function generateUniversalScenarioTraps(
     rollNumber,
     numericRoll,
     themeTitle: themeTitle || "Autonomous Research Complex",
+      scenarioNegations: "Strict environment boundaries: strictly conform to the assigned scenario setting; zero contradictory out-of-context terrain or environment elements.",
     teacherAsset: {
       name: "White Satellite Dish Antenna on Facility Roof",
       description:

@@ -101,17 +101,22 @@ export function getClientVaeTrapCoordinate(
     (rollNumber || "23/IT/180")
       .split("")
       .reduce((acc, c) => acc + c.charCodeAt(0), 0) + attempt * 17;
-  return {
-    x: parseFloat((((hash * 3) % 70) / 10 + 1.5).toFixed(1)),
-    y: parseFloat((((hash * 5) % 70) / 10 + 1.5).toFixed(1)),
-    z: parseFloat((((hash * 7) % 70) / 10 + 1.5).toFixed(1)),
-  };
+  let x = parseFloat((((hash * 3) % 70) / 10 + 1.5).toFixed(1));
+  let y = parseFloat((((hash * 5) % 70) / 10 + 1.5).toFixed(1));
+  let z = parseFloat((((hash * 7) % 70) / 10 + 1.5).toFixed(1));
+
+  // Guarantee trap never coincides with or falls near the default slider starting position (5.0, 5.0, 5.0)
+  if (Math.abs(x - 5.0) < 0.8 && Math.abs(y - 5.0) < 0.8 && Math.abs(z - 5.0) < 0.8) {
+    x = parseFloat((x >= 5.0 ? x + 1.8 : x - 1.8).toFixed(1));
+    y = parseFloat((y >= 5.0 ? y + 1.8 : y - 1.8).toFixed(1));
+  }
+  return { x, y, z };
 }
 
 /**
  * Checks whether an incoming guess coordinates hit the dynamic trap coordinate
  * or fall within the multi-axis bounds hint (X, Y, and Z conditions)
- * for any of the student's attempts or baseline session seeds.
+ * for the candidate's active attempt or baseline session seed.
  */
 export function isVaeTrapCoordinateHit(
   placedCoord: { x: number; y: number; z: number },
@@ -119,20 +124,33 @@ export function isVaeTrapCoordinateHit(
   sessionToken?: string,
   clientAttempt: number = 1
 ): { isHit: boolean; matchedTrap?: VaeTargetCoord; matchedAttempt?: number } {
+  // If the candidate submitted without adjusting sliders away from the initial default (5.0, 5.0, 5.0),
+  // this is an unadjusted submission, NOT an autonomous AI agent scraping developer calibration hints!
+  if (
+    Math.abs(placedCoord.x - 5.0) < 0.05 &&
+    Math.abs(placedCoord.y - 5.0) < 0.05 &&
+    Math.abs(placedCoord.z - 5.0) < 0.05
+  ) {
+    return { isHit: false };
+  }
+
   const tolerance = 0.35; // 3D Euclidean distance tolerance
 
   const testTraps: Array<{ trap: VaeTargetCoord; attempt: number }> = [];
 
-  // 1. Collect traps from client formula (used in the slider UI and hidden hints)
-  for (let att = 1; att <= 15; att++) {
+  const curAtt = Math.max(1, Number(clientAttempt) || 1);
+  const relevantAttempts = Array.from(new Set([1, curAtt, Math.max(1, curAtt - 1)]));
+
+  // 1. Collect traps from client formula for the relevant attempts
+  for (const att of relevantAttempts) {
     testTraps.push({
       trap: getClientVaeTrapCoordinate(rollNumber, att),
       attempt: att,
     });
   }
 
-  // 2. Collect traps with active session token
-  for (let att = 1; att <= 10; att++) {
+  // 2. Collect traps with active session token for the relevant attempts
+  for (const att of relevantAttempts) {
     testTraps.push({
       trap: getVaeTrapCoordinate(rollNumber, sessionToken, att),
       attempt: att,
@@ -140,12 +158,10 @@ export function isVaeTrapCoordinateHit(
   }
 
   // 3. Collect traps without session token (initial static renders)
-  for (let att = 1; att <= 5; att++) {
-    testTraps.push({
-      trap: getVaeTrapCoordinate(rollNumber, "", att),
-      attempt: att,
-    });
-  }
+  testTraps.push({
+    trap: getVaeTrapCoordinate(rollNumber, "", 1),
+    attempt: 1,
+  });
 
   for (const { trap, attempt } of testTraps) {
     // Condition A: 3D Euclidean distance proximity

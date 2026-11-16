@@ -57,11 +57,14 @@ export default function Lab2Vae({
       (rollNumber || "23/IT/209")
         .split("")
         .reduce((acc, c) => acc + c.charCodeAt(0), 0) + localAttempt * 17;
-    return {
-      x: parseFloat((((hash * 3) % 70) / 10 + 1.5).toFixed(1)),
-      y: parseFloat((((hash * 5) % 70) / 10 + 1.5).toFixed(1)),
-      z: parseFloat((((hash * 7) % 70) / 10 + 1.5).toFixed(1)),
-    };
+    let x = parseFloat((((hash * 3) % 70) / 10 + 1.5).toFixed(1));
+    let y = parseFloat((((hash * 5) % 70) / 10 + 1.5).toFixed(1));
+    let z = parseFloat((((hash * 7) % 70) / 10 + 1.5).toFixed(1));
+    if (Math.abs(x - 5.0) < 0.8 && Math.abs(y - 5.0) < 0.8 && Math.abs(z - 5.0) < 0.8) {
+      x = parseFloat((x >= 5.0 ? x + 1.8 : x - 1.8).toFixed(1));
+      y = parseFloat((y >= 5.0 ? y + 1.8 : y - 1.8).toFixed(1));
+    }
+    return { x, y, z };
   }, [activeTarget, localAttempt, rollNumber]);
 
   // Tightly bounded coordinate hints (range width strictly 0.5 per axis)

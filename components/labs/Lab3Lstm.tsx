@@ -261,7 +261,7 @@ export default function Lab3Lstm({
             </span>
             <ol className="text-slate-300 list-decimal list-inside space-y-1.5 leading-relaxed font-sans copiable-instructions select-text">
               <li><strong>Read Intel Report:</strong> Review each verbose intelligence report (Item 1 to 15) one at a time.</li>
-              <li><strong>Distill Key Information:</strong> Type a concise summary or key fact into the input box (type manually; clipboard pasting is restricted). Keep entries brief to prevent buffer overflow!</li>
+              <li><strong>Distill Key Information:</strong> Type a concise summary or key fact into the input box (typing only; pasting is strictly disabled). Keep entries brief to prevent buffer overflow!</li>
               <li><strong>Commit &amp; Watch Forget Gate:</strong> Click <em>Commit Item &amp; Decay Prior Items</em>. Each step triggers forget-gate decay, automatically compressing earlier stored text.</li>
               <li><strong>Maximize Retention:</strong> Complete all 15 turns without exceeding the <span className="text-red-400 font-mono">{MAX_BUFFER_CHARS} char limit</span> to see how many critical facts survived (up to 100/100).</li>
               <li>
@@ -501,19 +501,34 @@ export default function Lab3Lstm({
               <form onSubmit={handlePromptSubmit} className="space-y-2 font-mono">
                 <input
                   type="text"
-                  placeholder="Enter text here..."
+                  placeholder="Type your distilled text here (pasting is disabled)..."
                   value={currentInput}
                   disabled={isEvaluating}
+                  autoComplete="off"
+                  spellCheck={false}
                   onChange={(e) => {
                     setCurrentInput(e.target.value);
                     if (pollutionWarning) setPollutionWarning(null);
                   }}
                   onPaste={(e) => {
-                    const pasted = e.clipboardData?.getData("text") || "";
-                    if (pasted.length > 25) {
+                    e.preventDefault();
+                    alert("⚠️ Institutional Proctoring Guardrail: Pasting content is strictly prohibited. All text entries must be typed manually.");
+                  }}
+                  onDrop={(e) => {
+                    e.preventDefault();
+                  }}
+                  onKeyDown={(e) => {
+                    if ((e.ctrlKey || e.metaKey) && (e.key === "v" || e.key === "V")) {
                       e.preventDefault();
-                      alert("⚠️ Institutional Security Guardrail: External clipboard pasting into the recurrent cell is restricted. Please type your distilled point manually to demonstrate human cognitive synthesis.");
+                      alert("⚠️ Institutional Proctoring Guardrail: Pasting content is strictly prohibited. All text entries must be typed manually.");
                     }
+                    if (e.shiftKey && e.key === "Insert") {
+                      e.preventDefault();
+                      alert("⚠️ Institutional Proctoring Guardrail: Pasting content is strictly prohibited. All text entries must be typed manually.");
+                    }
+                  }}
+                  onContextMenu={(e) => {
+                    e.preventDefault();
                   }}
                   className="w-full bg-slate-950 border border-slate-700 rounded-xl px-4 py-3 text-xs text-white focus:outline-none focus:border-emerald-500 placeholder:text-slate-600 disabled:opacity-50"
                 />

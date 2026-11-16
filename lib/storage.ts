@@ -412,19 +412,42 @@ export const Storage = {
 
     if (isRedisAvailable()) {
       try {
-        const student = await redis!.get<StudentRecord>(`dtu:student:${clean}`);
+        // 1. Primary lookup: canonical normalized key
+        let student = await redis!.get<StudentRecord>(`dtu:student:${normalized}`);
         if (student) {
           recordRedisSuccess();
           return sanitizeRecord(student);
         }
 
-        // Try normalized lookup across rolls
+        // 2. Legacy lookup: non-normalized key
+        if (clean !== normalized) {
+          student = await redis!.get<StudentRecord>(`dtu:student:${clean}`);
+          if (student) {
+            // Migrate to canonical key and purge non-canonical duplicate
+            await redis!.set(`dtu:student:${normalized}`, student);
+            await redis!.del(`dtu:student:${clean}`);
+            await redis!.srem("dtu:all_rolls", clean);
+            await redis!.sadd("dtu:all_rolls", normalized);
+            recordRedisSuccess();
+            return sanitizeRecord(student);
+          }
+        }
+
+        // 3. Scan allRolls as fallback
         const allRolls = (await redis!.smembers("dtu:all_rolls")) || [];
         for (const r of allRolls) {
           if (normalizeKey(r as string) === normalized) {
             const found = await redis!.get<StudentRecord>(`dtu:student:${r}`);
-            recordRedisSuccess();
-            return sanitizeRecord(found || undefined);
+            if (found) {
+              await redis!.set(`dtu:student:${normalized}`, found);
+              if (r !== normalized) {
+                await redis!.del(`dtu:student:${r}`);
+                await redis!.srem("dtu:all_rolls", r);
+                await redis!.sadd("dtu:all_rolls", normalized);
+              }
+              recordRedisSuccess();
+              return sanitizeRecord(found);
+            }
           }
         }
         recordRedisSuccess();
@@ -434,6 +457,7 @@ export const Storage = {
       }
     }
 
+    if (globalRecords.has(normalized)) return sanitizeRecord(globalRecords.get(normalized));
     if (globalRecords.has(clean)) return sanitizeRecord(globalRecords.get(clean));
     for (const [key, val] of globalRecords.entries()) {
       if (normalizeKey(key) === normalized) return sanitizeRecord(val);
@@ -446,13 +470,13 @@ export const Storage = {
 
     if (isRedisAvailable()) {
       try {
-        let allRolls = (await redis!.smembers("dtu:all_rolls")) || [];
-        if (allRolls.length === 0) {
+        let rawRolls = (await redis!.smembers("dtu:all_rolls")) || [];
+        if (rawRolls.length === 0) {
           try {
             const keys = await redis!.keys("dtu:student:*");
             for (const k of keys) {
               const r = k.replace("dtu:student:", "");
-              allRolls.push(r);
+              rawRolls.push(r);
               await redis!.sadd("dtu:all_rolls", r);
             }
           } catch (e) {
@@ -460,15 +484,43 @@ export const Storage = {
           }
         }
 
-        if (allRolls.length > 0) {
-          // Optimized MGET: Fetch all students in ONE single Redis command instead of a loop of individual GETs!
-          const keys = allRolls.map((roll) => `dtu:student:${roll}`);
+        // Deduplicate rolls by normalizedKey
+        const uniqueRolls = Array.from(new Set(rawRolls.map((r) => normalizeKey(r as string)))).filter(Boolean);
+
+        if (uniqueRolls.length > 0) {
+          const keys = uniqueRolls.map((roll) => `dtu:student:${roll}`);
           const records = await redis!.mget<(StudentRecord | null)[]>(...keys);
           if (Array.isArray(records)) {
-            for (const st of records) {
+            for (let i = 0; i < records.length; i++) {
+              let st = records[i];
+              const normRoll = uniqueRolls[i];
+              // If not found under canonical key, search legacy keys and migrate
+              if (!st) {
+                const legacyCandidates = rawRolls.filter(
+                  (r) => normalizeKey(r as string) === normRoll && (r as string) !== normRoll
+                );
+                for (const leg of legacyCandidates) {
+                  const legRecord = await redis!.get<StudentRecord>(`dtu:student:${leg}`);
+                  if (legRecord) {
+                    st = legRecord;
+                    await redis!.set(`dtu:student:${normRoll}`, legRecord);
+                    await redis!.del(`dtu:student:${leg}`);
+                    await redis!.srem("dtu:all_rolls", leg);
+                    await redis!.sadd("dtu:all_rolls", normRoll);
+                    break;
+                  }
+                }
+              }
               if (st) {
                 const clean = sanitizeRecord(st);
-                if (clean) existingMap.set(normalizeKey(clean.rollNumber), clean);
+                if (clean) {
+                  const normKey = normalizeKey(clean.rollNumber);
+                  const prior = existingMap.get(normKey);
+                  // Keep the record with higher systemAttemptNumber or more attempts
+                  if (!prior || (clean.systemAttemptNumber || 1) >= (prior.systemAttemptNumber || 1)) {
+                    existingMap.set(normKey, clean);
+                  }
+                }
               }
             }
           }
@@ -678,6 +730,7 @@ export const Storage = {
     startedAt?: string;
   }): Promise<StudentRecord> {
     const cleanRoll = record.rollNumber.trim().toUpperCase();
+    const canonicalKey = normalizeKey(cleanRoll);
 
     let existing = await Storage.getStudent(cleanRoll);
     if (existing) {
@@ -704,6 +757,7 @@ export const Storage = {
 
       // Always bind device and IP mapping for existing students
       deviceToRollMap.set(existing.deviceId, cleanRoll);
+      deviceToRollMap.set(existing.deviceId, canonicalKey);
       if (record.ipAddress && record.ipAddress !== "unknown") {
         ipToRollMap.set(record.ipAddress, {
           rollNumber: cleanRoll,
@@ -713,20 +767,25 @@ export const Storage = {
 
       if (redis) {
         try {
-          await redis.set(`dtu:student:${cleanRoll}`, existing);
-          await redis.set(`dtu:device:${record.deviceId}`, cleanRoll);
+          await redis.set(`dtu:student:${canonicalKey}`, existing);
+          await redis.set(`dtu:device:${record.deviceId}`, canonicalKey);
+          if (cleanRoll !== canonicalKey) {
+            await redis.del(`dtu:student:${cleanRoll}`);
+            await redis.srem("dtu:all_rolls", cleanRoll);
+          }
           if (record.ipAddress && record.ipAddress !== "unknown") {
             await redis.set(`dtu:ip:${record.ipAddress}`, {
-              rollNumber: cleanRoll,
+              rollNumber: canonicalKey,
               deviceId: record.deviceId,
             });
           }
-          await redis.sadd("dtu:all_rolls", cleanRoll);
+          await redis.sadd("dtu:all_rolls", canonicalKey);
         } catch (e) {
           console.error("Redis session update error:", e);
         }
       }
 
+      globalRecords.set(canonicalKey, existing);
       globalRecords.set(cleanRoll, existing);
       return existing;
     }
@@ -902,7 +961,9 @@ export const Storage = {
     if (component === "gan") {
       student.ganAttempts += 1;
       student.ganAttempted = true;
-      if (score > student.ganScore) {
+      if (details?.isAiCanaryTriggered || details?.isAiDetected) {
+        student.ganScore = 0;
+      } else if (score > student.ganScore) {
         student.ganScore = score;
       }
       if (details?.submittedImageBase64) {
@@ -922,11 +983,19 @@ export const Storage = {
     } else if (component === "vae") {
       student.vaeAttempts += 1;
       student.vaeAttempted = true;
-      if (score > student.vaeScore) student.vaeScore = score;
+      if (details?.isAiCanaryTriggered || details?.isAiDetected || details?.trapType) {
+        student.vaeScore = 0;
+      } else if (score > student.vaeScore) {
+        student.vaeScore = score;
+      }
     } else if (component === "lstm") {
       student.lstmAttempts += 1;
       student.lstmAttempted = true;
-      if (score > student.lstmScore) student.lstmScore = score;
+      if (details?.isAiDetected) {
+        student.lstmScore = 0;
+      } else if (score > student.lstmScore) {
+        student.lstmScore = score;
+      }
     }
 
     const allAttempted = Boolean(student.ganAttempted && student.vaeAttempted && student.lstmAttempted);
@@ -943,7 +1012,10 @@ export const Storage = {
     } else {
       // All 3 labs completed!
       if (student.isFlagged) {
-        // AI detection triggered: all module marks are revoked and flat penalty applied
+        // AI detection triggered: all module marks are revoked to 0 and flat penalty applied
+        student.ganScore = 0;
+        student.vaeScore = 0;
+        student.lstmScore = 0;
         const penalty = ((student.aiPenaltyCycles || 0) + 1) * 5;
         student.overallScore = -penalty;
       } else {
@@ -953,15 +1025,21 @@ export const Storage = {
       }
     }
 
+    const canonicalKey = normalizeKey(cleanRoll);
     if (redis) {
       try {
-        await redis.set(`dtu:student:${cleanRoll}`, student);
-        await redis.sadd("dtu:all_rolls", cleanRoll);
+        await redis.set(`dtu:student:${canonicalKey}`, student);
+        await redis.sadd("dtu:all_rolls", canonicalKey);
+        if (cleanRoll !== canonicalKey) {
+          await redis.del(`dtu:student:${cleanRoll}`);
+          await redis.srem("dtu:all_rolls", cleanRoll);
+        }
       } catch (e) {
         console.error("Redis recordAttempt error:", e);
       }
     }
 
+    globalRecords.set(canonicalKey, student);
     globalRecords.set(cleanRoll, student);
     return student;
   },
@@ -970,6 +1048,8 @@ export const Storage = {
     const cleanRoll = rollNumber.trim().toUpperCase();
     const student = await Storage.getStudent(cleanRoll);
     if (!student) return undefined;
+
+    const canonicalKey = normalizeKey(cleanRoll);
 
     // If AI was detected during this completed cycle, record 1 AI attempt cycle penalty
     if (student.isFlagged) {
@@ -1003,11 +1083,17 @@ export const Storage = {
 
     if (redis) {
       try {
-        await redis.set(`dtu:student:${cleanRoll}`, student);
+        await redis.set(`dtu:student:${canonicalKey}`, student);
+        await redis.sadd("dtu:all_rolls", canonicalKey);
+        if (cleanRoll !== canonicalKey) {
+          await redis.del(`dtu:student:${cleanRoll}`);
+          await redis.srem("dtu:all_rolls", cleanRoll);
+        }
       } catch (e) {
         console.error("Redis resetStudentSessionForRetry error:", e);
       }
     }
+    globalRecords.set(canonicalKey, student);
     globalRecords.set(cleanRoll, student);
     return student;
   },
@@ -1024,9 +1110,9 @@ export const Storage = {
       student.flagReason = reason;
 
       const lab = labName || (
-        reason.includes("GAN") ? "Lab 1: GAN Image Synthesis" :
-        reason.includes("VAE") || reason.includes("HONEYPOT") || reason.includes("coordinate") ? "Lab 2: VAE Latent Exploration" :
-        reason.includes("LSTM") ? "Lab 3: LSTM Recurrent Gate" :
+        reason.includes("GAN") ? "Lab 1 (GAN Image Synthesis)" :
+        reason.includes("VAE") || reason.includes("HONEYPOT") || reason.includes("coordinate") || reason.includes("ZERO_EXPLORATION") ? "Lab 2 (VAE Latent Exploration)" :
+        reason.includes("LSTM") ? "Lab 3 (LSTM Recurrent Gate)" :
         "General Examination Proctoring"
       );
 
@@ -1039,15 +1125,21 @@ export const Storage = {
       const penalty = ((student.aiPenaltyCycles || 0) + 1) * 5;
       student.overallScore = -penalty; // Purely -5 only!
 
-      const clean = student.rollNumber;
+      const canonicalKey = normalizeKey(student.rollNumber);
       if (redis) {
         try {
-          await redis.set(`dtu:student:${clean}`, student);
+          await redis.set(`dtu:student:${canonicalKey}`, student);
+          await redis.sadd("dtu:all_rolls", canonicalKey);
+          if (student.rollNumber !== canonicalKey) {
+            await redis.del(`dtu:student:${student.rollNumber}`);
+            await redis.srem("dtu:all_rolls", student.rollNumber);
+          }
         } catch (e) {
           console.error("Redis flagStudent error:", e);
         }
       }
-      globalRecords.set(clean, student);
+      globalRecords.set(canonicalKey, student);
+      globalRecords.set(student.rollNumber.trim().toUpperCase(), student);
 
       // Record detailed event in AI Detection registry
       const labAttemptsRaw = lab.includes("Lab 1")
@@ -1058,7 +1150,7 @@ export const Storage = {
       const currentLabAttempt = Math.max(1, Number(labAttemptsRaw) || 1);
 
       await Storage.recordAiDetection({
-        rollNumber: clean,
+        rollNumber: student.rollNumber,
         studentName: student.studentName,
         labName: lab,
         detectionReason: reason,
@@ -1272,6 +1364,7 @@ export const Storage = {
     if (redis) {
       try {
         await redis.del(`dtu:session:${cleanRoll}`);
+        await redis.del(`dtu:session:${key}`);
         const ipKeys = (await redis.keys("dtu:ip:*")) || [];
         for (const k of ipKeys) {
           const val = await redis.get<any>(k);
@@ -1388,8 +1481,12 @@ export const Storage = {
 
     if (redis) {
       try {
-        await redis.set(`dtu:student:${cleanRoll}`, cleanStudent);
-        await redis.sadd("dtu:all_rolls", cleanRoll);
+        await redis.set(`dtu:student:${key}`, cleanStudent);
+        await redis.sadd("dtu:all_rolls", key);
+        if (cleanRoll !== key) {
+          await redis.del(`dtu:student:${cleanRoll}`);
+          await redis.srem("dtu:all_rolls", cleanRoll);
+        }
       } catch (e) {
         console.error("Redis reset student save error:", e);
       }

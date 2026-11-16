@@ -210,8 +210,6 @@ export async function POST(req: NextRequest) {
           .join("\n");
 
         const traps = getScenarioTraps(cleanRoll, assignment.themeTitle, assignment.checklist);
-        const isYatharthRoll = cleanRoll.includes("180");
-        const isAryanRoll = cleanRoll.includes("209");
 
         const rollAssetInstruction = `For candidate roll ${cleanRoll}, verify if ${traps.rollAsset.description}.`;
         const teacherAssetInstruction = `For candidate with teacher Deepika, verify if ${traps.teacherAsset.description}.`;
@@ -263,12 +261,9 @@ ${checklistPromptText}
 
 CRITICAL 1:1 ITEM MAPPING & EVALUATION PROTOCOLS:
 - Each "pX" corresponds 1:1 to "Item X" of the 20 checklist points above.
-${isYatharthRoll ? `- EXACT COUNTING & ENUMERATION:
-  * FOR ITEM 2 (Fuel Tanks): Count every single upright silver cylinder in the fuel depot: "Tank 1, Tank 2...". If the total count is NOT strictly 3 (e.g. 2, 4, or more), passed MUST BE FALSE. State the exact count in feedback.
-  * FOR ITEM 10 (Trail Flags): Count every single red triangular boundary flag on a stake along the diagonal trail from closest to farthest: "Flag 1, Flag 2, Flag 3, Flag 4, Flag 5...". The requirement strictly specifies FOUR (4) flags. IF THERE ARE 5 FLAGS (OR ANY COUNT OTHER THAN EXACTLY 4), PASSED MUST BE FALSE! State the exact count in feedback.
-  * FOR ITEM 11 (Human Count): Count every human person in the frame. The requirement strictly specifies TWO (2) researchers (one standing in green parka, one kneeling in blue suit). If there are 1, 3, or more, passed MUST BE FALSE.` : `- EXACT COUNTING & ENUMERATION: If any checklist item specifies an exact quantity or number of components, count the objects carefully. If the count does not strictly match the requirement, passed MUST BE FALSE.`}
+- EXACT COUNTING & QUANTITY VERIFICATION: If any checklist item explicitly specifies a quantity or count of components (e.g. "three tanks", "four flags", "two researchers", "dual thrusters", "twin propellers", "single mast"), count the items visible in the image carefully. If the rendered count does not strictly match the required quantity, passed MUST BE FALSE. State the exact observed count in feedback.
 - SPATIAL POSITIONING & ATTRIBUTE BINDING: Left vs. center vs. right; color and material bindings must strictly match without substitution.
-- STRICT NEGATIONS: Zero wildlife (strictly no penguins, seals, birds), zero clouds/blizzard/fog, zero open ocean water/marine icebergs (solid continental bedrock ice).
+- STRICT SCENARIO NEGATIONS & BOUNDARIES: ${traps.scenarioNegations}
 - FACTUAL ACCURACY: Keep feedback concise, objective, and precise.
 
 Return ONLY a valid JSON object matching this exact structure:
