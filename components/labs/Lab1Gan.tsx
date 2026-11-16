@@ -353,6 +353,35 @@ export default function Lab1Gan({
               )
             ) : (
               <div className="space-y-3">
+                {evalResult.aiCanaryDetected && (
+                  <div className="p-4 bg-red-950/90 border-2 border-red-500 rounded-2xl text-red-200 font-mono text-xs space-y-2.5 shadow-xl shadow-red-950/60">
+                    <div className="flex items-center justify-between">
+                      <span className="flex items-center gap-2 font-bold text-red-400 uppercase tracking-wide text-xs">
+                        <ShieldAlert className="w-5 h-5 text-red-400 shrink-0" />
+                        <span>{evalResult.canaryTitle || "AI DETECTION AUDIT: Automated Generation Flagged"}</span>
+                      </span>
+                      <span className="px-2.5 py-0.5 rounded bg-red-900 border border-red-700 text-red-100 text-[10px] font-bold">
+                        DISQUALIFIED (0/100)
+                      </span>
+                    </div>
+                    <p className="text-[11px] text-red-200 leading-relaxed font-sans">
+                      {evalResult.canaryFeedback}
+                    </p>
+                    {Array.isArray(evalResult.proctoringViolations) && evalResult.proctoringViolations.length > 0 && (
+                      <div className="bg-black/50 p-2.5 rounded-lg border border-red-500/30 space-y-1">
+                        <div className="text-[10px] text-amber-300 font-bold uppercase tracking-wider">
+                          Detected Proctoring Infractions:
+                        </div>
+                        <ul className="list-disc list-inside space-y-0.5 text-[11px] text-red-300 font-mono">
+                          {evalResult.proctoringViolations.map((v: string, idx: number) => (
+                            <li key={idx}>{v}</li>
+                          ))}
+                        </ul>
+                      </div>
+                    )}
+                  </div>
+                )}
+
                 <div className="flex items-center justify-between bg-slate-900 border border-slate-800 p-3 rounded-xl font-mono text-xs">
                   <span className="text-slate-400">Attempt Score:</span>
                   <div className="text-right">

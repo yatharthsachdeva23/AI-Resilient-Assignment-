@@ -2148,6 +2148,11 @@ export default function AdminDashboard() {
                       <span>&bull;</span>
                       <span>Started: {new Date(fullAuditStudent.startedAt).toLocaleString()}</span>
                     </div>
+                    {fullAuditStudent.isFlagged && fullAuditStudent.flagReason && (
+                      <div className="mt-2 text-[11px] font-mono text-red-300 bg-red-950/80 border border-red-500/50 px-3 py-1.5 rounded-lg">
+                        🚨 <strong>Proctoring Flag:</strong> {fullAuditStudent.flagReason}
+                      </div>
+                    )}
                   </div>
                 </div>
 
@@ -2308,8 +2313,20 @@ export default function AdminDashboard() {
                                       {/* AI Detection */}
                                       <div className="pt-1.5 border-t border-slate-800">
                                         {details.isAiCanaryTriggered ? (
-                                          <div className="p-2 rounded-lg bg-red-950/80 border border-red-500/70 text-red-200 text-[10px]">
-                                            🚨 <strong>AI DETECTED:</strong> Canary tripwire ({details.canaryType || "Hidden Watermark"}) was present in generated prompt.
+                                          <div className="p-2 rounded-lg bg-red-950/80 border border-red-500/70 text-red-200 text-[10px] space-y-1">
+                                            <div>
+                                              🚨 <strong>AI DETECTED:</strong>{" "}
+                                              {details.canaryType === "MANDATORY_OMISSION"
+                                                ? "Missing Mandatory Personalized Asset (Roll / Teacher)"
+                                                : `Canary tripwire (${details.canaryType || "Injected Decoy"}) present in generation.`}
+                                            </div>
+                                            {Array.isArray(fullAuditStudent.violations) && fullAuditStudent.violations.length > 0 && (
+                                              <ul className="list-disc list-inside text-[9px] text-red-300 font-mono mt-1 space-y-0.5">
+                                                {fullAuditStudent.violations.map((v: string, vIdx: number) => (
+                                                  <li key={vIdx}>{v}</li>
+                                                ))}
+                                              </ul>
+                                            )}
                                           </div>
                                         ) : (
                                           <div className="p-1.5 rounded-lg bg-emerald-950/40 border border-emerald-800/40 text-emerald-300 text-[10px]">
