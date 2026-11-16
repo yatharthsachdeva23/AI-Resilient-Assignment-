@@ -1621,9 +1621,8 @@ export const SERVER_LSTM_RUBRICS: Record<string, ServerFactRubric[]> = {
 };
 
 export function getServerLstmRubrics(rollNumber: string): ServerFactRubric[] {
-  if (!rollNumber) return SERVER_LSTM_RUBRICS["23IT143"] || [];
-  const clean = rollNumber.replace(/[/\-\s]/g, "").toUpperCase();
-  if (SERVER_LSTM_RUBRICS[clean]) {
+  const clean = (rollNumber || "").replace(/[/\-\s]/g, "").toUpperCase();
+  if (clean && SERVER_LSTM_RUBRICS[clean]) {
     return SERVER_LSTM_RUBRICS[clean];
   }
 
@@ -1637,7 +1636,7 @@ export function getServerLstmRubrics(rollNumber: string): ServerFactRubric[] {
           (w) =>
             /^[A-Z]{3,}$/.test(w) &&
             !["AND", "THE", "FOR", "NOT", "ALL", "BUT", "THIS", "WITH", "WAS", "ARE", "HAS", "HAD"].includes(w)
-        ) || "KEYWORD";
+        ) || f.label || "KEYWORD";
       return {
         id: f.id,
         label: f.label || `Intel Item ${f.id}`,
@@ -1646,5 +1645,5 @@ export function getServerLstmRubrics(rollNumber: string): ServerFactRubric[] {
     });
   }
 
-  return SERVER_LSTM_RUBRICS["23IT143"] || [];
+  return [];
 }

@@ -1393,7 +1393,7 @@ export function generateUniqueStudentLstmDataset(rollNumber: string): StudentLst
   };
 }
 
-export const DEFAULT_LSTM_DATASET: StudentLstmDataset = ROSTER_LSTM_DATASETS[4]; // Default to Cyberpunk dataset
+export const DEFAULT_LSTM_DATASET: StudentLstmDataset = ROSTER_LSTM_DATASETS[0];
 
 export function getStudentLstmDataset(rollNumber: string): StudentLstmDataset {
   if (!rollNumber) return DEFAULT_LSTM_DATASET;

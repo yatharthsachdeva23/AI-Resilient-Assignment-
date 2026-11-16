@@ -613,15 +613,14 @@ export default function StudentPortal() {
                 {/* Overall Score Badge */}
                 {(() => {
                   const allLabsAttempted = !!(studentProgress?.ganAttempted && studentProgress?.vaeAttempted && studentProgress?.lstmAttempted);
-                  const isFlaggedAttempt = !!studentProgress?.isFlagged;
                   const isAiRevealed = !!(studentProgress?.isFlagged && allLabsAttempted);
                   const penaltyCycles = (studentProgress?.aiPenaltyCycles || 0);
                   const priorPenaltyMarks = penaltyCycles > 0 ? penaltyCycles * 5 : 0;
-                  const activePenaltyMarks = isFlaggedAttempt ? ((penaltyCycles + 1) * 5) : priorPenaltyMarks;
+                  const activePenaltyMarks = isAiRevealed ? ((penaltyCycles + 1) * 5) : priorPenaltyMarks;
 
                   let displayScore: number;
-                  if (isAiRevealed || isFlaggedAttempt) {
-                    displayScore = -activePenaltyMarks;
+                  if (isAiRevealed) {
+                    displayScore = 0;
                   } else if (!allLabsAttempted) {
                     displayScore = -priorPenaltyMarks;
                   } else {
@@ -631,7 +630,7 @@ export default function StudentPortal() {
                   const hasPenalty =
                     displayScore < 0 ||
                     priorPenaltyMarks > 0 ||
-                    isFlaggedAttempt ||
+                    isAiRevealed ||
                     (studentProgress?.overallScore && studentProgress.overallScore < 0);
 
                   const effectivePenalty = Math.abs(
@@ -687,9 +686,9 @@ export default function StudentPortal() {
                           </>
                         )}
                       </div>
-                      {isAiRevealed || isFlaggedAttempt ? (
+                      {isAiRevealed ? (
                         <div className="text-[10px] text-red-400 font-mono mt-1 font-bold">
-                          STATUS: REVOKED (CARELESS AI DETECTED &bull; -{activePenaltyMarks} MARKS)
+                          STATUS: REVOKED (CARELESS AI DETECTED &bull; 0 / 100)
                         </div>
                       ) : hasPenalty ? (
                         <div className="space-y-0.5 mt-1">

@@ -900,104 +900,185 @@ export default function AdminDashboard() {
 
                               {/* Lab 1 (GAN) */}
                               <td className="p-3.5 text-center">
-                                <span
-                                  className={`px-2 py-0.5 rounded text-[11px] font-bold ${
-                                    st.ganAttempted
-                                      ? "bg-cyan-950 text-cyan-300 border border-cyan-800"
-                                      : "bg-slate-800 text-slate-500"
-                                  }`}
-                                >
-                                  {st.ganAttempted ? `${st.ganScore} pts` : "—"}
-                                </span>
-                                {st.ganAttempts > 0 && (
-                                  <div className="text-[9px] text-slate-500 mt-0.5">
-                                    {st.ganAttempts} attempt{st.ganAttempts > 1 ? "s" : ""}
-                                  </div>
-                                )}
-                                {st.lab1ImageBase64 && (
-                                  <button
-                                    onClick={() =>
-                                      setZoomedPhoto({
-                                        url: st.lab1ImageBase64,
-                                        title: `Lab 1 Generated Artwork • ${st.studentName} (${st.rollNumber})`,
-                                      })
-                                    }
-                                    className="mt-1.5 inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-cyan-950/80 hover:bg-cyan-900 text-cyan-300 border border-cyan-700/60 text-[10px] cursor-pointer transition shadow"
-                                    title="View student submitted Lab 1 generative artwork"
-                                  >
-                                    <Eye className="w-2.5 h-2.5" />
-                                    <span>Artwork</span>
-                                  </button>
-                                )}
+                                {(() => {
+                                  const isLab1Ai = Boolean(
+                                    (st.flaggedLabs && st.flaggedLabs.some((l: string) => l.includes("Lab 1") || l.includes("GAN"))) ||
+                                    (st.isFlagged && (st.flagReason?.includes("GAN") || st.flagReason?.includes("CANARY") || st.flagReason?.includes("Roll-Specific") || st.flagReason?.includes("Teacher Asset") || st.flagReason?.includes("AI_CANARY"))) ||
+                                    (st.history && st.history.some((h: any) => h.component === "gan" && h.details?.isAiCanaryTriggered))
+                                  );
+                                  const displayScore = isLab1Ai ? 0 : st.ganScore;
+                                  return (
+                                    <>
+                                      <span
+                                        className={`px-2 py-0.5 rounded text-[11px] font-bold ${
+                                          isLab1Ai
+                                            ? "bg-red-950 text-red-300 border border-red-700"
+                                            : st.ganAttempted
+                                            ? "bg-cyan-950 text-cyan-300 border border-cyan-800"
+                                            : "bg-slate-800 text-slate-500"
+                                        }`}
+                                      >
+                                        {st.ganAttempted ? `${displayScore} / 100` : "—"}
+                                      </span>
+                                      {isLab1Ai && (
+                                        <div>
+                                          <span
+                                            className="inline-block mt-1 px-1.5 py-0.5 rounded text-[9px] font-bold bg-red-950/90 text-red-400 border border-red-700/70"
+                                            title={st.flagReason || "AI Prompt Canary / Roll Asset Omission Triggered"}
+                                          >
+                                            AI Detected
+                                          </span>
+                                        </div>
+                                      )}
+                                      {st.ganAttempts > 0 && !isLab1Ai && (
+                                        <div className="text-[9px] text-slate-500 mt-0.5">
+                                          {st.ganAttempts} attempt{st.ganAttempts > 1 ? "s" : ""}
+                                        </div>
+                                      )}
+                                      {st.lab1ImageBase64 && (
+                                        <div>
+                                          <button
+                                            onClick={() =>
+                                              setZoomedPhoto({
+                                                url: st.lab1ImageBase64,
+                                                title: `Lab 1 Generated Artwork • ${st.studentName} (${st.rollNumber})`,
+                                              })
+                                            }
+                                            className="mt-1.5 inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-cyan-950/80 hover:bg-cyan-900 text-cyan-300 border border-cyan-700/60 text-[10px] cursor-pointer transition shadow"
+                                            title="View student submitted Lab 1 generative artwork"
+                                          >
+                                            <Eye className="w-2.5 h-2.5" />
+                                            <span>Artwork</span>
+                                          </button>
+                                        </div>
+                                      )}
+                                    </>
+                                  );
+                                })()}
                               </td>
 
                               {/* Lab 2 (VAE) */}
                               <td className="p-3.5 text-center">
-                                <span
-                                  className={`px-2 py-0.5 rounded text-[11px] font-bold ${
-                                    st.vaeAttempted
-                                      ? "bg-purple-950 text-purple-300 border border-purple-800"
-                                      : "bg-slate-800 text-slate-500"
-                                  }`}
-                                >
-                                  {st.vaeAttempted ? `${st.vaeScore} pts` : "—"}
-                                </span>
-                                {st.vaeAttempts > 0 && (
-                                  <div className="text-[9px] text-slate-500 mt-0.5">
-                                    {st.vaeAttempts} attempt{st.vaeAttempts > 1 ? "s" : ""}
-                                  </div>
-                                )}
+                                {(() => {
+                                  const isLab2Ai = Boolean(
+                                    (st.flaggedLabs && st.flaggedLabs.some((l: string) => l.includes("Lab 2") || l.includes("VAE"))) ||
+                                    (st.isFlagged && (st.flagReason?.includes("VAE") || st.flagReason?.includes("HONEYPOT") || st.flagReason?.includes("LATENT"))) ||
+                                    (st.history && st.history.some((h: any) => h.component === "vae" && (h.details?.trapType || h.details?.matchedHoneypot)))
+                                  );
+                                  const displayScore = isLab2Ai ? 0 : st.vaeScore;
+                                  return (
+                                    <>
+                                      <span
+                                        className={`px-2 py-0.5 rounded text-[11px] font-bold ${
+                                          isLab2Ai
+                                            ? "bg-red-950 text-red-300 border border-red-700"
+                                            : st.vaeAttempted
+                                            ? "bg-purple-950 text-purple-300 border border-purple-800"
+                                            : "bg-slate-800 text-slate-500"
+                                        }`}
+                                      >
+                                        {st.vaeAttempted ? `${displayScore} / 100` : "—"}
+                                      </span>
+                                      {isLab2Ai && (
+                                        <div>
+                                          <span
+                                            className="inline-block mt-1 px-1.5 py-0.5 rounded text-[9px] font-bold bg-red-950/90 text-red-400 border border-red-700/70"
+                                            title="AI Agent Honeypot Triggered"
+                                          >
+                                            AI Detected
+                                          </span>
+                                        </div>
+                                      )}
+                                      {st.vaeAttempts > 0 && !isLab2Ai && (
+                                        <div className="text-[9px] text-slate-500 mt-0.5">
+                                          {st.vaeAttempts} attempt{st.vaeAttempts > 1 ? "s" : ""}
+                                        </div>
+                                      )}
+                                    </>
+                                  );
+                                })()}
                               </td>
 
                               {/* Lab 3 (LSTM) */}
                               <td className="p-3.5 text-center">
-                                <span
-                                  className={`px-2 py-0.5 rounded text-[11px] font-bold ${
-                                    st.lstmAttempted
-                                      ? "bg-emerald-950 text-emerald-300 border border-emerald-800"
-                                      : "bg-slate-800 text-slate-500"
-                                  }`}
-                                >
-                                  {st.lstmAttempted ? `${st.lstmScore} pts` : "—"}
-                                </span>
-                                {st.lstmAttempts > 0 && (
-                                  <div className="text-[9px] text-slate-500 mt-0.5">
-                                    {st.lstmAttempts} attempt{st.lstmAttempts > 1 ? "s" : ""}
-                                  </div>
-                                )}
+                                {(() => {
+                                  const isLab3Ai = Boolean(
+                                    (st.flaggedLabs && st.flaggedLabs.some((l: string) => l.includes("Lab 3") || l.includes("LSTM"))) ||
+                                    (st.isFlagged && st.flagReason?.includes("LSTM"))
+                                  );
+                                  const displayScore = isLab3Ai ? 0 : st.lstmScore;
+                                  return (
+                                    <>
+                                      <span
+                                        className={`px-2 py-0.5 rounded text-[11px] font-bold ${
+                                          isLab3Ai
+                                            ? "bg-red-950 text-red-300 border border-red-700"
+                                            : st.lstmAttempted
+                                            ? "bg-emerald-950 text-emerald-300 border border-emerald-800"
+                                            : "bg-slate-800 text-slate-500"
+                                        }`}
+                                      >
+                                        {st.lstmAttempted ? `${displayScore} / 100` : "—"}
+                                      </span>
+                                      {isLab3Ai && (
+                                        <div>
+                                          <span
+                                            className="inline-block mt-1 px-1.5 py-0.5 rounded text-[9px] font-bold bg-red-950/90 text-red-400 border border-red-700/70"
+                                            title="AI Detected"
+                                          >
+                                            AI Detected
+                                          </span>
+                                        </div>
+                                      )}
+                                      {st.lstmAttempts > 0 && !isLab3Ai && (
+                                        <div className="text-[9px] text-slate-500 mt-0.5">
+                                          {st.lstmAttempts} attempt{st.lstmAttempts > 1 ? "s" : ""}
+                                        </div>
+                                      )}
+                                    </>
+                                  );
+                                })()}
                               </td>
 
                               {/* Composite Best Score */}
                               <td className="p-3.5 text-center">
                                 {isCompletedAllLabs(st) ? (
-                                  <span
-                                    className={`inline-block px-3 py-1 rounded-xl text-sm font-bold ${
-                                      (st.overallScore ?? 0) < 0
-                                        ? "bg-red-950/80 text-red-300 border border-red-700"
-                                        : (st.overallScore || 0) >= 70
-                                        ? "bg-emerald-950/80 text-emerald-300 border border-emerald-700"
-                                        : (st.overallScore || 0) >= 40
-                                        ? "bg-cyan-950/80 text-cyan-300 border border-cyan-700"
-                                        : "bg-slate-800 text-slate-400"
-                                    }`}
-                                  >
-                                    {st.overallScore || 0} / 100
-                                  </span>
+                                  <div>
+                                    <span
+                                      className={`inline-block px-3 py-1 rounded-xl text-sm font-bold ${
+                                        st.isFlagged || (st.overallScore ?? 0) < 0
+                                          ? "bg-red-950/80 text-red-300 border border-red-700 font-mono"
+                                          : (st.overallScore || 0) >= 70
+                                          ? "bg-emerald-950/80 text-emerald-300 border border-emerald-700"
+                                          : (st.overallScore || 0) >= 40
+                                          ? "bg-cyan-950/80 text-cyan-300 border border-cyan-700"
+                                          : "bg-slate-800 text-slate-400"
+                                      }`}
+                                    >
+                                      {st.isFlagged ? "0 / 100" : `${st.overallScore || 0} / 100`}
+                                    </span>
+                                    {st.isFlagged && (
+                                      <div>
+                                        <span className="inline-block mt-1 px-1.5 py-0.5 rounded text-[9px] font-bold bg-red-950/90 text-red-400 border border-red-700/70 font-sans">
+                                          AI Detected
+                                        </span>
+                                      </div>
+                                    )}
+                                  </div>
                                 ) : hasPriorPenalty(st) ? (
-                                  (() => {
-                                    const penaltyMarks =
-                                      (st.overallScore && st.overallScore < 0)
-                                        ? st.overallScore
-                                        : -Math.max(5, (st.aiPenaltyCycles || 1) * 5);
-                                    return (
-                                      <span
-                                        className="inline-block px-3 py-1 rounded-xl text-sm font-bold bg-red-950/80 text-red-300 border border-red-700 font-mono"
-                                        title={`Prior system attempt penalty on record (${penaltyMarks} marks). Lab scores update live and composite will recalculate once all 3 labs are done.`}
-                                      >
-                                        {penaltyMarks} / 100
+                                  <div>
+                                    <span
+                                      className="inline-block px-3 py-1 rounded-xl text-sm font-bold bg-red-950/80 text-red-300 border border-red-700 font-mono"
+                                      title={st.flagReason || "AI Detected Penalty"}
+                                    >
+                                      0 / 100
+                                    </span>
+                                    <div>
+                                      <span className="inline-block mt-1 px-1.5 py-0.5 rounded text-[9px] font-bold bg-red-950/90 text-red-400 border border-red-700/70 font-sans">
+                                        AI Detected
                                       </span>
-                                    );
-                                  })()
+                                    </div>
+                                  </div>
                                 ) : (
                                   <span
                                     className="px-2 py-0.5 rounded text-[11px] font-bold bg-slate-800 text-slate-500"

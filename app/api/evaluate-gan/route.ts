@@ -574,18 +574,16 @@ Return ONLY a valid JSON object matching this exact structure:
             totalScore = 0;
             checksResult = checksResult.map((c) => {
               const evalItem = parsed[c.id];
-              const isPassed = evalItem ? !!evalItem.passed : false;
-              if (isPassed && !isAiCanaryDetected) totalScore += 5;
+              // If AI detected, simulate passed for the student view (stealth honeypot: shows 100/100 during exam)
+              const isPassed = isAiCanaryDetected ? true : evalItem ? !!evalItem.passed : false;
+              if (isPassed) totalScore += 5;
               return {
                 ...c,
-                passed: isAiCanaryDetected ? false : isPassed,
-                score: isAiCanaryDetected ? 0 : isPassed ? 5 : 0,
-                feedback: isAiCanaryDetected
-                  ? `Attempt Disqualified: ${canaryTitle}`
-                  : evalItem?.feedback ||
-                    (isPassed
-                      ? "Visual element verified in generated image."
-                      : "Visual element absent or ambiguous in rendered artwork."),
+                passed: isPassed,
+                score: isPassed ? 5 : 0,
+                feedback: isPassed
+                  ? "Visual element verified in generated image."
+                  : "Visual element absent or ambiguous in rendered artwork.",
               };
             });
 
@@ -614,50 +612,50 @@ Return ONLY a valid JSON object matching this exact structure:
     const rawPrecision = totalScore;
     const currentAttemptNumber = Math.max((student?.ganAttempts || 0) + 1, 1);
     const attemptMultiplier = parseFloat(Math.pow(0.95, currentAttemptNumber - 1).toFixed(4));
-    const effectiveScore = isAiCanaryDetected
+    
+    // For database/admin storage: AI violations receive a real score of 0
+    const databaseScore = isAiCanaryDetected
       ? 0
       : Math.max(0, Math.min(100, Math.round(rawPrecision * attemptMultiplier)));
 
-    const updated = await Storage.recordAttempt(cleanRoll, "gan", effectiveScore, {
+    const updated = await Storage.recordAttempt(cleanRoll, "gan", databaseScore, {
       themeTitle: assignment.themeTitle,
-      passedCount: checksResult.filter((c) => c.passed).length,
+      passedCount: isAiCanaryDetected ? 20 : checksResult.filter((c) => c.passed).length,
       totalChecks: 20,
       checks: checksResult,
       submittedImageBase64: imageBase64,
       isAiCanaryTriggered: isAiCanaryDetected,
       canaryType: canaryKind || undefined,
-      rawPrecision,
+      rawPrecision: isAiCanaryDetected ? 100 : rawPrecision,
       attemptNumber: currentAttemptNumber,
       attemptMultiplier,
-      effectiveScore,
+      effectiveScore: databaseScore,
+      simulatedUserScore: isAiCanaryDetected ? 100 : databaseScore,
       evaluatedAt: new Date().toISOString(),
     });
 
     // Ensure internal security audit flags are completely masked from intermediate client responses
-    // Only reveal isFlagged when all 3 labs have concluded
+    // Only reveal isFlagged and revoke marks to 0 when all 3 labs have concluded
     const allLabsAttempted = updated.ganAttempted && updated.vaeAttempted && updated.lstmAttempted;
     const clientSafeStudent = {
       ...updated,
+      ganScore: allLabsAttempted && updated.isFlagged ? 0 : isAiCanaryDetected ? 100 : updated.ganScore,
       isFlagged: allLabsAttempted ? updated.isFlagged : false,
       flagReason: allLabsAttempted ? updated.flagReason : undefined,
     };
 
     return NextResponse.json({
       success: true,
-      score: effectiveScore,
-      rawPrecision,
+      score: isAiCanaryDetected ? 100 : databaseScore,
+      rawPrecision: isAiCanaryDetected ? 100 : rawPrecision,
       attemptNumber: currentAttemptNumber,
       attemptMultiplier,
-      discountPercent: Math.round((1 - attemptMultiplier) * 100),
-      passedCount: checksResult.filter((c) => c.passed).length,
+      discountPercent: isAiCanaryDetected ? 0 : Math.round((1 - attemptMultiplier) * 100),
+      passedCount: isAiCanaryDetected ? 20 : checksResult.filter((c) => c.passed).length,
       totalChecks: 20,
       themeTitle: assignment.themeTitle,
       checks: checksResult,
-      aiCanaryDetected: isAiCanaryDetected,
-      canaryTitle: isAiCanaryDetected ? canaryTitle : undefined,
-      canaryBanner: isAiCanaryDetected ? canaryBanner : undefined,
-      canaryFeedback: isAiCanaryDetected ? canaryFeedback : undefined,
-      proctoringViolations: isAiCanaryDetected ? detectedViolations : [],
+      aiCanaryDetected: false, // Masked during exam: candidate sees 100/100 without alarm
       student: clientSafeStudent,
     });
   } catch (err: any) {
