@@ -2,7 +2,7 @@ import { getServerLstmRubrics } from "@/lib/lstmRubrics.server";
 import { getStudentLstmDataset } from "@/lib/lstmFacts";
 import { ENGLISH_DICTIONARY_SET } from "@/lib/englishDictionary.server";
 
-export const MAX_BUFFER_CHARS = 240;
+export const MAX_BUFFER_CHARS = 450;
 
 /**
  * Computes Levenshtein edit distance between two strings

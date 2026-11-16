@@ -1084,7 +1084,7 @@ export default function StudentPortal() {
                           3. The Forget Gate Decay Arena
                         </h4>
                         <p className="text-xs text-slate-400 leading-relaxed mb-4">
-                          Encode 15 points into a 240-byte memory. Each prompt turn strips 1 word from prior items. Overflowing the buffer immediately terminates the session!
+                          Encode 15 points into a 450-byte memory. Each prompt turn strips 1 word from prior items. Overflowing the buffer immediately terminates the session!
                         </p>
                       </div>
 

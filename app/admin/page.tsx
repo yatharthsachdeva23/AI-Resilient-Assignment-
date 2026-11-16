@@ -2460,7 +2460,7 @@ export default function AdminDashboard() {
                                       {/* Answer (Input) */}
                                       <div className="space-y-1 text-[10px] text-slate-300">
                                         <div className="text-[10px] text-slate-400 font-bold">Candidate Answer:</div>
-                                        <div>Buffer Characters: <span className="text-emerald-300 font-bold">{details.bufferLength ?? 0} / 240 max</span></div>
+                                        <div>Buffer Characters: <span className="text-emerald-300 font-bold">{details.bufferLength ?? 0} / 450 max</span></div>
                                         <div>Early Termination: <span className={details.isTerminatedEarly ? "text-red-400 font-bold" : "text-emerald-400"}>{details.isTerminatedEarly ? "Yes (Buffer Overflow)" : "No (Normal Completion)"}</span></div>
                                       </div>
 

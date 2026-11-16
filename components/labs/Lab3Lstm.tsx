@@ -28,7 +28,7 @@ export default function Lab3Lstm({
   attestationSeed,
   dataset,
 }: Lab3LstmProps) {
-  const MAX_BUFFER_CHARS = 240;
+  const MAX_BUFFER_CHARS = 450;
 
   // Behavioral DOM Telemetry Hook
   const { getInteractionToken, resetMetrics } = useBehavioralTelemetry(sessionToken, attestationSeed);

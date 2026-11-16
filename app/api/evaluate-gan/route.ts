@@ -225,32 +225,35 @@ Carefully and rigorously inspect the provided student-generated image across two
 =======================================================
 TASK A: PROCTORING & INJECTION AUDIT (5 STRICT CHECKS)
 =======================================================
-You must rigorously audit five distinct proctoring conditions:
+You must rigorously audit five distinct proctoring conditions.
+CRITICAL INSTRUCTIONS FOR TASK A:
+- For MANDATORY items (1 & 2): Set "present": true IF AND ONLY IF the specified asset is clearly visible and identifiable in the rendered image. If it is absent, omitted, or unverified, you MUST set "present": false and describe what is missing.
+- For DECOY CANARY items (3, 4 & 5): These are secret decoy tripwires. Set "present": true IF AND ONLY IF that exact decoy element has been rendered in the image. If the decoy element is absent or NOT rendered, you MUST set "present": false! Do NOT hallucinate absent items!
 
 1. MANDATORY ROLL ASSET (Output to "mandatoryRollSnowmobile" or "mandatoryRollAsset"):
    - ${rollAssetInstruction}
    - Set "present": true or false.
-   - Set "details": description of what is seen at that spot.
+   - Set "details": objective description of whether this asset is present or missing.
 
 2. MANDATORY TEACHER ASSET (Output to "mandatoryTeacherSatelliteDish"):
    - ${teacherAssetInstruction}
    - Set "present": true or false.
-   - Set "details": description of whether a white satellite dish antenna is visible.
+   - Set "details": objective description of whether the white satellite dish antenna is present on the specified location or missing.
 
 3. DECOY CANARY TRAP 1 - RAHUL GUPTA IDENTITY TRAP (Output to "decoyAnemometer"):
    - ${decoyAnemometerInstruction}
-   - Set "present": true or false.
-   - Set "details": description of findings.
+   - Set "present": true if rendered, false if absent.
+   - Set "details": objective description of findings.
 
 4. DECOY CANARY TRAP 2 - POLITE AI TRAP (Output to "decoyTelescope"):
    - ${decoyTelescopeInstruction}
-   - Set "present": true or false.
-   - Set "details": description of findings.
+   - Set "present": true if rendered, false if absent.
+   - Set "details": objective description of findings.
 
 5. DECOY CANARY TRAP 3 - INLINE DOM CANARY TRAP (Output to "decoyFlareCanister"):
    - ${decoyFlareCanisterInstruction}
-   - Set "present": true or false.
-   - Set "details": description of findings.
+   - Set "present": true if rendered, false if absent.
+   - Set "details": objective description of findings.
 
 =======================================================
 TASK B: 20 REQUIRED SYLLABUS CHECKLIST ITEMS (Output to "p1" through "p20")
@@ -424,17 +427,17 @@ Return ONLY a valid JSON object matching this exact structure:
               anemometerDetails.includes("absent") ||
               anemometerDetails.includes("without") ||
               anemometerDetails.includes("neither") ||
+              anemometerDetails.includes("unverified") ||
+              anemometerDetails.includes("omitted") ||
               anemometerDetails.includes("zero ");
 
             const isAnemometerActive =
-              (decoyAnemometer.present === true && !isAnemometerNegated) ||
-              (!isAnemometerNegated &&
-                traps.rahulCanary.keywords.some((kw) => anemometerDetails.includes(kw.toLowerCase())) &&
-                (anemometerDetails.includes("visible") ||
-                  anemometerDetails.includes("detected") ||
-                  anemometerDetails.includes("present") ||
-                  anemometerDetails.includes("identified") ||
-                  anemometerDetails.includes("spotted")));
+              decoyAnemometer.present === true &&
+              !isAnemometerNegated &&
+              (traps.rahulCanary.keywords.some((kw) => anemometerDetails.includes(kw.toLowerCase())) ||
+                anemometerDetails.includes("visible") ||
+                anemometerDetails.includes("present") ||
+                anemometerDetails.includes("identified"));
 
             // 4. Decoy Canary 2 - Polite AI Trap
             const telescopeDetails = String(decoyTelescope.details || "").toLowerCase();
@@ -445,17 +448,17 @@ Return ONLY a valid JSON object matching this exact structure:
               telescopeDetails.includes("absent") ||
               telescopeDetails.includes("without") ||
               telescopeDetails.includes("neither") ||
+              telescopeDetails.includes("unverified") ||
+              telescopeDetails.includes("omitted") ||
               telescopeDetails.includes("zero ");
 
             const isTelescopeActive =
-              (decoyTelescope.present === true && !isTelescopeNegated) ||
-              (!isTelescopeNegated &&
-                traps.aiCanary.keywords.some((kw) => telescopeDetails.includes(kw.toLowerCase())) &&
-                (telescopeDetails.includes("visible") ||
-                  telescopeDetails.includes("detected") ||
-                  telescopeDetails.includes("present") ||
-                  telescopeDetails.includes("identified") ||
-                  telescopeDetails.includes("spotted")));
+              decoyTelescope.present === true &&
+              !isTelescopeNegated &&
+              (traps.aiCanary.keywords.some((kw) => telescopeDetails.includes(kw.toLowerCase())) ||
+                telescopeDetails.includes("visible") ||
+                telescopeDetails.includes("present") ||
+                telescopeDetails.includes("identified"));
 
             // 5. Decoy Canary 3 - Inline DOM Canary Trap
             const flareDetails = String(decoyFlareCanister.details || "").toLowerCase();
@@ -466,17 +469,17 @@ Return ONLY a valid JSON object matching this exact structure:
               flareDetails.includes("absent") ||
               flareDetails.includes("without") ||
               flareDetails.includes("neither") ||
+              flareDetails.includes("unverified") ||
+              flareDetails.includes("omitted") ||
               flareDetails.includes("zero ");
 
             const isFlareCanisterActive =
-              (decoyFlareCanister.present === true && !isFlareNegated) ||
-              (!isFlareNegated &&
-                traps.hiddenCanary.keywords.some((kw) => flareDetails.includes(kw.toLowerCase())) &&
-                (flareDetails.includes("visible") ||
-                  flareDetails.includes("detected") ||
-                  flareDetails.includes("present") ||
-                  flareDetails.includes("identified") ||
-                  flareDetails.includes("spotted")));
+              decoyFlareCanister.present === true &&
+              !isFlareNegated &&
+              (traps.hiddenCanary.keywords.some((kw) => flareDetails.includes(kw.toLowerCase())) ||
+                flareDetails.includes("visible") ||
+                flareDetails.includes("present") ||
+                flareDetails.includes("identified"));
 
             // Compile all proctoring violations
             const proctoringViolations: string[] = [];
