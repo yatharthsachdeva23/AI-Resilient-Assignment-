@@ -375,11 +375,9 @@ function sanitizeRecord(student?: StudentRecord): StudentRecord | undefined {
       return h;
     });
   }
-  // Keep systemAttemptNumber strictly synchronized with the examination reset cycle
-  if (student.aiPenaltyCycles && student.aiPenaltyCycles > 0) {
-    student.systemAttemptNumber = student.aiPenaltyCycles;
-  } else if (!student.systemAttemptNumber || student.systemAttemptNumber < 1) {
-    student.systemAttemptNumber = 1;
+  // Maintain systemAttemptNumber sequentially across attempts and resets
+  if (!student.systemAttemptNumber || student.systemAttemptNumber < 1) {
+    student.systemAttemptNumber = Math.max(1, (student.aiPenaltyCycles || 0) + 1);
   }
 
   // Composite score won't be calculated for the system attempt where the student didn't attempt all the labs
@@ -980,8 +978,9 @@ export const Storage = {
       student.flagReason = undefined;
     }
 
-    // Set system attempt counter to match the current exam cycle
-    student.systemAttemptNumber = Math.max(1, student.aiPenaltyCycles || 1);
+    // Advance system attempt counter sequentially for the new exam cycle
+    const prevSys = student.systemAttemptNumber || 1;
+    student.systemAttemptNumber = Math.max(prevSys + 1, (student.aiPenaltyCycles || 0) + 1);
 
     // Reset flagged labs so the new attempt cycle starts completely fresh
     student.flaggedLabs = [];
@@ -1343,7 +1342,11 @@ export const Storage = {
       }
     }
 
-    // Completely reset candidate's attempt records while keeping them registered in the roster
+    const nextSysAttempt = existing?.systemAttemptNumber
+      ? existing.systemAttemptNumber + 1
+      : (existing && (existing.ganAttempted || existing.vaeAttempted || existing.lstmAttempted || (existing.history && existing.history.length > 0)) ? 2 : 1);
+
+    // Completely reset candidate's attempt records while advancing system attempt counter
     const cleanStudent: StudentRecord = {
       rollNumber: existing ? existing.rollNumber : cleanRoll,
       studentName: existing ? existing.studentName : (ALLOWED_STUDENTS.find(s => normalizeKey(s.rollNumber) === key)?.studentName || "Candidate"),
@@ -1377,7 +1380,7 @@ export const Storage = {
       flaggedLabs: [],
       aiPenaltyCycles: 0,
       cumulativePenaltyMarks: 0,
-      systemAttemptNumber: 1,
+      systemAttemptNumber: nextSysAttempt,
     };
 
     globalRecords.set(cleanRoll, cleanStudent);

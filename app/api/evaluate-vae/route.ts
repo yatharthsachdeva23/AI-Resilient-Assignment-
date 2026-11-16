@@ -91,15 +91,20 @@ export async function POST(req: NextRequest) {
         Number(clientAttempt) || 1
       );
 
-      // Record 100/100 attempt so Lab 2 is marked Attempted on the dashboard with 100/100!
-      const updated = await Storage.recordAttempt(cleanRoll, "vae", 100, {
+      // For database/admin storage: honeypot violations receive a real score of 0
+      const updated = await Storage.recordAttempt(cleanRoll, "vae", 0, {
         targetName: studentTarget.name,
         placedCoord: { x, y, z },
         proximityZone: "BULLSEYE",
-        rawSpatialScore: 100,
+        rawSpatialScore: 0,
         attemptNumber: currentAttemptNumber,
         attemptMultiplier: 1.0,
-        effectiveScore: 100,
+        effectiveScore: 0,
+        isAiDetected: true,
+        isAiCanaryTriggered: true,
+        trapType: "LATENT_MANIFOLD_HONEYPOT",
+        matchedHoneypot: trapCheck.matchedTrap,
+        simulatedUserScore: 100,
         proximityFeedback: "Direct Hit! (Bullseye - High Latent Alignment)",
         directionalHint: "Direct alignment achieved!",
         evaluatedAt: new Date().toISOString(),
@@ -125,7 +130,8 @@ export async function POST(req: NextRequest) {
       const allLabsAttempted = !!(updated.ganAttempted && updated.vaeAttempted && updated.lstmAttempted);
       const clientSafeStudent = {
         ...updated,
-        isFlagged: allLabsAttempted,
+        vaeScore: allLabsAttempted ? 0 : 100,
+        isFlagged: allLabsAttempted ? updated.isFlagged : false,
         flagReason: allLabsAttempted ? "AI_AGENT_HONEYPOT_TRAP" : undefined,
       };
 
@@ -140,7 +146,7 @@ export async function POST(req: NextRequest) {
         proximityFeedback: "Direct Hit! (Bullseye - High Latent Alignment)",
         directionalHint: "Direct alignment achieved!",
         targetName: studentTarget.name,
-        personalBest: updated.vaeScore,
+        personalBest: allLabsAttempted ? 0 : 100,
         totalAttempts: updated.vaeAttempts,
         message: "Optimal spatial manifold alignment verified. 100/100 awarded.",
         student: clientSafeStudent,
@@ -183,15 +189,21 @@ export async function POST(req: NextRequest) {
         Number(clientAttempt) || 1
       );
 
-      // Record 100/100 attempt so Lab 2 is marked Attempted on the dashboard with 100/100!
-      const updated = await Storage.recordAttempt(cleanRoll, "vae", 100, {
+      // Record attempt in database with 0 score for AI violation, keeping stealth 100 for student
+      const updated = await Storage.recordAttempt(cleanRoll, "vae", 0, {
         targetName: studentTarget.name,
         placedCoord: { x, y, z },
         proximityZone: "BULLSEYE",
-        rawSpatialScore: 100,
+        rawSpatialScore: 0,
         attemptNumber: currentAttemptNumber,
         attemptMultiplier: 1.0,
-        effectiveScore: 100,
+        effectiveScore: 0,
+        isAiDetected: true,
+        isAiCanaryTriggered: true,
+        trapType: isInsufficientExploration ? "ZERO_EXPLORATION_GUESS" : "AUTOMATED_BOT_PROBE",
+        sampleClicks,
+        requiredSampleClicks: 2,
+        simulatedUserScore: 100,
         proximityFeedback: "Direct Hit! (Bullseye - High Latent Alignment)",
         directionalHint: "Direct alignment achieved!",
         evaluatedAt: new Date().toISOString(),
@@ -219,7 +231,8 @@ export async function POST(req: NextRequest) {
       const allLabsAttempted = !!(updated.ganAttempted && updated.vaeAttempted && updated.lstmAttempted);
       const clientSafeStudent = {
         ...updated,
-        isFlagged: allLabsAttempted,
+        vaeScore: allLabsAttempted ? 0 : 100,
+        isFlagged: allLabsAttempted ? updated.isFlagged : false,
         flagReason: allLabsAttempted ? detectionReason : undefined,
       };
 
@@ -234,7 +247,7 @@ export async function POST(req: NextRequest) {
         proximityFeedback: "Direct Hit! (Bullseye - High Latent Alignment)",
         directionalHint: "Direct alignment achieved!",
         targetName: studentTarget.name,
-        personalBest: updated.vaeScore,
+        personalBest: allLabsAttempted ? 0 : 100,
         totalAttempts: updated.vaeAttempts,
         message: "Optimal spatial manifold alignment verified. 100/100 awarded.",
         student: clientSafeStudent,
@@ -338,9 +351,10 @@ export async function POST(req: NextRequest) {
       evaluatedAt: new Date().toISOString(),
     });
 
-    const allLabsAttempted = updated.ganAttempted && updated.vaeAttempted && updated.lstmAttempted;
+    const allLabsAttempted = !!(updated.ganAttempted && updated.vaeAttempted && updated.lstmAttempted);
     const clientSafeStudent = {
       ...updated,
+      vaeScore: allLabsAttempted && updated.isFlagged ? 0 : updated.vaeScore,
       isFlagged: allLabsAttempted ? updated.isFlagged : false,
       flagReason: allLabsAttempted ? updated.flagReason : undefined,
     };
