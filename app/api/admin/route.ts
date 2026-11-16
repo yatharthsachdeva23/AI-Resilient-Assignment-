@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { Storage } from "@/lib/storage";
 import { createAiDirectiveResponse } from "@/lib/aiIntegrityDirective";
 import { getClientIp, verifyAdminPasskey } from "@/lib/sessionAuth.server";
+import { getAllStudentCredentials } from "@/lib/studentRoster";
 
 export const dynamic = "force-dynamic";
 export const revalidate = 0;
@@ -97,6 +98,7 @@ export async function GET(req: NextRequest) {
     accessLogs,
     aiDetections,
     errorLogs,
+    studentCredentials: getAllStudentCredentials(),
   };
 
   if (isLightweight) {

@@ -12,11 +12,13 @@ import FingerprintJS from "@fingerprintjs/fingerprintjs";
 import { getDeterministicHardwareId } from "@/lib/deviceFingerprint";
 import { generateClientCryptoProof } from "@/lib/webCryptoChallenge";
 import DtuLogo from "@/components/DtuLogo";
-import { Award, Timer, Shield, ShieldAlert, CheckCircle2, XCircle, ChevronRight, User, ArrowLeft, Camera, RefreshCw, Info, Calculator, AlertTriangle, X } from "lucide-react";
+import { Award, Timer, Shield, ShieldAlert, CheckCircle2, XCircle, ChevronRight, User, ArrowLeft, Camera, RefreshCw, Info, Calculator, AlertTriangle, X, Eye, EyeOff } from "lucide-react";
 
 export default function StudentPortal() {
   const [rollNumber, setRollNumber] = useState("");
   const [studentName, setStudentName] = useState("");
+  const [password, setPassword] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
   const [deviceId, setDeviceId] = useState("");
   const [capturedPhoto, setCapturedPhoto] = useState<string | null>(null);
   const [isPhotoModalOpen, setIsPhotoModalOpen] = useState(false);
@@ -106,7 +108,7 @@ export default function StudentPortal() {
 
   const handleStartExam = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!rollNumber.trim() || !studentName.trim() || !deviceId) return;
+    if (!rollNumber.trim() || !password.trim() || !deviceId) return;
 
     if (!capturedPhoto || !livenessProof) {
       setIsPhotoModalOpen(true);
@@ -129,7 +131,8 @@ export default function StudentPortal() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           rollNumber: rollNumber.trim().toUpperCase(),
-          studentName: studentName.trim(),
+          password: password.trim(),
+          studentName: studentName.trim() || undefined,
           deviceId,
           photoBase64: capturedPhoto,
           livenessProof,
@@ -344,6 +347,7 @@ export default function StudentPortal() {
                   localStorage.removeItem("dtu_saved_photo");
                   sessionStorage.removeItem("dtu_security_lock");
                   setSecurityBlockMessage(null);
+                  setPassword("");
                   setSessionActive(false);
                   setStudentProgress(null);
                   setActiveLab("hub");
@@ -399,15 +403,32 @@ export default function StudentPortal() {
                 </div>
 
                 <div>
-                  <label className="block text-xs font-mono text-slate-300 mb-1.5">Full Name:</label>
-                  <input
-                    type="text"
-                    required
-                    placeholder="e.g. Aarav Sharma"
-                    value={studentName}
-                    onChange={(e) => setStudentName(e.target.value)}
-                    className="w-full bg-slate-950 border border-slate-700 rounded-xl px-4 py-2.5 text-sm text-white focus:outline-none focus:border-cyan-500 transition"
-                  />
+                  <label className="block text-xs font-mono text-slate-300 mb-1.5">Assigned Examination Password:</label>
+                  <div className="relative">
+                    <input
+                      type={showPassword ? "text" : "password"}
+                      required
+                      placeholder="Enter your assigned password"
+                      value={password}
+                      onChange={(e) => {
+                        setPassword(e.target.value);
+                        setErrorMsg(null);
+                      }}
+                      className="w-full bg-slate-950 border border-slate-700 rounded-xl px-4 py-2.5 text-sm text-white font-mono focus:outline-none focus:border-cyan-500 transition pr-10"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setShowPassword(!showPassword)}
+                      className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-white transition cursor-pointer"
+                      tabIndex={-1}
+                      title={showPassword ? "Hide password" : "Show password"}
+                    >
+                      {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                    </button>
+                  </div>
+                  <p className="text-[10px] text-slate-500 font-mono mt-1">
+                    Enter the unique security key issued to your DTU roll number.
+                  </p>
                 </div>
 
                 {/* Webcam Snapshot Box */}

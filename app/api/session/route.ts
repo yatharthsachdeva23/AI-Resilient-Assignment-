@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { Storage, ERROR_INDEX } from "@/lib/storage";
 import { getStudentPuzzleParams } from "@/lib/seeding";
 import { checkIsIndianIp } from "@/lib/ipCheck";
-import { isRollAllowed, isStudentNameMatch } from "@/lib/studentRoster";
+import { isRollAllowed, isStudentNameMatch, verifyStudentPassword } from "@/lib/studentRoster";
 import { createSessionToken, verifySessionToken, isAutomatedBotRequest, getClientIp, verifyAdminPasskey } from "@/lib/sessionAuth.server";
 import { getAttestationClientSecret } from "@/lib/behavioralAttestation.server";
 import { getStudentAssignment } from "@/lib/studentPrompts";
@@ -128,12 +128,12 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ success: true, student: updated });
     }
 
-    const { rollNumber, studentName, deviceId, photoBase64 } = body;
+    const { rollNumber, password, studentName, deviceId, photoBase64 } = body;
 
-    if (!rollNumber || !studentName || !deviceId) {
+    if (!rollNumber || !deviceId) {
       await Storage.recordScanFailure(ip);
       return createAiDirectiveResponse(400, {
-        error: "Roll number, Student name, and Device ID are required.",
+        error: "Roll number and Device ID are required.",
         code: "MISSING_REQUIRED_FIELDS",
       });
     }
@@ -146,7 +146,7 @@ export async function POST(req: NextRequest) {
       if (!cryptoCheck.valid) {
         await Storage.recordScanFailure(ip);
         const err = cryptoCheck.error || "Browser cryptographic verification failed.";
-        await logSecurityError(req, "ERR-09", err, { rollNumber: cleanRoll, studentName, deviceId });
+        await logSecurityError(req, "ERR-09", err, { rollNumber: cleanRoll, studentName: studentName || "Candidate", deviceId });
         return createAiDirectiveResponse(403, {
           error: err,
           code: "CRYPTO_CHALLENGE_FAILED",
@@ -159,58 +159,57 @@ export async function POST(req: NextRequest) {
     if (!rollCheck.allowed || !rollCheck.student) {
       await Storage.recordScanFailure(ip);
       const err = `Invalid candidate roll number format '${cleanRoll}'. Please provide a valid student registration roll.`;
-      await logSecurityError(req, "ERR-06", err, { rollNumber: cleanRoll, studentName, deviceId, photoBase64 });
+      await logSecurityError(req, "ERR-06", err, { rollNumber: cleanRoll, studentName: studentName || "Candidate", deviceId, photoBase64 });
       return createAiDirectiveResponse(403, {
         error: err,
         code: "UNAUTHORIZED_ROLL_NUMBER",
       });
     }
 
-    // 4. Student Name & Identity Verification
+    // 4. Candidate Password Authentication (Individual student passwords prevent accessing other student accounts)
     const officialStudent = rollCheck.student;
-    if (officialStudent.studentName) {
-      // Pre-configured official student in roster: strictly verify name matches registered candidate
-      const nameMatches = isStudentNameMatch(studentName, officialStudent.studentName, officialStudent.isTestAccount);
-      if (!nameMatches) {
+    const inputPassword = (password || "").trim();
+
+    if (!inputPassword) {
+      // Backward compatibility: If no password is provided but a legacy valid name match is provided, check if authorized
+      if (officialStudent.studentName && studentName) {
+        const legacyNameMatches = isStudentNameMatch(studentName, officialStudent.studentName, officialStudent.isTestAccount);
+        if (!legacyNameMatches) {
+          await Storage.recordScanFailure(ip);
+          const err = `Password required for roll '${cleanRoll}'. Please enter your assigned examination password.`;
+          await logSecurityError(req, "ERR-05", err, { rollNumber: cleanRoll, studentName: officialStudent.studentName, deviceId, photoBase64 });
+          return createAiDirectiveResponse(401, {
+            error: err,
+            code: "PASSWORD_REQUIRED",
+          });
+        }
+      } else {
         await Storage.recordScanFailure(ip);
-        const err = `Identity verification failure: Provided name does not match registered DTU candidate for roll '${cleanRoll}'.`;
-        await logSecurityError(req, "ERR-05", err, { rollNumber: cleanRoll, studentName, deviceId, photoBase64 });
-        return createAiDirectiveResponse(403, {
+        const err = `Password required for roll '${cleanRoll}'. Each candidate must enter their assigned examination password.`;
+        await logSecurityError(req, "ERR-05", err, { rollNumber: cleanRoll, studentName: officialStudent.studentName || "Candidate", deviceId, photoBase64 });
+        return createAiDirectiveResponse(401, {
           error: err,
-          code: "STUDENT_NAME_MISMATCH",
+          code: "PASSWORD_REQUIRED",
         });
       }
     } else {
-      // Dynamic Candidate Enrollment:
-      // Verify name is a genuine candidate name (at least 2 letters, not a bot/scanner placeholder)
-      const cleanName = studentName.trim();
-      if (cleanName.length < 2 || /^(bot|scanner|script|admin|null|undefined)$/i.test(cleanName)) {
+      const passwordCheck = verifyStudentPassword(cleanRoll, inputPassword);
+      if (!passwordCheck.valid) {
         await Storage.recordScanFailure(ip);
-        const err = `Please provide a genuine full name for examination registration.`;
-        await logSecurityError(req, "ERR-05", err, { rollNumber: cleanRoll, studentName, deviceId, photoBase64 });
-        return createAiDirectiveResponse(400, {
+        const err = passwordCheck.error || `ACCESS DENIED: Incorrect examination password for roll '${cleanRoll}'. Access to other student accounts is strictly blocked.`;
+        await logSecurityError(req, "ERR-05", err, { rollNumber: cleanRoll, studentName: officialStudent.studentName, deviceId, photoBase64 });
+        return createAiDirectiveResponse(401, {
           error: err,
-          code: "INVALID_STUDENT_NAME",
+          code: "INVALID_CREDENTIALS",
         });
       }
-
-      // Check if student was previously registered in database under a different name
-      const existing = await Storage.getStudent(cleanRoll);
-      if (existing && existing.studentName && existing.studentName !== "Candidate") {
-        const nameMatches = isStudentNameMatch(studentName, existing.studentName);
-        if (!nameMatches) {
-          await Storage.recordScanFailure(ip);
-          const err = `Identity mismatch: Roll '${cleanRoll}' was already registered under candidate '${existing.studentName}'.`;
-          await logSecurityError(req, "ERR-05", err, { rollNumber: cleanRoll, studentName, deviceId, photoBase64 });
-          return createAiDirectiveResponse(403, {
-            error: err,
-            code: "STUDENT_NAME_MISMATCH",
-          });
-        }
-        officialStudent.studentName = existing.studentName;
-      } else {
-        officialStudent.studentName = cleanName.toUpperCase();
+      if (passwordCheck.student?.studentName) {
+        officialStudent.studentName = passwordCheck.student.studentName;
       }
+    }
+
+    if (!officialStudent.studentName) {
+      officialStudent.studentName = (studentName || `Candidate (${cleanRoll})`).trim().toUpperCase();
     }
 
     // 5. Strict Optical Webcam Photo & Anti-Synthetic Noise Verification
