@@ -97,8 +97,9 @@ export function getClientVaeTrapCoordinate(
   rollNumber: string,
   attempt: number = 1
 ): VaeTargetCoord {
+  const cleanRoll = (rollNumber || "CANDIDATE").trim().toUpperCase().replace(/[\/\-\s]/g, "");
   const hash =
-    (rollNumber || "23/IT/180")
+    cleanRoll
       .split("")
       .reduce((acc, c) => acc + c.charCodeAt(0), 0) + attempt * 17;
   let x = parseFloat((((hash * 3) % 70) / 10 + 1.5).toFixed(1));

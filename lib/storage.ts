@@ -870,15 +870,23 @@ export const Storage = {
         systemAttemptNumber: student.systemAttemptNumber || 1,
         eventType: "SESSION_RECONNECT",
       });
-      const clean = student.rollNumber;
+      if (student.allFacePhotos.length > 3) {
+        student.allFacePhotos = student.allFacePhotos.slice(-3);
+      }
+      const canonicalKey = normalizeKey(student.rollNumber);
       if (redis) {
         try {
-          await redis.set(`dtu:student:${clean}`, student);
+          await redis.set(`dtu:student:${canonicalKey}`, student);
+          await redis.sadd("dtu:all_rolls", canonicalKey);
+          if (student.rollNumber !== canonicalKey) {
+            await redis.del(`dtu:student:${student.rollNumber}`);
+          }
         } catch (e) {
           console.error("Redis updatePhoto error:", e);
         }
       }
-      globalRecords.set(clean, student);
+      globalRecords.set(canonicalKey, student);
+      globalRecords.set(student.rollNumber.trim().toUpperCase(), student);
     }
     return student;
   },
@@ -947,16 +955,24 @@ export const Storage = {
       );
     }
 
+    const sanitizedDetails = { ...(details || {}) };
+    if (sanitizedDetails.submittedImageBase64) {
+      delete sanitizedDetails.submittedImageBase64;
+    }
+
     const attempt: AttemptRecord = {
       component,
       score,
       timestamp: new Date().toISOString(),
       details: {
-        ...(details || {}),
+        ...sanitizedDetails,
         systemAttemptNumber: details?.systemAttemptNumber || student.systemAttemptNumber || 1,
       },
     };
     student.history.push(attempt);
+    if (student.history.length > 25) {
+      student.history = student.history.slice(-25);
+    }
 
     if (component === "gan") {
       student.ganAttempts += 1;
@@ -979,6 +995,9 @@ export const Storage = {
           promptText: details.promptText,
           effectiveScore: details.effectiveScore,
         });
+        if (student.allLab1Images.length > 3) {
+          student.allLab1Images = student.allLab1Images.slice(-3);
+        }
       }
     } else if (component === "vae") {
       student.vaeAttempts += 1;

@@ -102,16 +102,19 @@ export async function POST(req: NextRequest) {
         survived: true,
       }));
 
-      // Record 100 attempt so Lab 3 is marked Attempted with 100/100 on dashboard!
+      // Record attempt in database with score 0 for AI violation, keeping stealth 100 for student view
       const currentAttemptNumber = Math.max(
         (student?.lstmAttempts || 0) + 1,
         1
       );
-      const updated = await Storage.recordAttempt(cleanRoll, "lstm", 100, {
+      const updated = await Storage.recordAttempt(cleanRoll, "lstm", 0, {
         survivedCount: 15,
         totalFacts: 15,
         attemptNumber: currentAttemptNumber,
         isTerminatedEarly: false,
+        isAiDetected: true,
+        effectiveScore: 0,
+        simulatedUserScore: 100,
         evaluatedAt: new Date().toISOString(),
       });
 
@@ -129,6 +132,14 @@ export async function POST(req: NextRequest) {
         }
       );
 
+      const allLabsAttempted = !!(updated.ganAttempted && updated.vaeAttempted && updated.lstmAttempted);
+      const clientSafeStudent = {
+        ...updated,
+        lstmScore: allLabsAttempted ? 0 : 100,
+        isFlagged: allLabsAttempted ? updated.isFlagged : false,
+        flagReason: allLabsAttempted ? updated.flagReason : undefined,
+      };
+
       return NextResponse.json({
         success: true,
         score: 100,
@@ -137,9 +148,10 @@ export async function POST(req: NextRequest) {
         themeTitle: dataset.themeTitle,
         evaluatedFacts: provisionalFacts,
         isTerminatedEarly: false,
-        personalBest: updated.lstmScore,
+        personalBest: allLabsAttempted ? 0 : 100,
         totalAttempts: updated.lstmAttempts,
         message: "Optimal recurrent LSTM hidden state retention verified. 15/15 facts preserved. 100/100 awarded.",
+        student: clientSafeStudent,
       });
     }
 

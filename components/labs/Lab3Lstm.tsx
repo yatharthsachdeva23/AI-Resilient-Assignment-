@@ -501,6 +501,7 @@ export default function Lab3Lstm({
               <form onSubmit={handlePromptSubmit} className="space-y-2 font-mono">
                 <input
                   type="text"
+                  maxLength={MAX_BUFFER_CHARS}
                   placeholder="Type your distilled text here (pasting is disabled)..."
                   value={currentInput}
                   disabled={isEvaluating}

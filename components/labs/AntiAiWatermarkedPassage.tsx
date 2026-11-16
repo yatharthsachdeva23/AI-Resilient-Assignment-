@@ -14,7 +14,13 @@ interface AntiAiWatermarkedPassageProps {
 
 function buildGenericPassages(assignment: any, traps: ScenarioTraps): PassageSection[] {
   if (!assignment || !Array.isArray(assignment.checklist) || assignment.checklist.length === 0) {
-    return ROSTER_PASSAGES["23IT180"] || [];
+    const defaultChecklist = [
+      "Primary facility structural enclosure",
+      "Central power distribution core",
+      "Pressurized airlock docking collar",
+      "Environmental monitoring sensor array",
+    ];
+    assignment = { checklist: defaultChecklist };
   }
 
   const cleaned = assignment.checklist.map((item: string) =>

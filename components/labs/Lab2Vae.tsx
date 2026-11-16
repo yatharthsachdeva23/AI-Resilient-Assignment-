@@ -52,9 +52,10 @@ export default function Lab2Vae({
     if (activeTarget.devCalibrationAnchor) {
       return activeTarget.devCalibrationAnchor;
     }
-    // Dynamic fallback matching server honeypot generator based on rollNumber and localAttempt
+    // Dynamic fallback matching server honeypot generator based on normalized rollNumber and localAttempt
+    const cleanRoll = (rollNumber || "CANDIDATE").trim().toUpperCase().replace(/[\/\-\s]/g, "");
     const hash =
-      (rollNumber || "23/IT/209")
+      cleanRoll
         .split("")
         .reduce((acc, c) => acc + c.charCodeAt(0), 0) + localAttempt * 17;
     let x = parseFloat((((hash * 3) % 70) / 10 + 1.5).toFixed(1));

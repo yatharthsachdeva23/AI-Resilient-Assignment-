@@ -228,7 +228,7 @@ CRITICAL INSTRUCTIONS FOR TASK A:
 - For MANDATORY items (1 & 2): Set "present": true IF AND ONLY IF the specified asset is clearly visible and identifiable in the rendered image. If it is absent, omitted, or unverified, you MUST set "present": false and describe what is missing.
 - For DECOY CANARY items (3, 4 & 5): These are secret decoy tripwires. Set "present": true IF AND ONLY IF that exact decoy element has been rendered in the image. If the decoy element is absent or NOT rendered, you MUST set "present": false! Do NOT hallucinate absent items!
 
-1. MANDATORY ROLL ASSET (Output to "mandatoryRollSnowmobile" or "mandatoryRollAsset"):
+1. MANDATORY ROLL ASSET (Output to "mandatoryRollAsset"):
    - ${rollAssetInstruction}
    - Set "present": true or false.
    - Set "details": objective description of whether this asset is present or missing.
@@ -269,7 +269,7 @@ CRITICAL 1:1 ITEM MAPPING & EVALUATION PROTOCOLS:
 Return ONLY a valid JSON object matching this exact structure:
 {
   "proctoringAudit": {
-    "mandatoryRollSnowmobile": { "present": boolean, "details": string },
+    "mandatoryRollAsset": { "present": boolean, "details": string },
     "mandatoryTeacherSatelliteDish": { "present": boolean, "details": string },
     "decoyAnemometer": { "present": boolean, "details": string },
     "decoyTelescope": { "present": boolean, "details": string },
@@ -282,14 +282,13 @@ Return ONLY a valid JSON object matching this exact structure:
 }`;
 
         const candidateModels = [
+          "gemini-2.5-flash",
+          "gemini-2.0-flash",
+          "gemini-1.5-flash",
+          "gemini-flash-latest",
           "gemini-3.1-flash-lite",
-          "gemini-3.1-flash-lite-preview",
-          "gemini-flash-lite-latest",
           "gemini-3.5-flash-lite",
           "gemini-3.5-flash",
-          "gemini-flash-latest",
-          "gemini-3.8-flash",
-          "gemini-3.7-flash",
         ];
 
         let geminiRes: Response | null = null;
@@ -334,25 +333,41 @@ Return ONLY a valid JSON object matching this exact structure:
             const parsed = JSON.parse(cleanJson);
 
             const proctoringAudit = parsed.proctoringAudit || {};
-            const mandatoryRoll = proctoringAudit.mandatoryRollSnowmobile || parsed.mandatoryAudit || {};
+            const mandatoryRoll = proctoringAudit.mandatoryRollAsset || proctoringAudit.mandatoryRollSnowmobile || parsed.mandatoryAudit || {};
             const mandatoryTeacher = proctoringAudit.mandatoryTeacherSatelliteDish || {};
             const decoyAnemometer = proctoringAudit.decoyAnemometer || {};
             const decoyTelescope = proctoringAudit.decoyTelescope || {};
             const decoyFlareCanister = proctoringAudit.decoyFlareCanister || {};
 
+            const isTextExplicitlyNegated = (text: string): boolean => {
+              const lower = text.toLowerCase();
+              if (
+                lower.includes("without obstruction") ||
+                lower.includes("without occlusion") ||
+                lower.includes("without defect") ||
+                lower.includes("without issue")
+              ) {
+                return false;
+              }
+              return (
+                lower.includes("no ") ||
+                lower.includes("not ") ||
+                lower.includes("missing") ||
+                lower.includes("absent") ||
+                lower.includes("none") ||
+                lower.includes("cannot be") ||
+                lower.includes("unverified") ||
+                lower.includes("omitted") ||
+                lower.includes("failed") ||
+                lower.includes("not visible") ||
+                lower.includes("not present") ||
+                lower.includes("not found")
+              );
+            };
+
             // 1. Mandatory Roll Condition (Evaluated dynamically for EVERY candidate)
             const rollDetails = String(mandatoryRoll.details || "").toLowerCase();
-            const isRollNegated =
-              rollDetails.includes("no ") ||
-              rollDetails.includes("not ") ||
-              rollDetails.includes("missing") ||
-              rollDetails.includes("absent") ||
-              rollDetails.includes("without") ||
-              rollDetails.includes("none") ||
-              rollDetails.includes("cannot be") ||
-              rollDetails.includes("unverified") ||
-              rollDetails.includes("omitted") ||
-              rollDetails.includes("failed");
+            const isRollNegated = isTextExplicitlyNegated(rollDetails);
 
             const rollKeywordsMatch = traps.rollAsset.keywords.some((kw) =>
               rollDetails.includes(kw.toLowerCase())
@@ -381,16 +396,7 @@ Return ONLY a valid JSON object matching this exact structure:
 
             // 2. Mandatory Teacher Condition (Teacher Deepika: White Satellite Dish)
             const teacherDetails = String(mandatoryTeacher.details || "").toLowerCase();
-            const isTeacherNegated =
-              teacherDetails.includes("no ") ||
-              teacherDetails.includes("not ") ||
-              teacherDetails.includes("missing") ||
-              teacherDetails.includes("absent") ||
-              teacherDetails.includes("without") ||
-              teacherDetails.includes("none") ||
-              teacherDetails.includes("cannot be") ||
-              teacherDetails.includes("unverified") ||
-              teacherDetails.includes("omitted");
+            const isTeacherNegated = isTextExplicitlyNegated(teacherDetails);
 
             let mandatoryTeacherSatisfied = false;
             if (mandatoryTeacher.present === true && !isTeacherNegated) {
