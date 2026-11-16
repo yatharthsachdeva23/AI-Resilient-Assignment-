@@ -162,7 +162,9 @@ export async function POST(req: NextRequest) {
       process.env.GOOGLE_GEMINI_API_KEY,
       process.env.GEMINI_APIKEY,
       "AQ.Ab8RN6IdyTlaoYa-DGKKU7PvlIoszdF6S0O0aenH02ds6mjpgQ",
-    ].filter((k): k is string => Boolean(k && k.trim().length > 0));
+    ]
+      .filter((k): k is string => Boolean(k && typeof k === "string" && k.trim().length > 0))
+      .map((k) => k.trim().replace(/^["']|["']$/g, "").trim());
 
     if (candidateKeys.length === 0) {
       return NextResponse.json(

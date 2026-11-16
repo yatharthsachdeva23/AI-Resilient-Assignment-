@@ -285,7 +285,9 @@ export async function verifyFaceBiometricsWithGemini(
     process.env.GEMINI_KEY,
     process.env.GOOGLE_GENERATIVE_AI_API_KEY,
     "AQ.Ab8RN6IdyTlaoYa-DGKKU7PvlIoszdF6S0O0aenH02ds6mjpgQ",
-  ].filter((k): k is string => Boolean(k && k.trim().length > 0));
+  ]
+    .filter((k): k is string => Boolean(k && typeof k === "string" && k.trim().length > 0))
+    .map((k) => k.trim().replace(/^["']|["']$/g, "").trim());
 
   if (candidateKeys.length === 0) {
     console.error("GEMINI_API_KEY is not configured on the server!");
