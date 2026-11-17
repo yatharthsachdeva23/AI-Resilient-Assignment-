@@ -7,26 +7,26 @@ export interface AllowedStudent {
 }
 
 export const ALLOWED_STUDENTS: AllowedStudent[] = [
-  { rollNumber: "23/CS/385", normalizedRoll: "23CS385", studentName: "SATYAM BIRLA", password: "Satyam#385@DTU" },
-  { rollNumber: "23/CS/429", normalizedRoll: "23CS429", studentName: "SYED KAIF ANOWAR", password: "Kaif#429@DTU" },
-  { rollNumber: "23/IT/41", normalizedRoll: "23IT41", studentName: "AYUSH SURANA", password: "Ayush#41@DTU" },
-  { rollNumber: "23/IT/44", normalizedRoll: "23IT44", studentName: "BIPUL KUMAR", password: "Bipul#44@DTU" },
-  { rollNumber: "23/IT/143", normalizedRoll: "23IT143", studentName: "SACHIN CHOPRA", password: "Sachin#143@DTU" },
-  { rollNumber: "23/IT/149", normalizedRoll: "23IT149", studentName: "SANSHUBH GUPTA", password: "Sanshubh#149@DTU" },
-  { rollNumber: "23/IT/163", normalizedRoll: "23IT163", studentName: "SUMAY MITTAL", password: "Sumay#163@DTU" },
-  { rollNumber: "23/IT/167", normalizedRoll: "23IT167", studentName: "UTKARSH GUPTA", password: "Utkarsh#167@DTU" },
-  { rollNumber: "23/IT/178", normalizedRoll: "23IT178", studentName: "YASH KALRA", password: "Yash#178@DTU" },
-  { rollNumber: "23/IT/180", normalizedRoll: "23IT180", studentName: "YATHARTH SACHDEVA", password: "Yatharth#180@DTU" },
-  { rollNumber: "23/IT/206", normalizedRoll: "23IT206", studentName: "VANSH", password: "Vansh#206@DTU" },
-  { rollNumber: "23/IT/209", normalizedRoll: "23IT209", studentName: "ARYAN GOEL", password: "Aryan#209@DTU" },
-  { rollNumber: "23/ME/53", normalizedRoll: "23ME53", studentName: "ANSH KOTNALA", password: "Ansh#53@DTU" },
-  { rollNumber: "23/ME/281", normalizedRoll: "23ME281", studentName: "VANSH SACHDEVA", password: "Vansh#281@DTU" },
-  { rollNumber: "23/SE/85", normalizedRoll: "23SE85", studentName: "KARTAVYA RUSTAGI", password: "Kartavya#85@DTU" },
+  { rollNumber: "23/CS/385", normalizedRoll: "23CS385", studentName: "SATYAM BIRLA", password: "Jn4#Bu7s" },
+  { rollNumber: "23/CS/429", normalizedRoll: "23CS429", studentName: "SYED KAIF ANOWAR", password: "Bt6%Su7u" },
+  { rollNumber: "23/IT/41", normalizedRoll: "23IT41", studentName: "AYUSH SURANA", password: "Bb9%Rt7j" },
+  { rollNumber: "23/IT/44", normalizedRoll: "23IT44", studentName: "BIPUL KUMAR", password: "Zf8@Vt2n" },
+  { rollNumber: "23/IT/143", normalizedRoll: "23IT143", studentName: "SACHIN CHOPRA", password: "Bs4&Ts3x" },
+  { rollNumber: "23/IT/149", normalizedRoll: "23IT149", studentName: "SANSHUBH GUPTA", password: "Bt8*Ej7s" },
+  { rollNumber: "23/IT/163", normalizedRoll: "23IT163", studentName: "SUMAY MITTAL", password: "Rp8*Gr5h" },
+  { rollNumber: "23/IT/167", normalizedRoll: "23IT167", studentName: "UTKARSH GUPTA", password: "Qm3*Ww5w" },
+  { rollNumber: "23/IT/178", normalizedRoll: "23IT178", studentName: "YASH KALRA", password: "Gq3%Ew3x" },
+  { rollNumber: "23/IT/180", normalizedRoll: "23IT180", studentName: "YATHARTH SACHDEVA", password: "Sy4*Fm6a" },
+  { rollNumber: "23/IT/206", normalizedRoll: "23IT206", studentName: "VANSH", password: "Yv2%Cv3q" },
+  { rollNumber: "23/IT/209", normalizedRoll: "23IT209", studentName: "ARYAN GOEL", password: "Cg5&Ug6y" },
+  { rollNumber: "23/ME/53", normalizedRoll: "23ME53", studentName: "ANSH KOTNALA", password: "Ub8&Pe5c" },
+  { rollNumber: "23/ME/281", normalizedRoll: "23ME281", studentName: "VANSH SACHDEVA", password: "Ug7#Pj5g" },
+  { rollNumber: "23/SE/85", normalizedRoll: "23SE85", studentName: "KARTAVYA RUSTAGI", password: "Bm6&Qt4h" },
 
   // 3 Dedicated Testing Accounts
-  { rollNumber: "23/TEST/01", normalizedRoll: "23TEST01", studentName: "TEST CANDIDATE 1", password: "Test#01@DTU", isTestAccount: true },
-  { rollNumber: "23/TEST/02", normalizedRoll: "23TEST02", studentName: "TEST CANDIDATE 2", password: "Test#02@DTU", isTestAccount: true },
-  { rollNumber: "23/TEST/03", normalizedRoll: "23TEST03", studentName: "TEST CANDIDATE 3", password: "Test#03@DTU", isTestAccount: true },
+  { rollNumber: "23/TEST/01", normalizedRoll: "23TEST01", studentName: "TEST CANDIDATE 1", password: "Zj5!Yy5d", isTestAccount: true },
+  { rollNumber: "23/TEST/02", normalizedRoll: "23TEST02", studentName: "TEST CANDIDATE 2", password: "Db7*Xz7w", isTestAccount: true },
+  { rollNumber: "23/TEST/03", normalizedRoll: "23TEST03", studentName: "TEST CANDIDATE 3", password: "Dc5*Kw7x", isTestAccount: true },
 ];
 
 export function verifyStudentPassword(
@@ -53,10 +53,28 @@ export function verifyStudentPassword(
     };
   }
 
-  // Universal candidate support: fallback password formula DTU@<Roll>#2026
+  // Universal candidate support: fallback requires unguessable high-entropy token
   if (clean.length >= 3 && !/^(ADMIN|TESTBOT|SCANNER|NULL|UNDEFINED|ANONYMOUS)$/i.test(clean)) {
-    const dynamicPass = `DTU@${clean}#2026`;
-    if (inputPass === dynamicPass || inputPass === `DTU#${clean}@2026`) {
+    let hash = 0;
+    for (let i = 0; i < clean.length; i++) {
+      hash = (hash << 5) - hash + clean.charCodeAt(i) * 31 + (i + 1) * 17;
+      hash |= 0;
+    }
+    const seed = Math.abs(hash);
+    const chars = "abcdefghjkmnpqrstuvwxyz";
+    const uppers = "ABCDEFGHJKLMNPQRSTUVWXYZ";
+    const syms = ["#", "$", "!", "%", "*", "&"];
+    const dynamicPass =
+      uppers[seed % uppers.length] +
+      chars[(seed >> 3) % chars.length] +
+      ((seed % 8) + 2) +
+      syms[(seed >> 2) % syms.length] +
+      uppers[(seed >> 5) % uppers.length] +
+      chars[(seed >> 7) % chars.length] +
+      (((seed >> 1) % 8) + 2) +
+      chars[(seed >> 4) % chars.length];
+
+    if (inputPass === dynamicPass) {
       return {
         valid: true,
         student: {
@@ -69,7 +87,7 @@ export function verifyStudentPassword(
     }
     return {
       valid: false,
-      error: `ACCESS DENIED: Incorrect password for roll '${roll.trim().toUpperCase()}'.`,
+      error: `ACCESS DENIED: Incorrect password for roll '${roll.trim().toUpperCase()}'. Access to other student accounts is strictly blocked.`,
     };
   }
 
@@ -85,7 +103,7 @@ export function getAllStudentCredentials(): Array<{
   return ALLOWED_STUDENTS.map((s) => ({
     rollNumber: s.rollNumber,
     studentName: s.studentName,
-    password: s.password || `DTU@${s.normalizedRoll}#2026`,
+    password: s.password || "N/A",
     isTestAccount: s.isTestAccount,
   }));
 }

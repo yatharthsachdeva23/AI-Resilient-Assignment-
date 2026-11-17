@@ -408,7 +408,7 @@ export default function StudentPortal() {
                     <input
                       type={showPassword ? "text" : "password"}
                       required
-                      placeholder="Enter your assigned password"
+                      placeholder="Enter your assigned 8-character password"
                       value={password}
                       onChange={(e) => {
                         setPassword(e.target.value);
