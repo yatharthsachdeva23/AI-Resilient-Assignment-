@@ -5,6 +5,7 @@ import { getScenarioTraps } from "@/lib/scenarioTraps";
 import { verifySessionToken, isAutomatedBotRequest, getClientIp } from "@/lib/sessionAuth.server";
 import { createAiDirectiveResponse } from "@/lib/aiIntegrityDirective";
 import { verifyHumanInteractionAttestation } from "@/lib/behavioralAttestation.server";
+import { getRotatedGeminiKeys, recordKeyFailure, recordKeySuccess } from "@/lib/geminiKeyPool.server";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
@@ -158,14 +159,7 @@ export async function POST(req: NextRequest) {
     }
 
     const assignment = getStudentAssignment(cleanRoll);
-    const candidateKeys = [
-      process.env.GEMINI_API_KEY,
-      process.env.GOOGLE_GEMINI_API_KEY,
-      process.env.GEMINI_APIKEY,
-      "AQ.Ab8RN6IdyTlaoYa-DGKKU7PvlIoszdF6S0O0aenH02ds6mjpgQ",
-    ]
-      .filter((k): k is string => Boolean(k && typeof k === "string" && k.trim().length > 0))
-      .map((k) => k.trim().replace(/^["']|["']$/g, "").trim());
+    const candidateKeys = getRotatedGeminiKeys(cleanRoll);
 
     if (candidateKeys.length === 0) {
       return NextResponse.json(
@@ -315,10 +309,16 @@ Return ONLY a valid JSON object matching this exact structure:
                 }
               );
               if (res.ok) {
+                recordKeySuccess(keyToTry);
                 geminiRes = res;
                 break keyLoop;
               } else {
-                console.warn(`Gemini [${model}] HTTP ${res.status}:`, await res.text().catch(() => ""));
+                const errText = await res.text().catch(() => "");
+                console.warn(`Gemini key ...${keyToTry.slice(-6)} [${model}] HTTP ${res.status}:`, errText);
+                if (res.status === 429 || res.status === 403) {
+                  recordKeyFailure(keyToTry, res.status);
+                  continue keyLoop;
+                }
               }
             } catch (modelErr) {
               console.warn(`Gemini [${model}] fetch error:`, modelErr);

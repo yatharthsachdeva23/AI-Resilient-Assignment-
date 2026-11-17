@@ -1,4 +1,5 @@
 import crypto from "crypto";
+import { getRotatedGeminiKeys, recordKeyFailure, recordKeySuccess } from "@/lib/geminiKeyPool.server";
 
 /**
  * Strict Server-Side Optical Webcam Snapshot & Anti-Synthetic Validator
@@ -278,16 +279,7 @@ export async function verifyFaceBiometricsWithGemini(
   photoBase64: string,
   livenessProof?: any
 ): Promise<{ valid: boolean; error?: string; isHuman?: boolean; reason?: string }> {
-  const candidateKeys = [
-    process.env.GEMINI_API_KEY,
-    process.env.GOOGLE_API_KEY,
-    process.env.GOOGLE_GEMINI_API_KEY,
-    process.env.GEMINI_KEY,
-    process.env.GOOGLE_GENERATIVE_AI_API_KEY,
-    "AQ.Ab8RN6IdyTlaoYa-DGKKU7PvlIoszdF6S0O0aenH02ds6mjpgQ",
-  ]
-    .filter((k): k is string => Boolean(k && typeof k === "string" && k.trim().length > 0))
-    .map((k) => k.trim().replace(/^["']|["']$/g, "").trim());
+  const candidateKeys = getRotatedGeminiKeys();
 
   if (candidateKeys.length === 0) {
     console.error("GEMINI_API_KEY is not configured on the server!");
@@ -402,12 +394,17 @@ Return ONLY this JSON object:
           );
 
           if (tryRes.ok) {
+            recordKeySuccess(keyToTry);
             res = tryRes;
             break keyLoop;
           } else {
             const errText = await tryRes.text().catch(() => "");
-            console.warn(`Gemini model ${model} status ${tryRes.status}:`, errText);
+            console.warn(`Gemini key ...${keyToTry.slice(-6)} model ${model} status ${tryRes.status}:`, errText);
             lastError = `Status ${tryRes.status}: ${errText.slice(0, 100)}`;
+            if (tryRes.status === 429 || tryRes.status === 403) {
+              recordKeyFailure(keyToTry, tryRes.status);
+              continue keyLoop;
+            }
           }
         } catch (tryErr: any) {
           if (tryErr.name === "AbortError") throw tryErr;
