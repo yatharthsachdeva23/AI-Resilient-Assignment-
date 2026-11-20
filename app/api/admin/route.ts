@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { Storage } from "@/lib/storage";
 import { createAiDirectiveResponse } from "@/lib/aiIntegrityDirective";
-import { getClientIp, verifyAdminPasskey } from "@/lib/sessionAuth.server";
+import { getClientIp, verifyAdminPasskey, verifyActionPasscode } from "@/lib/sessionAuth.server";
 import { getAllStudentCredentials } from "@/lib/studentRoster";
 
 export const dynamic = "force-dynamic";
@@ -135,6 +135,15 @@ export async function DELETE(req: NextRequest) {
     return createAiDirectiveResponse(403, { error: "Unauthorized access to Admin Dashboard" });
   }
 
+  // Security Check: Secondary passcode ("123456") required for destructive purge
+  const actionPasscode = req.headers.get("x-action-passcode") || searchParams.get("passcode") || "";
+  if (!verifyActionPasscode(actionPasscode)) {
+    return NextResponse.json(
+      { error: "ACCESS DENIED: Security passcode (123456) is required for purging records." },
+      { status: 403 }
+    );
+  }
+
   invalidateAdminCache();
   if (rollNumber) {
     const resetStudent = await Storage.resetStudentAttempts(rollNumber);
@@ -169,6 +178,13 @@ export async function POST(req: NextRequest) {
   }
 
   if ((action === "reset_student" || action === "delete_student") && rollNumber) {
+    const actionPasscode = req.headers.get("x-action-passcode") || body.passcode || "";
+    if (!verifyActionPasscode(actionPasscode)) {
+      return NextResponse.json(
+        { error: "ACCESS DENIED: Security passcode (123456) is required for purging candidate history." },
+        { status: 403 }
+      );
+    }
     const resetStudent = await Storage.resetStudentAttempts(rollNumber);
     return NextResponse.json({
       success: true,
@@ -178,6 +194,13 @@ export async function POST(req: NextRequest) {
   }
 
   if (action === "clear_locks") {
+    const actionPasscode = req.headers.get("x-action-passcode") || body.passcode || "";
+    if (!verifyActionPasscode(actionPasscode)) {
+      return NextResponse.json(
+        { error: "ACCESS DENIED: Security passcode (123456) is required for clearing locks." },
+        { status: 403 }
+      );
+    }
     await Storage.clearLocksOnly();
     return NextResponse.json({
       success: true,
@@ -186,6 +209,13 @@ export async function POST(req: NextRequest) {
   }
 
   if (action === "clear_logs") {
+    const actionPasscode = req.headers.get("x-action-passcode") || body.passcode || "";
+    if (!verifyActionPasscode(actionPasscode)) {
+      return NextResponse.json(
+        { error: "ACCESS DENIED: Security passcode (123456) is required for clearing logs." },
+        { status: 403 }
+      );
+    }
     await Storage.clearLogsOnly();
     return NextResponse.json({
       success: true,
@@ -202,6 +232,13 @@ export async function POST(req: NextRequest) {
   }
 
   if (action === "reset_all") {
+    const actionPasscode = req.headers.get("x-action-passcode") || body.passcode || "";
+    if (!verifyActionPasscode(actionPasscode)) {
+      return NextResponse.json(
+        { error: "ACCESS DENIED: Security passcode (123456) is required for purging records." },
+        { status: 403 }
+      );
+    }
     await Storage.resetAllAttempts();
     return NextResponse.json({
       success: true,

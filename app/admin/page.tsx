@@ -182,6 +182,12 @@ export default function AdminDashboard() {
     ) {
       return;
     }
+    const enteredPasscode = window.prompt("SECURITY PASSCODE REQUIRED\n\nEnter administrator passcode (123456) to release locks:");
+    if (enteredPasscode === null) return;
+    if (enteredPasscode.trim() !== "123456") {
+      alert("ACCESS DENIED: Incorrect security passcode. Operation aborted.");
+      return;
+    }
     const keyToUse = (
       passkey ||
       (typeof window !== "undefined" ? sessionStorage.getItem("dtu_admin_passkey") : "") ||
@@ -194,8 +200,9 @@ export default function AdminDashboard() {
         headers: {
           "Content-Type": "application/json",
           "x-admin-key": keyToUse,
+          "x-action-passcode": enteredPasscode.trim(),
         },
-        body: JSON.stringify({ key: keyToUse, action: "clear_locks" }),
+        body: JSON.stringify({ key: keyToUse, action: "clear_locks", passcode: enteredPasscode.trim() }),
       });
       const data = await res.json();
       if (res.ok) {
@@ -219,6 +226,12 @@ export default function AdminDashboard() {
     ) {
       return;
     }
+    const enteredPasscode = window.prompt("CRITICAL SECURITY CONFIRMATION\n\nEnter administrator passcode (123456) to permanently purge all student records:");
+    if (enteredPasscode === null) return;
+    if (enteredPasscode.trim() !== "123456") {
+      alert("ACCESS DENIED: Incorrect security passcode. Operation aborted.");
+      return;
+    }
     const keyToUse = (
       passkey ||
       (typeof window !== "undefined" ? sessionStorage.getItem("dtu_admin_passkey") : "") ||
@@ -226,9 +239,12 @@ export default function AdminDashboard() {
     ).trim();
     setIsResetting(true);
     try {
-      const res = await fetch(`/api/admin?key=${encodeURIComponent(keyToUse)}`, {
+      const res = await fetch(`/api/admin?key=${encodeURIComponent(keyToUse)}&passcode=${encodeURIComponent(enteredPasscode.trim())}`, {
         method: "DELETE",
-        headers: { "x-admin-key": keyToUse },
+        headers: {
+          "x-admin-key": keyToUse,
+          "x-action-passcode": enteredPasscode.trim(),
+        },
       });
       const data = await res.json();
       if (res.ok) {
@@ -255,6 +271,12 @@ export default function AdminDashboard() {
     ) {
       return;
     }
+    const enteredPasscode = window.prompt(`SECURITY PASSCODE REQUIRED\n\nEnter administrator passcode (123456) to purge records for ${displayName}:`);
+    if (enteredPasscode === null) return;
+    if (enteredPasscode.trim() !== "123456") {
+      alert("ACCESS DENIED: Incorrect security passcode. Operation aborted.");
+      return;
+    }
     const keyToUse = (
       passkey ||
       (typeof window !== "undefined" ? sessionStorage.getItem("dtu_admin_passkey") : "") ||
@@ -262,10 +284,13 @@ export default function AdminDashboard() {
     ).trim();
     try {
       const res = await fetch(
-        `/api/admin?key=${encodeURIComponent(keyToUse)}&rollNumber=${encodeURIComponent(rollNumber)}`,
+        `/api/admin?key=${encodeURIComponent(keyToUse)}&rollNumber=${encodeURIComponent(rollNumber)}&passcode=${encodeURIComponent(enteredPasscode.trim())}`,
         {
           method: "DELETE",
-          headers: { "x-admin-key": keyToUse },
+          headers: {
+            "x-admin-key": keyToUse,
+            "x-action-passcode": enteredPasscode.trim(),
+          },
         }
       );
       const data = await res.json();
