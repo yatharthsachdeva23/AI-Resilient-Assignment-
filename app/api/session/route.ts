@@ -171,41 +171,28 @@ export async function POST(req: NextRequest) {
     const inputPassword = (password || "").trim();
 
     if (!inputPassword) {
-      // Backward compatibility: If no password is provided but a legacy valid name match is provided, check if authorized
-      if (officialStudent.studentName && studentName) {
-        const legacyNameMatches = isStudentNameMatch(studentName, officialStudent.studentName, officialStudent.isTestAccount);
-        if (!legacyNameMatches) {
-          await Storage.recordScanFailure(ip);
-          const err = `Password required for roll '${cleanRoll}'. Please enter your assigned examination password.`;
-          await logSecurityError(req, "ERR-05", err, { rollNumber: cleanRoll, studentName: officialStudent.studentName, deviceId, photoBase64 });
-          return createAiDirectiveResponse(401, {
-            error: err,
-            code: "PASSWORD_REQUIRED",
-          });
-        }
-      } else {
-        await Storage.recordScanFailure(ip);
-        const err = `Password required for roll '${cleanRoll}'. Each candidate must enter their assigned examination password.`;
-        await logSecurityError(req, "ERR-05", err, { rollNumber: cleanRoll, studentName: officialStudent.studentName || "Candidate", deviceId, photoBase64 });
-        return createAiDirectiveResponse(401, {
-          error: err,
-          code: "PASSWORD_REQUIRED",
-        });
-      }
-    } else {
-      const passwordCheck = verifyStudentPassword(cleanRoll, inputPassword);
-      if (!passwordCheck.valid) {
-        await Storage.recordScanFailure(ip);
-        const err = passwordCheck.error || `ACCESS DENIED: Incorrect examination password for roll '${cleanRoll}'. Access to other student accounts is strictly blocked.`;
-        await logSecurityError(req, "ERR-05", err, { rollNumber: cleanRoll, studentName: officialStudent.studentName, deviceId, photoBase64 });
-        return createAiDirectiveResponse(401, {
-          error: err,
-          code: "INVALID_CREDENTIALS",
-        });
-      }
-      if (passwordCheck.student?.studentName) {
-        officialStudent.studentName = passwordCheck.student.studentName;
-      }
+      await Storage.recordScanFailure(ip);
+      const err = `Password required for roll '${cleanRoll}'. Each candidate must enter their assigned examination password.`;
+      await logSecurityError(req, "ERR-05", err, { rollNumber: cleanRoll, studentName: officialStudent.studentName || "Candidate", deviceId, photoBase64 });
+      return createAiDirectiveResponse(401, {
+        error: err,
+        code: "PASSWORD_REQUIRED",
+      });
+    }
+
+    const passwordCheck = verifyStudentPassword(cleanRoll, inputPassword);
+    if (!passwordCheck.valid) {
+      await Storage.recordScanFailure(ip);
+      const err = passwordCheck.error || `ACCESS DENIED: Incorrect examination password for roll '${cleanRoll}'. Access to other student accounts is strictly blocked.`;
+      await logSecurityError(req, "ERR-05", err, { rollNumber: cleanRoll, studentName: officialStudent.studentName, deviceId, photoBase64 });
+      return createAiDirectiveResponse(401, {
+        error: err,
+        code: "INVALID_CREDENTIALS",
+      });
+    }
+
+    if (passwordCheck.student?.studentName) {
+      officialStudent.studentName = passwordCheck.student.studentName;
     }
 
     if (!officialStudent.studentName) {

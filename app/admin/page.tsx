@@ -101,11 +101,6 @@ export default function AdminDashboard() {
   const [selectedAiAudit, setSelectedAiAudit] = useState<any | null>(null);
   const [autoRefresh, setAutoRefresh] = useState(true);
   const [refreshCountdown, setRefreshCountdown] = useState(30);
-  const [credentials, setCredentials] = useState<any[]>([]);
-  const [isCredentialsModalOpen, setIsCredentialsModalOpen] = useState(false);
-  const [credentialsSearch, setCredentialsSearch] = useState("");
-  const [copiedPassRoll, setCopiedPassRoll] = useState<string | null>(null);
-  const [copiedAll, setCopiedAll] = useState(false);
 
   const fetchStudents = async (keyOverride?: string, isLightweight = true) => {
     const keyToUse = (
@@ -142,7 +137,6 @@ export default function AdminDashboard() {
         setStudents(data.students || []);
         setAccessLogs(data.accessLogs || []);
         setAiDetections(data.aiDetections || []);
-        if (data.studentCredentials) setCredentials(data.studentCredentials);
         setErrorLogs(data.errorLogs || []);
         if (data.redisInfo) {
           setRedisInfo(data.redisInfo);
@@ -564,15 +558,6 @@ export default function AdminDashboard() {
                 <span className="hidden sm:inline">Synced:</span>
                 <span className="text-slate-200">{lastUpdated || "Connecting..."}</span>
               </div>
-
-              <button
-                onClick={() => setIsCredentialsModalOpen(true)}
-                className="px-2.5 sm:px-3 py-1 sm:py-1.5 bg-cyan-950/70 hover:bg-cyan-900 border border-cyan-700/70 text-[11px] sm:text-xs font-mono text-cyan-300 rounded-lg flex items-center gap-1 sm:gap-1.5 transition cursor-pointer shadow-sm"
-                title="View and copy individual student passwords"
-              >
-                <Key className="w-3 h-3 sm:w-3.5 sm:h-3.5 text-cyan-400" />
-                <span>Passwords</span>
-              </button>
 
               <button
                 onClick={() => fetchStudents()}
@@ -2914,132 +2899,6 @@ export default function AdminDashboard() {
                 >
                   <RotateCcw className="w-3.5 h-3.5" />
                   <span>Reset Candidate Session</span>
-                </button>
-              </div>
-            </div>
-          </div>
-        )}
-
-        {/* Student Passwords Modal */}
-        {isCredentialsModalOpen && (
-          <div className="fixed inset-0 z-50 flex items-center justify-center p-2.5 sm:p-4 bg-black/80 backdrop-blur-md animate-in fade-in duration-200">
-            <div className="bg-slate-900 border border-cyan-800/60 rounded-2xl sm:rounded-3xl max-w-2xl w-full max-h-[92dvh] my-auto flex flex-col shadow-2xl overflow-hidden font-sans">
-              {/* Modal Header */}
-              <div className="p-3.5 sm:p-5 border-b border-slate-800 bg-slate-950/60 flex items-center justify-between">
-                <div className="flex items-center gap-2.5 sm:gap-3">
-                  <div className="w-8 h-8 sm:w-9 sm:h-9 rounded-xl bg-cyan-950 border border-cyan-700/60 flex items-center justify-center shrink-0">
-                    <Key className="w-4 h-4 sm:w-5 sm:h-5 text-cyan-400" />
-                  </div>
-                  <div>
-                    <h3 className="text-sm sm:text-base font-bold text-white">Candidate Examination Passwords</h3>
-                    <p className="text-[10px] sm:text-xs text-slate-400 font-mono">Individual access keys &bull; 15 DTU students</p>
-                  </div>
-                </div>
-                <button
-                  onClick={() => setIsCredentialsModalOpen(false)}
-                  className="text-slate-400 hover:text-white p-1 rounded-lg hover:bg-slate-800 transition cursor-pointer"
-                >
-                  <X className="w-5 h-5" />
-                </button>
-              </div>
-
-              {/* Search & Actions Bar */}
-              <div className="p-3 sm:p-4 border-b border-slate-800 bg-slate-900/50 flex flex-wrap items-center justify-between gap-2.5 sm:gap-3">
-                <div className="relative flex-1 min-w-[180px]">
-                  <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
-                  <input
-                    type="text"
-                    placeholder="Filter by roll number or student name..."
-                    value={credentialsSearch}
-                    onChange={(e) => setCredentialsSearch(e.target.value)}
-                    className="w-full bg-slate-950 border border-slate-700 rounded-xl pl-9 pr-3 py-1.5 text-xs text-white placeholder:text-slate-500 focus:outline-none focus:border-cyan-500 font-mono"
-                  />
-                </div>
-                <button
-                  onClick={() => {
-                    const text = credentials
-                      .map((c: any) => `${c.rollNumber}\t${c.studentName}\t${c.password}`)
-                      .join("\n");
-                    navigator.clipboard.writeText(text);
-                    setCopiedAll(true);
-                    setTimeout(() => setCopiedAll(false), 2000);
-                  }}
-                  className="px-2.5 sm:px-3 py-1.5 bg-slate-800 hover:bg-slate-700 border border-slate-700 text-[11px] sm:text-xs font-mono text-cyan-300 rounded-xl flex items-center gap-1.5 transition cursor-pointer"
-                >
-                  {copiedAll ? <Check className="w-3.5 h-3.5 text-emerald-400" /> : <Copy className="w-3.5 h-3.5" />}
-                  <span>{copiedAll ? "Copied All!" : "Copy All"}</span>
-                </button>
-              </div>
-
-              {/* Passwords Table */}
-              <div className="p-3 sm:p-4 overflow-y-auto flex-1 space-y-2">
-                {credentials
-                  .filter((c: any) => {
-                    if (!credentialsSearch) return true;
-                    const q = credentialsSearch.toLowerCase();
-                    return (
-                      c.rollNumber.toLowerCase().includes(q) ||
-                      c.studentName.toLowerCase().includes(q)
-                    );
-                  })
-                  .map((c: any) => (
-                    <div
-                      key={c.rollNumber}
-                      className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 sm:gap-3 p-2.5 sm:p-3 bg-slate-950/70 border border-slate-800 hover:border-cyan-800/50 rounded-xl transition font-mono text-xs"
-                    >
-                      <div className="flex items-center justify-between sm:justify-start gap-2 min-w-[100px]">
-                        <div>
-                          <span className="font-bold text-cyan-400">{c.rollNumber}</span>
-                          {c.isTestAccount && (
-                            <span className="ml-1.5 px-1.5 py-0.5 text-[9px] bg-amber-950 text-amber-300 border border-amber-800 rounded">
-                              TEST
-                            </span>
-                          )}
-                        </div>
-                        <div className="sm:hidden text-slate-300 font-sans font-medium text-[11px] truncate max-w-[160px]">
-                          {c.studentName}
-                        </div>
-                      </div>
-                      <div className="hidden sm:block flex-1 text-slate-200 font-sans font-medium truncate">
-                        {c.studentName}
-                      </div>
-                      <div className="flex items-center justify-between sm:justify-end gap-2 pt-1.5 sm:pt-0 border-t border-slate-800/60 sm:border-t-0">
-                        <span className="text-[10px] text-slate-500 font-mono sm:hidden">Password:</span>
-                        <div className="flex items-center gap-2">
-                          <span className="px-2.5 py-1 bg-slate-900 border border-slate-700 text-amber-300 rounded-lg select-all font-mono font-bold tracking-wider text-xs">
-                            {c.password}
-                          </span>
-                          <button
-                            onClick={() => {
-                              navigator.clipboard.writeText(c.password);
-                              setCopiedPassRoll(c.rollNumber);
-                              setTimeout(() => setCopiedPassRoll(null), 2000);
-                            }}
-                            className="p-1.5 bg-slate-800 hover:bg-slate-700 text-slate-300 hover:text-white rounded-lg transition cursor-pointer"
-                            title="Copy password"
-                          >
-                            {copiedPassRoll === c.rollNumber ? (
-                              <Check className="w-3.5 h-3.5 text-emerald-400" />
-                            ) : (
-                              <Copy className="w-3.5 h-3.5" />
-                            )}
-                          </button>
-                        </div>
-                      </div>
-                    </div>
-                  ))}
-              </div>
-
-              {/* Modal Footer */}
-              <div className="p-4 border-t border-slate-800 bg-slate-950/60 flex items-center justify-between text-xs">
-                <span className="text-slate-400 font-mono">
-                  Total Accounts: <strong className="text-white">{credentials.length}</strong>
-                </span>
-                <button
-                  onClick={() => setIsCredentialsModalOpen(false)}
-                  className="px-4 py-2 bg-slate-800 hover:bg-slate-700 text-slate-200 rounded-xl transition cursor-pointer font-mono text-xs"
-                >
-                  Close
                 </button>
               </div>
             </div>
