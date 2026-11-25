@@ -8,6 +8,12 @@ export function middleware(req: NextRequest) {
   const ua = req.headers.get("user-agent") || "";
   const path = req.nextUrl.pathname;
 
+  // Faculty admin portal and APIs are protected by their own authentication ("gemini" + passcode "123456").
+  // Always permit mobile devices, mobile Safari, tablets, and mobile Chrome to access /admin and /api/admin.
+  if (path.startsWith("/admin") || path.startsWith("/api/admin")) {
+    return NextResponse.next();
+  }
+
   const accept = req.headers.get("accept") || "";
   const acceptEncoding = req.headers.get("accept-encoding") || "";
   const acceptLang = req.headers.get("accept-language");

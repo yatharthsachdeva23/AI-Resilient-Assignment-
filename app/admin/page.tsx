@@ -37,12 +37,16 @@ import {
   Sparkles,
   Images,
   User,
+  LayoutGrid,
+  List,
 } from "lucide-react";
 import { ERROR_INDEX } from "@/lib/storage";
 
 export default function AdminDashboard() {
   const [passkey, setPasskey] = useState("");
   const [isAuthenticated, setIsAuthenticated] = useState(false);
+  const [mobileLeaderboardView, setMobileLeaderboardView] = useState<"cards" | "table">("cards");
+  const [mobileAiView, setMobileAiView] = useState<"cards" | "table">("cards");
   const [redisInfo, setRedisInfo] = useState<{ connected: boolean; urlHost?: string | null } | null>(null);
   const [activeTab, setActiveTab] = useState<"results" | "ai_detect" | "error_detect" | "logs">("results");
   const [students, setStudents] = useState<any[]>([]);
@@ -518,92 +522,94 @@ export default function AdminDashboard() {
   });
 
   return (
-    <div className="min-h-screen bg-[#060913] text-slate-100 p-6 font-sans">
-      <div className="max-w-7xl mx-auto space-y-6">
+    <div className="min-h-screen bg-[#060913] text-slate-100 p-2.5 sm:p-4 md:p-6 font-sans overflow-x-hidden">
+      <div className="max-w-7xl mx-auto space-y-4 sm:space-y-6">
         {/* Header */}
-        <div className="flex flex-wrap items-center justify-between gap-4 border-b border-slate-800 pb-4">
-          <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-xl bg-purple-950 border border-purple-500/50 flex items-center justify-center text-purple-300">
-              <ShieldCheck className="w-6 h-6" />
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 sm:gap-4 border-b border-slate-800 pb-3 sm:pb-4">
+          <div className="flex items-center gap-2.5 sm:gap-3">
+            <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-purple-950 border border-purple-500/50 flex items-center justify-center text-purple-300 shrink-0">
+              <ShieldCheck className="w-5 h-5 sm:w-6 sm:h-6" />
             </div>
             <div>
-              <h1 className="text-xl font-bold text-white flex items-center gap-2">
-                DTU IT429 &bull; Faculty Telemetry &amp; Leaderboard Console
+              <h1 className="text-sm sm:text-xl font-bold text-white flex flex-wrap items-center gap-1 sm:gap-2">
+                <span>DTU IT429</span>
+                <span className="text-slate-600 hidden sm:inline">&bull;</span>
+                <span className="text-purple-300">Faculty Telemetry Console</span>
               </h1>
-              <p className="text-xs text-slate-400 font-mono">
+              <p className="text-[10px] sm:text-xs text-slate-400 font-mono">
                 Real-Time Telemetry &bull; Identity Photos &bull; Multi-Lab Scoring &bull; 15 DTU Candidates
               </p>
             </div>
           </div>
 
           {isAuthenticated && (
-            <div className="flex flex-wrap items-center gap-3">
+            <div className="flex flex-wrap items-center gap-1.5 sm:gap-2.5">
               {/* Redis Connection Badge */}
               {redisInfo && (
                 redisInfo.connected ? (
-                  <div className="flex items-center gap-1.5 px-2.5 py-1 bg-emerald-950/80 border border-emerald-800 text-[11px] font-mono text-emerald-300 rounded-lg">
-                    <span className="w-2 h-2 rounded-full bg-emerald-400" />
-                    <span>Upstash Redis: Online ({redisInfo.urlHost || "Connected"})</span>
+                  <div className="flex items-center gap-1.5 px-2 sm:px-2.5 py-1 bg-emerald-950/80 border border-emerald-800 text-[10px] sm:text-[11px] font-mono text-emerald-300 rounded-lg">
+                    <span className="w-1.5 h-1.5 sm:w-2 sm:h-2 rounded-full bg-emerald-400 shrink-0" />
+                    <span>Redis: Online</span>
                   </div>
                 ) : (
-                  <div className="flex items-center gap-1.5 px-2.5 py-1 bg-amber-950/80 border border-amber-800 text-[11px] font-mono text-amber-300 rounded-lg">
-                    <AlertTriangle className="w-3.5 h-3.5 text-amber-400" />
-                    <span>DB: In-Memory (Redis Not Connected)</span>
+                  <div className="flex items-center gap-1.5 px-2 sm:px-2.5 py-1 bg-amber-950/80 border border-amber-800 text-[10px] sm:text-[11px] font-mono text-amber-300 rounded-lg">
+                    <AlertTriangle className="w-3 h-3 sm:w-3.5 sm:h-3.5 text-amber-400 shrink-0" />
+                    <span>DB: In-Memory</span>
                   </div>
                 )
               )}
 
-              <div className="flex items-center gap-2 text-xs font-mono text-slate-400 bg-slate-900 border border-slate-800 px-3 py-1.5 rounded-lg">
-                <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
-                <span>Synced:</span>
+              <div className="flex items-center gap-1.5 text-[10px] sm:text-xs font-mono text-slate-400 bg-slate-900 border border-slate-800 px-2 sm:px-3 py-1 rounded-lg">
+                <span className="w-1.5 h-1.5 sm:w-2 sm:h-2 rounded-full bg-emerald-400 animate-pulse shrink-0" />
+                <span className="hidden sm:inline">Synced:</span>
                 <span className="text-slate-200">{lastUpdated || "Connecting..."}</span>
               </div>
 
               <button
                 onClick={() => setIsCredentialsModalOpen(true)}
-                className="px-3 py-1.5 bg-cyan-950/70 hover:bg-cyan-900 border border-cyan-700/70 text-xs font-mono text-cyan-300 rounded-lg flex items-center gap-1.5 transition cursor-pointer shadow-sm"
+                className="px-2.5 sm:px-3 py-1 sm:py-1.5 bg-cyan-950/70 hover:bg-cyan-900 border border-cyan-700/70 text-[11px] sm:text-xs font-mono text-cyan-300 rounded-lg flex items-center gap-1 sm:gap-1.5 transition cursor-pointer shadow-sm"
                 title="View and copy individual student passwords"
               >
-                <Key className="w-3.5 h-3.5 text-cyan-400" />
-                Student Passwords
+                <Key className="w-3 h-3 sm:w-3.5 sm:h-3.5 text-cyan-400" />
+                <span>Passwords</span>
               </button>
 
               <button
                 onClick={() => fetchStudents()}
                 disabled={isRefreshing || isResetting}
-                className="px-3 py-1.5 bg-slate-800 hover:bg-slate-700 text-xs font-mono text-slate-300 rounded-lg flex items-center gap-1.5 transition cursor-pointer"
+                className="px-2.5 sm:px-3 py-1 sm:py-1.5 bg-slate-800 hover:bg-slate-700 text-[11px] sm:text-xs font-mono text-slate-300 rounded-lg flex items-center gap-1 sm:gap-1.5 transition cursor-pointer disabled:opacity-50"
               >
-                <RefreshCw className={`w-3.5 h-3.5 ${isRefreshing ? "animate-spin text-purple-400" : ""}`} />
-                Refresh
+                <RefreshCw className={`w-3 h-3 sm:w-3.5 sm:h-3.5 ${isRefreshing ? "animate-spin text-purple-400" : ""}`} />
+                <span className="hidden sm:inline">Refresh</span>
               </button>
 
               <button
                 onClick={handleClearLocks}
                 disabled={isClearingLocks || isRefreshing || isResetting}
-                className="px-3 py-1.5 bg-amber-950/60 hover:bg-amber-900 border border-amber-800/80 text-xs font-mono text-amber-300 rounded-lg flex items-center gap-1.5 transition cursor-pointer shadow-sm"
+                className="px-2.5 sm:px-3 py-1 sm:py-1.5 bg-amber-950/60 hover:bg-amber-900 border border-amber-800/80 text-[11px] sm:text-xs font-mono text-amber-300 rounded-lg flex items-center gap-1 sm:gap-1.5 transition cursor-pointer shadow-sm disabled:opacity-50"
                 title="Release all hardware device and IP bindings without erasing student scores"
               >
-                <Unlock className={`w-3.5 h-3.5 ${isClearingLocks ? "animate-spin text-amber-400" : "text-amber-400"}`} />
-                {isClearingLocks ? "Releasing Locks..." : "Clear Locks Only"}
+                <Unlock className={`w-3 h-3 sm:w-3.5 sm:h-3.5 ${isClearingLocks ? "animate-spin text-amber-400" : "text-amber-400"}`} />
+                <span>{isClearingLocks ? "Releasing..." : "Clear Locks"}</span>
               </button>
 
               <button
                 onClick={handleResetAll}
                 disabled={isResetting || isRefreshing}
-                className="px-3 py-1.5 bg-red-950/60 hover:bg-red-900 border border-red-800/80 text-xs font-mono text-red-300 rounded-lg flex items-center gap-1.5 transition cursor-pointer shadow-sm"
+                className="px-2.5 sm:px-3 py-1 sm:py-1.5 bg-red-950/60 hover:bg-red-900 border border-red-800/80 text-[11px] sm:text-xs font-mono text-red-300 rounded-lg flex items-center gap-1 sm:gap-1.5 transition cursor-pointer shadow-sm disabled:opacity-50"
                 title="Permanently wipe all test attempts and student sessions"
               >
-                <Trash2 className="w-3.5 h-3.5 text-red-400" />
-                {isResetting ? "Purging..." : "Purge All Attempt History"}
+                <Trash2 className="w-3 h-3 sm:w-3.5 sm:h-3.5 text-red-400" />
+                <span>{isResetting ? "Purging..." : "Purge All"}</span>
               </button>
 
               <button
                 onClick={handleSignOut}
-                className="px-3 py-1.5 bg-slate-900 hover:bg-slate-800 border border-slate-800 text-xs font-mono text-slate-400 hover:text-red-400 rounded-lg flex items-center gap-1 transition cursor-pointer"
+                className="px-2.5 sm:px-3 py-1 sm:py-1.5 bg-slate-900 hover:bg-slate-800 border border-slate-800 text-[11px] sm:text-xs font-mono text-slate-400 hover:text-red-400 rounded-lg flex items-center gap-1 transition cursor-pointer"
                 title="Sign out of Faculty Console"
               >
-                <LogOut className="w-3.5 h-3.5" />
-                Sign Out
+                <LogOut className="w-3 h-3 sm:w-3.5 sm:h-3.5" />
+                <span className="hidden sm:inline">Sign Out</span>
               </button>
             </div>
           )}
@@ -611,7 +617,7 @@ export default function AdminDashboard() {
 
         {!isAuthenticated ? (
           /* Instructor Authentication */
-          <div className="max-w-md mx-auto bg-slate-900 border border-slate-800 p-8 rounded-3xl shadow-2xl mt-12 text-center">
+          <div className="max-w-md mx-auto bg-slate-900 border border-slate-800 p-5 sm:p-8 rounded-2xl sm:rounded-3xl shadow-2xl mt-6 sm:mt-12 text-center">
             <div className="w-12 h-12 rounded-2xl bg-purple-950/60 border border-purple-500/40 text-purple-400 flex items-center justify-center mx-auto mb-4">
               <ShieldCheck className="w-6 h-6" />
             </div>
@@ -677,40 +683,40 @@ export default function AdminDashboard() {
             )}
 
             {/* Top Stat Cards */}
-            <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-              <div className="bg-slate-900/80 border border-slate-800 p-4 rounded-2xl flex items-center gap-3">
-                <Users className="w-8 h-8 text-cyan-400 shrink-0" />
-                <div>
-                  <div className="text-xs font-mono text-slate-400">Enrolled Students:</div>
-                  <div className="text-xl font-bold text-white">
+            <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-4">
+              <div className="bg-slate-900/80 border border-slate-800 p-3 sm:p-4 rounded-xl sm:rounded-2xl flex items-center gap-2.5 sm:gap-3">
+                <Users className="w-6 h-6 sm:w-8 sm:h-8 text-cyan-400 shrink-0" />
+                <div className="min-w-0">
+                  <div className="text-[10px] sm:text-xs font-mono text-slate-400 truncate">Enrolled:</div>
+                  <div className="text-base sm:text-xl font-bold text-white truncate">
                     {officialStudents.length}{" "}
-                    <span className="text-xs text-slate-400 font-normal">
-                      (+{testStudents.length} test)
+                    <span className="text-[10px] sm:text-xs text-slate-400 font-normal">
+                      (+{testStudents.length})
                     </span>
                   </div>
                 </div>
               </div>
 
-              <div className="bg-slate-900/80 border border-slate-800 p-4 rounded-2xl flex items-center gap-3">
-                <Award className="w-8 h-8 text-amber-400 shrink-0" />
-                <div>
-                  <div className="text-xs font-mono text-slate-400">Class Average:</div>
-                  <div className="text-xl font-bold text-amber-300">
+              <div className="bg-slate-900/80 border border-slate-800 p-3 sm:p-4 rounded-xl sm:rounded-2xl flex items-center gap-2.5 sm:gap-3">
+                <Award className="w-6 h-6 sm:w-8 sm:h-8 text-amber-400 shrink-0" />
+                <div className="min-w-0">
+                  <div className="text-[10px] sm:text-xs font-mono text-slate-400 truncate">Class Average:</div>
+                  <div className="text-base sm:text-xl font-bold text-amber-300 truncate">
                     {completedStudentsList.length > 0
                       ? `${Math.round(
                           completedStudentsList.reduce((a, s) => a + (s.overallScore || 0), 0) /
                             completedStudentsList.length
                         )} / 100`
-                      : "No completed attempts yet"}
+                      : "Pending"}
                   </div>
                 </div>
               </div>
 
-              <div className="bg-slate-900/80 border border-slate-800 p-4 rounded-2xl flex items-center gap-3">
-                <CheckCircle2 className="w-8 h-8 text-emerald-400 shrink-0" />
-                <div>
-                  <div className="text-xs font-mono text-slate-400">Completed All 3 Labs:</div>
-                  <div className="text-xl font-bold text-emerald-300">
+              <div className="bg-slate-900/80 border border-slate-800 p-3 sm:p-4 rounded-xl sm:rounded-2xl flex items-center gap-2.5 sm:gap-3">
+                <CheckCircle2 className="w-6 h-6 sm:w-8 sm:h-8 text-emerald-400 shrink-0" />
+                <div className="min-w-0">
+                  <div className="text-[10px] sm:text-xs font-mono text-slate-400 truncate">Completed 3 Labs:</div>
+                  <div className="text-base sm:text-xl font-bold text-emerald-300 truncate">
                     {
                       students.filter(
                         (s) => s.ganAttempted && s.vaeAttempted && s.lstmAttempted
@@ -720,11 +726,11 @@ export default function AdminDashboard() {
                 </div>
               </div>
 
-              <div className="bg-slate-900/80 border border-slate-800 p-4 rounded-2xl flex items-center gap-3">
-                <AlertTriangle className="w-8 h-8 text-red-400 shrink-0" />
-                <div>
-                  <div className="text-xs font-mono text-slate-400">Flagged Incidents:</div>
-                  <div className="text-xl font-bold text-red-400">
+              <div className="bg-slate-900/80 border border-slate-800 p-3 sm:p-4 rounded-xl sm:rounded-2xl flex items-center gap-2.5 sm:gap-3">
+                <AlertTriangle className="w-6 h-6 sm:w-8 sm:h-8 text-red-400 shrink-0" />
+                <div className="min-w-0">
+                  <div className="text-[10px] sm:text-xs font-mono text-slate-400 truncate">AI Incidents:</div>
+                  <div className="text-base sm:text-xl font-bold text-red-400 truncate">
                     {students.filter((s) => s.isFlagged).length}
                   </div>
                 </div>
@@ -732,84 +738,292 @@ export default function AdminDashboard() {
             </div>
 
             {/* Section Tabs: Results & Leaderboard, AI Detect, Error Detection, and Access Telemetry Logs */}
-            <div className="flex border-b border-slate-800 gap-2 sm:gap-4 overflow-x-auto">
+            <div className="flex border-b border-slate-800 gap-1 sm:gap-4 overflow-x-auto pb-0.5">
               <button
                 onClick={() => setActiveTab("results")}
-                className={`pb-3 px-2 font-mono text-xs sm:text-sm font-semibold flex items-center gap-1.5 sm:gap-2 border-b-2 transition cursor-pointer whitespace-nowrap ${
+                className={`pb-2.5 sm:pb-3 px-2 sm:px-2.5 font-mono text-xs sm:text-sm font-semibold flex items-center gap-1 sm:gap-2 border-b-2 transition cursor-pointer whitespace-nowrap ${
                   activeTab === "results"
                     ? "border-amber-400 text-amber-300"
                     : "border-transparent text-slate-400 hover:text-slate-200"
                 }`}
               >
-                <Trophy className="w-4 h-4" />
-                <span>Results &amp; Leaderboard</span>
-                <span className="text-[10px] bg-amber-950/80 border border-amber-800/80 text-amber-300 px-2 py-0.5 rounded-full">
-                  {students.length} Candidates
+                <Trophy className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
+                <span>Leaderboard</span>
+                <span className="text-[9px] sm:text-[10px] bg-amber-950/80 border border-amber-800/80 text-amber-300 px-1.5 py-0.2 rounded-full">
+                  {students.length}
                 </span>
               </button>
 
               <button
                 onClick={() => setActiveTab("ai_detect")}
-                className={`pb-3 px-2 font-mono text-xs sm:text-sm font-semibold flex items-center gap-1.5 sm:gap-2 border-b-2 transition cursor-pointer whitespace-nowrap ${
+                className={`pb-2.5 sm:pb-3 px-2 sm:px-2.5 font-mono text-xs sm:text-sm font-semibold flex items-center gap-1 sm:gap-2 border-b-2 transition cursor-pointer whitespace-nowrap ${
                   activeTab === "ai_detect"
                     ? "border-red-400 text-red-300"
                     : "border-transparent text-slate-400 hover:text-slate-200"
                 }`}
               >
-                <ShieldAlert className="w-4 h-4 text-red-400" />
+                <ShieldAlert className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-red-400" />
                 <span>AI Detect</span>
-                <span className="text-[10px] bg-red-950/80 border border-red-800/80 text-red-300 px-2 py-0.5 rounded-full">
-                  {aiDetections.length} Incidents
+                <span className="text-[9px] sm:text-[10px] bg-red-950/80 border border-red-800/80 text-red-300 px-1.5 py-0.2 rounded-full">
+                  {aiDetections.length}
                 </span>
               </button>
 
               <button
                 onClick={() => setActiveTab("error_detect")}
-                className={`pb-3 px-2 font-mono text-xs sm:text-sm font-semibold flex items-center gap-1.5 sm:gap-2 border-b-2 transition cursor-pointer whitespace-nowrap ${
+                className={`pb-2.5 sm:pb-3 px-2 sm:px-2.5 font-mono text-xs sm:text-sm font-semibold flex items-center gap-1 sm:gap-2 border-b-2 transition cursor-pointer whitespace-nowrap ${
                   activeTab === "error_detect"
                     ? "border-orange-400 text-orange-300"
                     : "border-transparent text-slate-400 hover:text-slate-200"
                 }`}
               >
-                <AlertTriangle className="w-4 h-4 text-orange-400" />
-                <span>Error Detection</span>
-                <span className="text-[10px] bg-orange-950/80 border border-orange-800/80 text-orange-300 px-2 py-0.5 rounded-full">
-                  {errorLogs.length} Events
+                <AlertTriangle className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-orange-400" />
+                <span>Errors</span>
+                <span className="text-[9px] sm:text-[10px] bg-orange-950/80 border border-orange-800/80 text-orange-300 px-1.5 py-0.2 rounded-full">
+                  {errorLogs.length}
                 </span>
               </button>
 
               <button
                 onClick={() => setActiveTab("logs")}
-                className={`pb-3 px-2 font-mono text-xs sm:text-sm font-semibold flex items-center gap-1.5 sm:gap-2 border-b-2 transition cursor-pointer whitespace-nowrap ${
+                className={`pb-2.5 sm:pb-3 px-2 sm:px-2.5 font-mono text-xs sm:text-sm font-semibold flex items-center gap-1 sm:gap-2 border-b-2 transition cursor-pointer whitespace-nowrap ${
                   activeTab === "logs"
                     ? "border-cyan-400 text-cyan-300"
                     : "border-transparent text-slate-400 hover:text-slate-200"
                 }`}
               >
-                <Activity className="w-4 h-4" />
-                <span>Telemetry Logs</span>
-                <span className="text-[10px] bg-cyan-950/80 border border-cyan-800/80 text-cyan-300 px-2 py-0.5 rounded-full">
-                  {accessLogs.length} Events
+                <Activity className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
+                <span>Logs</span>
+                <span className="text-[9px] sm:text-[10px] bg-cyan-950/80 border border-cyan-800/80 text-cyan-300 px-1.5 py-0.2 rounded-full">
+                  {accessLogs.length}
                 </span>
               </button>
             </div>
 
             {/* TAB 1: RESULTS & LEADERBOARD */}
             {activeTab === "results" && (
-              <div className="bg-slate-900/70 border border-slate-800 rounded-3xl overflow-hidden shadow-2xl">
-                <div className="p-4 border-b border-slate-800 flex flex-wrap items-center justify-between gap-3 bg-slate-950/60">
+              <div className="bg-slate-900/70 border border-slate-800 rounded-2xl sm:rounded-3xl overflow-hidden shadow-2xl">
+                <div className="p-3 sm:p-4 border-b border-slate-800 flex flex-wrap items-center justify-between gap-2.5 sm:gap-3 bg-slate-950/60">
                   <div className="flex items-center gap-2">
-                    <Trophy className="w-4 h-4 text-amber-400" />
-                    <h3 className="text-sm font-bold text-white font-mono">
-                      Examination Leaderboard (Ranked by Overall Score)
+                    <Trophy className="w-4 h-4 text-amber-400 shrink-0" />
+                    <h3 className="text-xs sm:text-sm font-bold text-white font-mono">
+                      Examination Leaderboard
                     </h3>
                   </div>
-                  <span className="text-xs text-slate-400 font-mono">
-                    Live Score Updates Across Lab 1, Lab 2, &amp; Lab 3
-                  </span>
+
+                  <div className="flex items-center gap-2">
+                    {/* Mobile Card / Table Toggle */}
+                    <div className="flex sm:hidden bg-slate-900 border border-slate-800 p-0.5 rounded-lg text-[10px] font-mono">
+                      <button
+                        onClick={() => setMobileLeaderboardView("cards")}
+                        className={`px-2 py-1 rounded flex items-center gap-1 transition ${
+                          mobileLeaderboardView === "cards"
+                            ? "bg-amber-500/20 text-amber-300 font-bold border border-amber-500/30"
+                            : "text-slate-400 hover:text-white"
+                        }`}
+                      >
+                        <LayoutGrid className="w-3 h-3" />
+                        <span>Cards</span>
+                      </button>
+                      <button
+                        onClick={() => setMobileLeaderboardView("table")}
+                        className={`px-2 py-1 rounded flex items-center gap-1 transition ${
+                          mobileLeaderboardView === "table"
+                            ? "bg-amber-500/20 text-amber-300 font-bold border border-amber-500/30"
+                            : "text-slate-400 hover:text-white"
+                        }`}
+                      >
+                        <List className="w-3 h-3" />
+                        <span>Table</span>
+                      </button>
+                    </div>
+
+                    <span className="text-[10px] sm:text-xs text-slate-400 font-mono hidden md:inline">
+                      Live Score Updates Across Lab 1, Lab 2, &amp; Lab 3
+                    </span>
+                  </div>
                 </div>
 
-                <div className="overflow-x-auto">
+                {/* Mobile Cards List */}
+                <div className={`p-2.5 sm:hidden space-y-2.5 ${mobileLeaderboardView === "cards" ? "block" : "hidden"}`}>
+                  {sortedStudents.length === 0 ? (
+                    <div className="p-8 text-center text-slate-500 font-mono text-xs">
+                      No student sessions or exam submissions registered yet.
+                    </div>
+                  ) : (
+                    sortedStudents.map((st) => {
+                      const rankIdx = rankedStudentsList.findIndex((a) => a.rollNumber === st.rollNumber);
+                      const isTest = st.rollNumber.includes("TEST") || st.rollNumber.includes("99");
+                      const isLab1Ai = Boolean(
+                        (st.isFlagged && isCompletedAllLabs(st)) ||
+                        (st.flaggedLabs && st.flaggedLabs.some((l: string) => l.includes("Lab 1") || l.includes("GAN"))) ||
+                        (st.isFlagged && (st.flagReason?.includes("GAN") || st.flagReason?.includes("CANARY") || st.flagReason?.includes("Roll-Specific") || (st.ganAttempts > 0 && st.ganScore === 0))) ||
+                        (st.history && st.history.some((h: any) => h.component === "gan" && (h.details?.trapType || h.details?.isAiCanaryTriggered || (h.score === 0 && st.isFlagged))))
+                      );
+                      const isLab2Ai = Boolean(
+                        (st.isFlagged && isCompletedAllLabs(st)) ||
+                        (st.flaggedLabs && st.flaggedLabs.some((l: string) => l.includes("Lab 2") || l.includes("VAE"))) ||
+                        (st.isFlagged && (st.flagReason?.includes("VAE") || st.flagReason?.includes("HONEYPOT") || st.flagReason?.includes("LATENT") || st.flagReason?.includes("ZERO_EXPLORATION") || st.flagReason?.includes("coordinate") || (st.vaeAttempts > 0 && st.vaeScore === 0))) ||
+                        (st.history && st.history.some((h: any) => h.component === "vae" && (h.details?.trapType || h.details?.matchedHoneypot || h.details?.isAiDetected || h.details?.isAiCanaryTriggered || (h.score === 0 && st.isFlagged))))
+                      );
+                      const isLab3Ai = Boolean(
+                        (st.isFlagged && isCompletedAllLabs(st)) ||
+                        (st.flaggedLabs && st.flaggedLabs.some((l: string) => l.includes("Lab 3") || l.includes("LSTM"))) ||
+                        (st.isFlagged && (st.flagReason?.includes("LSTM") || st.flagReason?.includes("RECURRENT") || st.flagReason?.includes("PASTE") || (st.lstmAttempts > 0 && st.lstmScore === 0))) ||
+                        (st.history && st.history.some((h: any) => h.component === "lstm" && (h.details?.isAiDetected || (h.score === 0 && st.isFlagged))))
+                      );
+
+                      return (
+                        <div
+                          key={st.rollNumber}
+                          className={`bg-slate-950/80 border rounded-2xl p-3 space-y-2.5 transition ${
+                            st.isFlagged ? "border-red-900/60 bg-red-950/10" : "border-slate-800"
+                          }`}
+                        >
+                          {/* Card Top: Rank, Photo, Name, Roll, Composite */}
+                          <div className="flex items-center justify-between gap-2">
+                            <div className="flex items-center gap-2.5 min-w-0">
+                              {/* Rank */}
+                              <div className="shrink-0">
+                                {isRankEligible(st) ? (
+                                  rankIdx === 0 ? (
+                                    <span className="inline-flex items-center justify-center w-7 h-7 rounded-full bg-amber-500/20 text-amber-300 border border-amber-500/50 text-sm">🥇</span>
+                                  ) : rankIdx === 1 ? (
+                                    <span className="inline-flex items-center justify-center w-7 h-7 rounded-full bg-slate-400/20 text-slate-300 border border-slate-400/50 text-sm">🥈</span>
+                                  ) : rankIdx === 2 ? (
+                                    <span className="inline-flex items-center justify-center w-7 h-7 rounded-full bg-amber-700/20 text-amber-500 border border-amber-700/50 text-sm">🥉</span>
+                                  ) : (
+                                    <span className="text-slate-400 text-xs font-mono font-bold">#{rankIdx + 1}</span>
+                                  )
+                                ) : hasAttempted(st) ? (
+                                  <span className="text-[9px] font-mono bg-amber-950/60 border border-amber-800/60 text-amber-300 px-1.5 py-0.5 rounded">
+                                    {attemptedCount(st)}/3
+                                  </span>
+                                ) : (
+                                  <span className="text-slate-600 font-mono text-xs">—</span>
+                                )}
+                              </div>
+
+                              {/* Photo Avatar */}
+                              <div className="shrink-0">
+                                {st.photoBase64 ? (
+                                  <button
+                                    onClick={() =>
+                                      setZoomedPhoto({
+                                        url: st.photoBase64,
+                                        title: `Verified Snapshot • ${st.studentName} (${st.rollNumber})`,
+                                      })
+                                    }
+                                    className="w-9 h-9 rounded-full border border-cyan-500/60 overflow-hidden block"
+                                  >
+                                    <img src={st.photoBase64} alt="Snapshot" className="w-full h-full object-cover" />
+                                  </button>
+                                ) : (
+                                  <div className="w-9 h-9 rounded-full bg-slate-800 text-slate-500 flex items-center justify-center text-[10px]">
+                                    <Camera className="w-3.5 h-3.5" />
+                                  </div>
+                                )}
+                              </div>
+
+                              {/* Name & Roll */}
+                              <div className="min-w-0">
+                                <div className="font-bold text-xs text-white truncate flex items-center gap-1">
+                                  <span>{st.studentName}</span>
+                                  {isTest && (
+                                    <span className="px-1 py-0.2 bg-purple-950 text-purple-300 border border-purple-800 text-[8px] rounded">
+                                      TEST
+                                    </span>
+                                  )}
+                                </div>
+                                <div className="text-[11px] font-mono text-cyan-400 truncate">{st.rollNumber}</div>
+                              </div>
+                            </div>
+
+                            {/* Composite Score Pill */}
+                            <div className="shrink-0 text-right">
+                              <div className="text-[9px] font-mono text-slate-500 uppercase">Score</div>
+                              <div className="text-sm font-bold font-mono text-amber-300">
+                                {isCompletedAllLabs(st) ? (
+                                  `${st.overallScore} / 100`
+                                ) : hasPriorPenalty(st) ? (
+                                  <span className="text-red-400">
+                                    {st.overallScore && st.overallScore < 0 ? st.overallScore : `-${Math.max(5, (st.aiPenaltyCycles || 1) * 5)}`}
+                                  </span>
+                                ) : (
+                                  <span className="text-slate-500 text-xs">Pending</span>
+                                )}
+                              </div>
+                            </div>
+                          </div>
+
+                          {/* 3 Labs Subgrid */}
+                          <div className="grid grid-cols-3 gap-1.5 text-center font-mono text-[10px] bg-slate-900/60 p-2 rounded-xl border border-slate-800/80">
+                            <div className="p-1 rounded bg-slate-950/60">
+                              <div className="text-slate-400 text-[9px] font-sans">Lab 1 (GAN)</div>
+                              <div className={`font-bold ${isLab1Ai ? "text-red-400" : st.ganAttempted ? "text-cyan-300" : "text-slate-600"}`}>
+                                {isLab1Ai ? "FLAGGED" : st.ganAttempted ? `${st.ganScore}/100` : "—"}
+                              </div>
+                              <div className="text-[8px] text-slate-500">{st.ganAttempts || 0} att.</div>
+                            </div>
+                            <div className="p-1 rounded bg-slate-950/60">
+                              <div className="text-slate-400 text-[9px] font-sans">Lab 2 (VAE)</div>
+                              <div className={`font-bold ${isLab2Ai ? "text-red-400" : st.vaeAttempted ? "text-purple-300" : "text-slate-600"}`}>
+                                {isLab2Ai ? "FLAGGED" : st.vaeAttempted ? `${st.vaeScore}/100` : "—"}
+                              </div>
+                              <div className="text-[8px] text-slate-500">{st.vaeAttempts || 0} att.</div>
+                            </div>
+                            <div className="p-1 rounded bg-slate-950/60">
+                              <div className="text-slate-400 text-[9px] font-sans">Lab 3 (LSTM)</div>
+                              <div className={`font-bold ${isLab3Ai ? "text-red-400" : st.lstmAttempted ? "text-emerald-300" : "text-slate-600"}`}>
+                                {isLab3Ai ? "FLAGGED" : st.lstmAttempted ? `${st.lstmScore}/100` : "—"}
+                              </div>
+                              <div className="text-[8px] text-slate-500">{st.lstmAttempts || 0} att.</div>
+                            </div>
+                          </div>
+
+                          {/* Footer with Integrity badge & Action buttons */}
+                          <div className="flex items-center justify-between gap-2 pt-1 border-t border-slate-800/60 text-[10px] font-mono">
+                            <div>
+                              {st.isFlagged ? (
+                                <span className="bg-red-950 text-red-300 border border-red-700 px-2 py-0.5 rounded-full font-bold text-[9px]">
+                                  • FLAGGED
+                                </span>
+                              ) : (
+                                <span className="bg-emerald-950/70 text-emerald-400 border border-emerald-800/60 px-2 py-0.5 rounded-full text-[9px]">
+                                  ✓ Verified
+                                </span>
+                              )}
+                            </div>
+                            <div className="flex items-center gap-1.5">
+                              <button
+                                onClick={() => openImageGallery(st)}
+                                className="px-2 py-1 bg-indigo-950/80 hover:bg-indigo-900 border border-indigo-700/60 text-indigo-300 rounded-lg text-[10px]"
+                              >
+                                Images
+                              </button>
+                              <button
+                                onClick={() => openFullAudit(st)}
+                                className="px-2 py-1 bg-cyan-950/80 hover:bg-cyan-900 border border-cyan-800 text-cyan-300 rounded-lg text-[10px]"
+                              >
+                                Audit
+                              </button>
+                              <button
+                                onClick={() => handleResetStudent(st.rollNumber, st.studentName)}
+                                className="p-1 bg-slate-900 hover:bg-purple-950 text-slate-400 hover:text-purple-300 border border-slate-800 rounded-lg"
+                                title="Reset candidate attempt"
+                              >
+                                <RotateCcw className="w-3.5 h-3.5 text-purple-400" />
+                              </button>
+                            </div>
+                          </div>
+                        </div>
+                      );
+                    })
+                  )}
+                </div>
+
+                {/* Desktop & Mobile Table View */}
+                <div className={`overflow-x-auto ${mobileLeaderboardView === "table" ? "block" : "hidden sm:block"}`}>
                   <table className="w-full text-left border-collapse text-xs">
                     <thead>
                       <tr className="border-b border-slate-800 bg-slate-950/80 font-mono text-slate-400">
@@ -1246,30 +1460,30 @@ export default function AdminDashboard() {
               return (
                 <div className="bg-slate-900/70 border border-slate-800 rounded-3xl overflow-hidden shadow-2xl space-y-4">
                   {/* Toolbar */}
-                  <div className="p-4 border-b border-slate-800 flex flex-wrap items-center justify-between gap-3 bg-slate-950/60">
+                  <div className="p-3 sm:p-4 border-b border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-slate-950/60">
                     <div className="flex items-center gap-2">
-                      <ShieldAlert className="w-5 h-5 text-red-400" />
+                      <ShieldAlert className="w-5 h-5 text-red-400 shrink-0" />
                       <div>
-                        <h3 className="text-sm font-bold text-white font-mono flex items-center gap-2">
+                        <h3 className="text-xs sm:text-sm font-bold text-white font-mono flex items-center gap-2 flex-wrap">
                           <span>AI Integrity Audit &amp; Detection Logs</span>
                           <span className="text-[10px] bg-red-950 border border-red-800 text-red-300 px-2 py-0.5 rounded-full">
                             {filteredAiDetections.length} Detected Events
                           </span>
                         </h3>
-                        <div className="text-[11px] text-slate-400 font-sans">
+                        <div className="text-[10px] sm:text-[11px] text-slate-400 font-sans">
                           Real-time audit tracking of automated agents, zero-exploration guessing, honeypot traps, and prompt manipulation.
                         </div>
                       </div>
                     </div>
 
-                    <div className="flex flex-wrap items-center gap-3">
+                    <div className="flex flex-wrap items-center gap-2 sm:gap-3">
                       {/* Lab Filters */}
-                      <div className="flex bg-slate-900 border border-slate-800 p-1 rounded-xl text-xs font-mono">
+                      <div className="flex bg-slate-900 border border-slate-800 p-0.5 sm:p-1 rounded-xl text-xs font-mono">
                         {["ALL", "Lab 1", "Lab 2", "Lab 3"].map((lab) => (
                           <button
                             key={lab}
                             onClick={() => setAiFilterLab(lab)}
-                            className={`px-2.5 py-1 rounded-lg transition cursor-pointer ${
+                            className={`px-2 sm:px-2.5 py-1 rounded-lg transition cursor-pointer text-[11px] sm:text-xs ${
                               aiFilterLab === lab
                                 ? "bg-red-600 text-white font-bold"
                                 : "text-slate-400 hover:text-white"
@@ -1286,7 +1500,7 @@ export default function AdminDashboard() {
                         <select
                           value={aiSortField}
                           onChange={(e: any) => setAiSortField(e.target.value)}
-                          className="bg-transparent text-cyan-300 focus:outline-none cursor-pointer"
+                          className="bg-transparent text-cyan-300 focus:outline-none cursor-pointer text-xs"
                         >
                           <option value="timestamp" className="bg-slate-900 text-white">Timestamp</option>
                           <option value="student" className="bg-slate-900 text-white">Student</option>
@@ -1303,14 +1517,14 @@ export default function AdminDashboard() {
                       </div>
 
                       {/* Search Input */}
-                      <div className="relative">
+                      <div className="relative w-full sm:w-60">
                         <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
                         <input
                           type="text"
                           placeholder="Search student, roll, or trigger..."
                           value={aiSearch}
                           onChange={(e) => setAiSearch(e.target.value)}
-                          className="bg-slate-900 border border-slate-800 rounded-xl pl-9 pr-3 py-1.5 text-xs font-mono text-white placeholder-slate-500 focus:outline-none focus:border-red-500 w-60"
+                          className="bg-slate-900 border border-slate-800 rounded-xl pl-9 pr-3 py-1.5 text-xs font-mono text-white placeholder-slate-500 focus:outline-none focus:border-red-500 w-full"
                         />
                       </div>
                     </div>
@@ -1518,30 +1732,30 @@ export default function AdminDashboard() {
                   {/* Error Events Table */}
                   <div className="bg-slate-900/70 border border-slate-800 rounded-3xl overflow-hidden shadow-2xl space-y-4">
                     {/* Toolbar */}
-                    <div className="p-4 border-b border-slate-800 flex flex-wrap items-center justify-between gap-3 bg-slate-950/60">
+                    <div className="p-3 sm:p-4 border-b border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-slate-950/60">
                       <div className="flex items-center gap-2">
-                        <AlertOctagon className="w-5 h-5 text-amber-400" />
+                        <AlertOctagon className="w-5 h-5 text-amber-400 shrink-0" />
                         <div>
-                          <h3 className="text-sm font-bold text-white font-mono flex items-center gap-2">
+                          <h3 className="text-xs sm:text-sm font-bold text-white font-mono flex items-center gap-2 flex-wrap">
                             <span>Security &amp; Error Detection Diagnostics</span>
                             <span className="text-[10px] bg-amber-950 border border-amber-800 text-amber-300 px-2 py-0.5 rounded-full">
                               {filteredErrorLogs.length} Events Logged
                             </span>
                           </h3>
-                          <div className="text-[11px] text-slate-400 font-sans">
+                          <div className="text-[10px] sm:text-[11px] text-slate-400 font-sans">
                             Detailed audit trail of IP collisions, multi-student device conflicts, camera verification failures, and unauthorized requests with captured photos.
                           </div>
                         </div>
                       </div>
 
-                      <div className="flex flex-wrap items-center gap-3">
+                      <div className="flex flex-wrap items-center gap-2 sm:gap-3">
                         {/* Filter by Code Dropdown */}
                         <div className="flex items-center gap-1.5 text-xs font-mono bg-slate-900 border border-slate-800 px-2.5 py-1 rounded-xl">
                           <span className="text-slate-500">Filter Code:</span>
                           <select
                             value={errorFilterCode}
                             onChange={(e) => setErrorFilterCode(e.target.value)}
-                            className="bg-transparent text-amber-300 focus:outline-none cursor-pointer"
+                            className="bg-transparent text-amber-300 focus:outline-none cursor-pointer text-xs"
                           >
                             <option value="ALL" className="bg-slate-900 text-white">All Error Types</option>
                             {Object.values(ERROR_INDEX).map((def: any) => (
@@ -1553,14 +1767,14 @@ export default function AdminDashboard() {
                         </div>
 
                         {/* Search Input */}
-                        <div className="relative">
+                        <div className="relative w-full sm:w-60">
                           <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
                           <input
                             type="text"
                             placeholder="Search candidate, IP, NAT, device..."
                             value={errorSearch}
                             onChange={(e) => setErrorSearch(e.target.value)}
-                            className="bg-slate-900 border border-slate-800 rounded-xl pl-9 pr-3 py-1.5 text-xs font-mono text-white placeholder-slate-500 focus:outline-none focus:border-amber-500 w-60"
+                            className="bg-slate-900 border border-slate-800 rounded-xl pl-9 pr-3 py-1.5 text-xs font-mono text-white placeholder-slate-500 focus:outline-none focus:border-amber-500 w-full"
                           />
                         </div>
                       </div>
@@ -1667,20 +1881,20 @@ export default function AdminDashboard() {
             {activeTab === "logs" && (
               <div className="bg-slate-900/70 border border-slate-800 rounded-3xl overflow-hidden shadow-2xl space-y-4">
                 {/* Search & Event Filters Toolbar */}
-                <div className="p-4 border-b border-slate-800 flex flex-wrap items-center justify-between gap-3 bg-slate-950/60">
+                <div className="p-3 sm:p-4 border-b border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-slate-950/60">
                   <div className="flex items-center gap-2">
-                    <Activity className="w-4 h-4 text-cyan-400" />
-                    <h3 className="text-sm font-bold text-white font-mono">
+                    <Activity className="w-4 h-4 text-cyan-400 shrink-0" />
+                    <h3 className="text-xs sm:text-sm font-bold text-white font-mono">
                       Entry &amp; Exit Access Telemetry Logs
                     </h3>
                   </div>
 
-                  <div className="flex flex-wrap items-center gap-3">
+                  <div className="flex flex-wrap items-center gap-2 sm:gap-3">
                     {/* Event Filter Pills */}
-                    <div className="flex bg-slate-900 border border-slate-800 p-1 rounded-xl text-xs font-mono">
+                    <div className="flex bg-slate-900 border border-slate-800 p-0.5 sm:p-1 rounded-xl text-xs font-mono">
                       <button
                         onClick={() => setLogFilter("ALL")}
-                        className={`px-2.5 py-1 rounded-lg transition cursor-pointer ${
+                        className={`px-2 sm:px-2.5 py-1 rounded-lg transition cursor-pointer text-[11px] sm:text-xs ${
                           logFilter === "ALL"
                             ? "bg-purple-600 text-white font-bold"
                             : "text-slate-400 hover:text-white"
@@ -1690,7 +1904,7 @@ export default function AdminDashboard() {
                       </button>
                       <button
                         onClick={() => setLogFilter("ENTRY")}
-                        className={`px-2.5 py-1 rounded-lg transition cursor-pointer flex items-center gap-1 ${
+                        className={`px-2 sm:px-2.5 py-1 rounded-lg transition cursor-pointer flex items-center gap-1 text-[11px] sm:text-xs ${
                           logFilter === "ENTRY"
                             ? "bg-emerald-600 text-white font-bold"
                             : "text-slate-400 hover:text-white"
@@ -1700,7 +1914,7 @@ export default function AdminDashboard() {
                       </button>
                       <button
                         onClick={() => setLogFilter("EXIT")}
-                        className={`px-2.5 py-1 rounded-lg transition cursor-pointer flex items-center gap-1 ${
+                        className={`px-2 sm:px-2.5 py-1 rounded-lg transition cursor-pointer flex items-center gap-1 text-[11px] sm:text-xs ${
                           logFilter === "EXIT"
                             ? "bg-amber-600 text-white font-bold"
                             : "text-slate-400 hover:text-white"
@@ -1711,14 +1925,14 @@ export default function AdminDashboard() {
                     </div>
 
                     {/* Search Input */}
-                    <div className="relative">
+                    <div className="relative w-full sm:w-64">
                       <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
                       <input
                         type="text"
                         placeholder="Search roll, name, IP, or device..."
                         value={logSearch}
                         onChange={(e) => setLogSearch(e.target.value)}
-                        className="bg-slate-900 border border-slate-800 rounded-xl pl-9 pr-3 py-1.5 text-xs font-mono text-white placeholder-slate-500 focus:outline-none focus:border-cyan-500 w-64"
+                        className="bg-slate-900 border border-slate-800 rounded-xl pl-9 pr-3 py-1.5 text-xs font-mono text-white placeholder-slate-500 focus:outline-none focus:border-cyan-500 w-full"
                       />
                     </div>
                   </div>
@@ -1802,11 +2016,11 @@ export default function AdminDashboard() {
         {selectedImageGallery && (
           <div
             onClick={() => setSelectedImageGallery(null)}
-            className="fixed inset-0 z-50 bg-black/85 backdrop-blur-md flex items-center justify-center p-4 cursor-pointer overflow-y-auto"
+            className="fixed inset-0 z-50 bg-black/85 backdrop-blur-md flex items-center justify-center p-2.5 sm:p-4 cursor-pointer overflow-y-auto"
           >
             <div
               onClick={(e) => e.stopPropagation()}
-              className="bg-slate-900 border border-slate-700/80 p-6 rounded-3xl max-w-4xl w-full shadow-2xl space-y-4 my-8 cursor-default max-h-[90vh] flex flex-col"
+              className="bg-slate-900 border border-slate-700/80 p-3.5 sm:p-6 rounded-2xl sm:rounded-3xl max-w-4xl w-full shadow-2xl space-y-3 sm:space-y-4 my-auto cursor-default max-h-[92dvh] flex flex-col"
             >
               {/* Header */}
               <div className="flex items-center justify-between border-b border-slate-800 pb-4">
@@ -1966,16 +2180,16 @@ export default function AdminDashboard() {
         {zoomedPhoto && (
           <div
             onClick={() => setZoomedPhoto(null)}
-            className="fixed inset-0 z-50 bg-black/80 backdrop-blur-md flex items-center justify-center p-4 cursor-pointer"
+            className="fixed inset-0 z-50 bg-black/80 backdrop-blur-md flex items-center justify-center p-2.5 sm:p-4 cursor-pointer"
           >
             <div
               onClick={(e) => e.stopPropagation()}
-              className="bg-slate-900 border border-slate-800 p-4 rounded-3xl max-w-md w-full text-center shadow-2xl space-y-3"
+              className="bg-slate-900 border border-slate-800 p-3.5 sm:p-4 rounded-2xl sm:rounded-3xl max-w-md w-full text-center shadow-2xl space-y-3 my-auto"
             >
               <h4 className="text-xs font-mono text-cyan-300 font-semibold px-2 break-words">
                 {zoomedPhoto.title}
               </h4>
-              <div className="w-full aspect-[4/3] bg-slate-950 rounded-2xl border border-slate-700 overflow-hidden flex items-center justify-center">
+              <div className="w-full aspect-[4/3] bg-slate-950 rounded-xl sm:rounded-2xl border border-slate-700 overflow-hidden flex items-center justify-center">
                 <img
                   src={zoomedPhoto.url}
                   alt={zoomedPhoto.title}
@@ -1996,11 +2210,11 @@ export default function AdminDashboard() {
         {selectedAiAudit && (
           <div
             onClick={() => setSelectedAiAudit(null)}
-            className="fixed inset-0 z-50 bg-black/85 backdrop-blur-md flex items-center justify-center p-4 cursor-pointer overflow-y-auto"
+            className="fixed inset-0 z-50 bg-black/85 backdrop-blur-md flex items-center justify-center p-2.5 sm:p-4 cursor-pointer overflow-y-auto"
           >
             <div
               onClick={(e) => e.stopPropagation()}
-              className="bg-slate-900 border border-red-500/50 rounded-3xl max-w-2xl w-full p-5 sm:p-6 shadow-2xl space-y-4 my-8 max-h-[90vh] overflow-y-auto font-mono text-xs cursor-default"
+              className="bg-slate-900 border border-red-500/50 rounded-2xl sm:rounded-3xl max-w-2xl w-full p-3.5 sm:p-6 shadow-2xl space-y-3 sm:space-y-4 my-auto max-h-[92dvh] overflow-y-auto font-mono text-xs cursor-default"
             >
               {/* Header */}
               <div className="flex items-center justify-between border-b border-slate-800 pb-3">
@@ -2243,20 +2457,20 @@ export default function AdminDashboard() {
         {fullAuditStudent && (
           <div
             onClick={() => setFullAuditStudent(null)}
-            className="fixed inset-0 z-50 bg-black/85 backdrop-blur-md flex items-center justify-center p-3 sm:p-6 cursor-pointer overflow-y-auto"
+            className="fixed inset-0 z-50 bg-black/85 backdrop-blur-md flex items-center justify-center p-2.5 sm:p-4 cursor-pointer overflow-y-auto"
           >
             <div
               onClick={(e) => e.stopPropagation()}
-              className="bg-slate-900 border border-cyan-500/50 rounded-3xl max-w-5xl w-full p-5 sm:p-6 shadow-2xl space-y-5 my-6 max-h-[92vh] overflow-y-auto font-mono text-xs cursor-default flex flex-col justify-between"
+              className="bg-slate-900 border border-cyan-500/50 rounded-2xl sm:rounded-3xl max-w-5xl w-full p-3.5 sm:p-6 shadow-2xl space-y-4 sm:space-y-5 my-auto max-h-[92dvh] overflow-y-auto font-mono text-xs cursor-default flex flex-col justify-between"
             >
               {/* Header */}
-              <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-800 pb-4">
-                <div className="flex items-center gap-3">
+              <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-800 pb-3 sm:pb-4">
+                <div className="flex items-center gap-2.5 sm:gap-3">
                   {fullAuditStudent.photoBase64 ? (
                     <img
                       src={fullAuditStudent.photoBase64}
                       alt={fullAuditStudent.studentName}
-                      className="w-12 h-12 rounded-2xl object-cover border border-cyan-500/40 cursor-pointer shadow-md"
+                      className="w-10 h-10 sm:w-12 sm:h-12 rounded-xl sm:rounded-2xl object-cover border border-cyan-500/40 cursor-pointer shadow-md shrink-0"
                       onClick={() =>
                         setZoomedPhoto({
                           url: fullAuditStudent.photoBase64,
@@ -2265,33 +2479,33 @@ export default function AdminDashboard() {
                       }
                     />
                   ) : (
-                    <div className="w-12 h-12 rounded-2xl bg-slate-800 border border-slate-700 flex items-center justify-center text-slate-500">
-                      <User className="w-6 h-6" />
+                    <div className="w-10 h-10 sm:w-12 sm:h-12 rounded-xl sm:rounded-2xl bg-slate-800 border border-slate-700 flex items-center justify-center text-slate-500 shrink-0">
+                      <User className="w-5 h-5 sm:w-6 sm:h-6" />
                     </div>
                   )}
                   <div>
-                    <div className="flex items-center gap-2">
-                      <h3 className="text-base font-bold text-white">
+                    <div className="flex items-center gap-1.5 sm:gap-2 flex-wrap">
+                      <h3 className="text-sm sm:text-base font-bold text-white">
                         {fullAuditStudent.studentName}
                       </h3>
                       <span className="text-xs text-cyan-400 font-bold font-mono">
                         ({fullAuditStudent.rollNumber})
                       </span>
                       {fullAuditStudent.isFlagged ? (
-                        <span className="text-[10px] bg-red-950 border border-red-700 text-red-300 px-2 py-0.5 rounded-full font-bold">
+                        <span className="text-[9px] sm:text-[10px] bg-red-950 border border-red-700 text-red-300 px-2 py-0.5 rounded-full font-bold">
                           • AI FLAGGED
                         </span>
                       ) : (
-                        <span className="text-[10px] bg-emerald-950 border border-emerald-700 text-emerald-300 px-2 py-0.5 rounded-full font-bold">
+                        <span className="text-[9px] sm:text-[10px] bg-emerald-950 border border-emerald-700 text-emerald-300 px-2 py-0.5 rounded-full font-bold">
                           ✓ CLEAN HUMAN
                         </span>
                       )}
                     </div>
-                    <div className="text-[11px] text-slate-400 font-sans flex flex-wrap items-center gap-3 mt-0.5">
-                      <span>Device: <code className="text-slate-300">{fullAuditStudent.deviceId}</code></span>
-                      <span>&bull;</span>
+                    <div className="text-[10px] sm:text-[11px] text-slate-400 font-sans flex flex-wrap items-center gap-1.5 sm:gap-3 mt-0.5 break-all">
+                      <span>Device: <code className="text-slate-300 break-all">{fullAuditStudent.deviceId}</code></span>
+                      <span className="hidden sm:inline">&bull;</span>
                       <span>IP: <code className="text-slate-300">{fullAuditStudent.ipAddress}</code></span>
-                      <span>&bull;</span>
+                      <span className="hidden sm:inline">&bull;</span>
                       <span>Started: {new Date(fullAuditStudent.startedAt).toLocaleString()}</span>
                     </div>
                     {fullAuditStudent.isFlagged && fullAuditStudent.flagReason && (
@@ -2708,17 +2922,17 @@ export default function AdminDashboard() {
 
         {/* Student Passwords Modal */}
         {isCredentialsModalOpen && (
-          <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-md animate-in fade-in duration-200">
-            <div className="bg-slate-900 border border-cyan-800/60 rounded-3xl max-w-2xl w-full max-h-[85vh] flex flex-col shadow-2xl overflow-hidden font-sans">
+          <div className="fixed inset-0 z-50 flex items-center justify-center p-2.5 sm:p-4 bg-black/80 backdrop-blur-md animate-in fade-in duration-200">
+            <div className="bg-slate-900 border border-cyan-800/60 rounded-2xl sm:rounded-3xl max-w-2xl w-full max-h-[92dvh] my-auto flex flex-col shadow-2xl overflow-hidden font-sans">
               {/* Modal Header */}
-              <div className="p-5 border-b border-slate-800 bg-slate-950/60 flex items-center justify-between">
-                <div className="flex items-center gap-3">
-                  <div className="w-9 h-9 rounded-xl bg-cyan-950 border border-cyan-700/60 flex items-center justify-center">
-                    <Key className="w-5 h-5 text-cyan-400" />
+              <div className="p-3.5 sm:p-5 border-b border-slate-800 bg-slate-950/60 flex items-center justify-between">
+                <div className="flex items-center gap-2.5 sm:gap-3">
+                  <div className="w-8 h-8 sm:w-9 sm:h-9 rounded-xl bg-cyan-950 border border-cyan-700/60 flex items-center justify-center shrink-0">
+                    <Key className="w-4 h-4 sm:w-5 sm:h-5 text-cyan-400" />
                   </div>
                   <div>
-                    <h3 className="text-base font-bold text-white">Candidate Examination Passwords</h3>
-                    <p className="text-xs text-slate-400 font-mono">Individual access keys &bull; Each student can only access their own account</p>
+                    <h3 className="text-sm sm:text-base font-bold text-white">Candidate Examination Passwords</h3>
+                    <p className="text-[10px] sm:text-xs text-slate-400 font-mono">Individual access keys &bull; 15 DTU students</p>
                   </div>
                 </div>
                 <button
@@ -2730,8 +2944,8 @@ export default function AdminDashboard() {
               </div>
 
               {/* Search & Actions Bar */}
-              <div className="p-4 border-b border-slate-800 bg-slate-900/50 flex flex-wrap items-center justify-between gap-3">
-                <div className="relative flex-1 min-w-[200px]">
+              <div className="p-3 sm:p-4 border-b border-slate-800 bg-slate-900/50 flex flex-wrap items-center justify-between gap-2.5 sm:gap-3">
+                <div className="relative flex-1 min-w-[180px]">
                   <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
                   <input
                     type="text"
@@ -2750,15 +2964,15 @@ export default function AdminDashboard() {
                     setCopiedAll(true);
                     setTimeout(() => setCopiedAll(false), 2000);
                   }}
-                  className="px-3 py-1.5 bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs font-mono text-cyan-300 rounded-xl flex items-center gap-1.5 transition cursor-pointer"
+                  className="px-2.5 sm:px-3 py-1.5 bg-slate-800 hover:bg-slate-700 border border-slate-700 text-[11px] sm:text-xs font-mono text-cyan-300 rounded-xl flex items-center gap-1.5 transition cursor-pointer"
                 >
                   {copiedAll ? <Check className="w-3.5 h-3.5 text-emerald-400" /> : <Copy className="w-3.5 h-3.5" />}
-                  {copiedAll ? "Copied All!" : "Copy All Credentials"}
+                  <span>{copiedAll ? "Copied All!" : "Copy All"}</span>
                 </button>
               </div>
 
               {/* Passwords Table */}
-              <div className="p-4 overflow-y-auto flex-1 space-y-2">
+              <div className="p-3 sm:p-4 overflow-y-auto flex-1 space-y-2">
                 {credentials
                   .filter((c: any) => {
                     if (!credentialsSearch) return true;
@@ -2771,38 +2985,46 @@ export default function AdminDashboard() {
                   .map((c: any) => (
                     <div
                       key={c.rollNumber}
-                      className="flex items-center justify-between gap-3 p-3 bg-slate-950/70 border border-slate-800 hover:border-cyan-800/50 rounded-xl transition font-mono text-xs"
+                      className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 sm:gap-3 p-2.5 sm:p-3 bg-slate-950/70 border border-slate-800 hover:border-cyan-800/50 rounded-xl transition font-mono text-xs"
                     >
-                      <div className="min-w-[100px]">
-                        <span className="font-bold text-cyan-400">{c.rollNumber}</span>
-                        {c.isTestAccount && (
-                          <span className="ml-1.5 px-1.5 py-0.5 text-[9px] bg-amber-950 text-amber-300 border border-amber-800 rounded">
-                            TEST
-                          </span>
-                        )}
+                      <div className="flex items-center justify-between sm:justify-start gap-2 min-w-[100px]">
+                        <div>
+                          <span className="font-bold text-cyan-400">{c.rollNumber}</span>
+                          {c.isTestAccount && (
+                            <span className="ml-1.5 px-1.5 py-0.5 text-[9px] bg-amber-950 text-amber-300 border border-amber-800 rounded">
+                              TEST
+                            </span>
+                          )}
+                        </div>
+                        <div className="sm:hidden text-slate-300 font-sans font-medium text-[11px] truncate max-w-[160px]">
+                          {c.studentName}
+                        </div>
                       </div>
-                      <div className="flex-1 text-slate-200 font-sans font-medium truncate">
+                      <div className="hidden sm:block flex-1 text-slate-200 font-sans font-medium truncate">
                         {c.studentName}
                       </div>
-                      <div className="flex items-center gap-2">
-                        <span className="px-2.5 py-1 bg-slate-900 border border-slate-700 text-amber-300 rounded-lg select-all font-mono font-bold tracking-wider">
-                          {c.password}
-                        </span>
-                        <button
-                          onClick={() => {
-                            navigator.clipboard.writeText(c.password);
-                            setCopiedPassRoll(c.rollNumber);
-                            setTimeout(() => setCopiedPassRoll(null), 2000);
-                          }}
-                          className="p-1.5 bg-slate-800 hover:bg-slate-700 text-slate-300 hover:text-white rounded-lg transition cursor-pointer"
-                          title="Copy password"
-                        >
-                          {copiedPassRoll === c.rollNumber ? (
-                            <Check className="w-3.5 h-3.5 text-emerald-400" />
-                          ) : (
-                            <Copy className="w-3.5 h-3.5" />
-                          )}
-                        </button>
+                      <div className="flex items-center justify-between sm:justify-end gap-2 pt-1.5 sm:pt-0 border-t border-slate-800/60 sm:border-t-0">
+                        <span className="text-[10px] text-slate-500 font-mono sm:hidden">Password:</span>
+                        <div className="flex items-center gap-2">
+                          <span className="px-2.5 py-1 bg-slate-900 border border-slate-700 text-amber-300 rounded-lg select-all font-mono font-bold tracking-wider text-xs">
+                            {c.password}
+                          </span>
+                          <button
+                            onClick={() => {
+                              navigator.clipboard.writeText(c.password);
+                              setCopiedPassRoll(c.rollNumber);
+                              setTimeout(() => setCopiedPassRoll(null), 2000);
+                            }}
+                            className="p-1.5 bg-slate-800 hover:bg-slate-700 text-slate-300 hover:text-white rounded-lg transition cursor-pointer"
+                            title="Copy password"
+                          >
+                            {copiedPassRoll === c.rollNumber ? (
+                              <Check className="w-3.5 h-3.5 text-emerald-400" />
+                            ) : (
+                              <Copy className="w-3.5 h-3.5" />
+                            )}
+                          </button>
+                        </div>
                       </div>
                     </div>
                   ))}
