@@ -43,6 +43,10 @@ export default function Lab2Vae({
   // Attempt tracker guaranteed to increment on every attempt/reattempt
   const [localAttempt, setLocalAttempt] = useState<number>(Math.max(attempts, 0) + 1);
 
+  React.useEffect(() => {
+    setLocalAttempt(Math.max(attempts, 0) + 1);
+  }, [attempts]);
+
   // Dynamic AI Agent Honeypot Trap Coordinate (Appears as leaked dev calibration answer)
   const currentTrap = React.useMemo(() => {
     if (activeTarget.devCalibrationAnchors && activeTarget.devCalibrationAnchors.length > 0) {
@@ -340,7 +344,6 @@ export default function Lab2Vae({
     resetMetrics();
     setEvalResult(null);
     setErrorMsg(null);
-    setLocalAttempt((prev) => prev + 1);
   };
 
   return (

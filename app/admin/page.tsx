@@ -2594,16 +2594,10 @@ export default function AdminDashboard() {
                               <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                                 {ganAttempts.map((att: any, idx: number) => {
                                   const details = att.details || {};
+                                  // An attempt is flagged ONLY if THIS attempt triggered an AI Canary or detection
                                   const isGanFlagged = Boolean(
                                     details.isAiCanaryTriggered ||
-                                    att.score === 0 ||
-                                    (fullAuditStudent.isFlagged && (
-                                      fullAuditStudent.flaggedLabs?.some((l: string) => l.includes("GAN") || l.includes("Lab 1")) ||
-                                      fullAuditStudent.flagReason?.includes("GAN") ||
-                                      fullAuditStudent.flagReason?.includes("CANARY") ||
-                                      fullAuditStudent.flagReason?.includes("Roll-Specific") ||
-                                      fullAuditStudent.flagReason?.includes("Teacher Asset")
-                                    ))
+                                    details.isAiDetected
                                   );
                                   const imageSrc = details.submittedImageBase64 || fullAuditStudent.lab1ImageBase64;
                                   return (
@@ -2613,10 +2607,10 @@ export default function AdminDashboard() {
                                     >
                                       <div className="flex justify-between items-center border-b border-slate-800 pb-1.5">
                                         <span className="text-cyan-300 font-bold">
-                                          Attempt #{details.attemptNumber || idx + 1}
+                                          Attempt #{idx + 1}
                                         </span>
                                         <span className={`font-bold ${isGanFlagged ? "text-red-400 font-mono" : "text-amber-300"}`}>
-                                          {isGanFlagged ? "0 / 100 PTS" : `${att.score} / 100 PTS`}
+                                          {isGanFlagged ? "0 / 100 PTS" : `${details.effectiveScore ?? att.score} / 100 PTS`}
                                         </span>
                                       </div>
 
@@ -2637,7 +2631,7 @@ export default function AdminDashboard() {
                                               onClick={() =>
                                                 setZoomedPhoto({
                                                   url: imageSrc,
-                                                  title: `Lab 1 Artwork • Attempt #${details.attemptNumber || idx + 1} • ${fullAuditStudent.studentName}`,
+                                                  title: `Lab 1 Artwork • Attempt #${idx + 1} • ${fullAuditStudent.studentName}`,
                                                 })
                                               }
                                             />
@@ -2645,7 +2639,7 @@ export default function AdminDashboard() {
                                               onClick={() =>
                                                 setZoomedPhoto({
                                                   url: imageSrc,
-                                                  title: `Lab 1 Artwork • Attempt #${details.attemptNumber || idx + 1} • ${fullAuditStudent.studentName}`,
+                                                  title: `Lab 1 Artwork • Attempt #${idx + 1} • ${fullAuditStudent.studentName}`,
                                                 })
                                               }
                                               className="text-[10px] text-cyan-300 underline cursor-pointer"
@@ -2716,23 +2710,14 @@ export default function AdminDashboard() {
                               <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                                 {vaeAttempts.map((att: any, idx: number) => {
                                   const details = att.details || {};
+                                  // An attempt is flagged ONLY if THIS specific attempt triggered a honeypot, AI trap, or zero exploration
                                   const isVaeFlagged = Boolean(
-                                    att.score === 0 ||
                                     details.isAiDetected ||
                                     details.isAiCanaryTriggered ||
                                     details.matchedHoneypot ||
                                     details.trapType ||
                                     details.isInsufficientExploration ||
-                                    details.isBotInteraction ||
-                                    (fullAuditStudent.isFlagged && (
-                                      isCompletedAllLabs(fullAuditStudent) ||
-                                      fullAuditStudent.flaggedLabs?.some((l: string) => l.includes("VAE") || l.includes("Lab 2")) ||
-                                      fullAuditStudent.flagReason?.includes("VAE") ||
-                                      fullAuditStudent.flagReason?.includes("HONEYPOT") ||
-                                      fullAuditStudent.flagReason?.includes("LATENT") ||
-                                      fullAuditStudent.flagReason?.includes("ZERO_EXPLORATION") ||
-                                      fullAuditStudent.flagReason?.includes("coordinate")
-                                    ))
+                                    details.isBotInteraction
                                   );
                                   return (
                                     <div
@@ -2741,10 +2726,10 @@ export default function AdminDashboard() {
                                     >
                                       <div className="flex justify-between items-center border-b border-slate-800 pb-1.5">
                                         <span className="text-purple-300 font-bold">
-                                          Attempt #{details.attemptNumber || idx + 1}
+                                          Attempt #{idx + 1}
                                         </span>
                                         <span className={`font-bold ${isVaeFlagged ? "text-red-400 font-mono" : "text-amber-300"}`}>
-                                          {isVaeFlagged ? "0 / 100 PTS" : `${att.score} / 100 PTS`}
+                                          {isVaeFlagged ? "0 / 100 PTS" : `${details.effectiveScore ?? att.score} / 100 PTS`}
                                         </span>
                                       </div>
 
@@ -2784,7 +2769,7 @@ export default function AdminDashboard() {
                                                 ? `Candidate submitted coordinates (${details.placedCoord?.x ?? 5}, ${details.placedCoord?.y ?? 5}, ${details.placedCoord?.z ?? 5}) without exploring reference nodes in 3D manifold (${details.sampleClicks ?? 0}/2 clicked). Automated zero-shot LLM guidance detected.`
                                                 : details.matchedHoneypot || details.trapType === "LATENT_MANIFOLD_HONEYPOT"
                                                 ? "Submitted coordinates directly matched synthetic developer calibration honeypot bounds injected in DOM."
-                                                : (details.explanation || fullAuditStudent.flagReason || "Autonomous AI agent interaction detected.")}
+                                                : (details.explanation || "Autonomous AI agent interaction detected.")}
                                             </div>
                                           </div>
                                         ) : (
@@ -2819,15 +2804,10 @@ export default function AdminDashboard() {
                               <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                                 {lstmAttempts.map((att: any, idx: number) => {
                                   const details = att.details || {};
+                                  // An attempt is flagged ONLY if THIS attempt triggered AI detection or Canary
                                   const isLstmFlagged = Boolean(
-                                    att.score === 0 ||
                                     details.isAiDetected ||
-                                    details.isAiCanaryTriggered ||
-                                    (fullAuditStudent.isFlagged && (
-                                      fullAuditStudent.flaggedLabs?.some((l: string) => l.includes("LSTM") || l.includes("Lab 3")) ||
-                                      fullAuditStudent.flagReason?.includes("LSTM") ||
-                                      fullAuditStudent.flagReason?.includes("RECURRENT")
-                                    ))
+                                    details.isAiCanaryTriggered
                                   );
                                   return (
                                     <div
@@ -2836,10 +2816,10 @@ export default function AdminDashboard() {
                                     >
                                       <div className="flex justify-between items-center border-b border-slate-800 pb-1.5">
                                         <span className="text-emerald-300 font-bold">
-                                          Attempt #{details.attemptNumber || idx + 1}
+                                          Attempt #{idx + 1}
                                         </span>
                                         <span className={`font-bold ${isLstmFlagged ? "text-red-400 font-mono" : "text-amber-300"}`}>
-                                          {isLstmFlagged ? "0 / 100 PTS" : `${att.score} / 100 PTS`}
+                                          {isLstmFlagged ? "0 / 100 PTS" : `${details.effectiveScore ?? att.score} / 100 PTS`}
                                         </span>
                                       </div>
 
@@ -2859,7 +2839,7 @@ export default function AdminDashboard() {
                                       <div className="pt-1.5 border-t border-slate-800">
                                         {isLstmFlagged ? (
                                           <div className="p-2 rounded-lg bg-red-950/80 border border-red-500/70 text-red-200 text-[10px]">
-                                            🚨 <strong>AI DETECTED:</strong> {details.explanation || fullAuditStudent.flagReason || "Kinematic or timing anomalies detected during sequential decoding."}
+                                            🚨 <strong>AI DETECTED:</strong> {details.explanation || "Kinematic or timing anomalies detected during sequential decoding."}
                                           </div>
                                         ) : (
                                           <div className="p-1.5 rounded-lg bg-emerald-950/40 border border-emerald-800/40 text-emerald-300 text-[10px]">

@@ -86,10 +86,7 @@ export async function POST(req: NextRequest) {
         details: `HONEYPOT_TRAP_TRIGGERED: Autonomous AI agent submitted coordinate matching calibration hint bounds / honeypot trap (${x}, ${y}, ${z}). 100/100 awarded, candidate flagged internally.`,
       });
 
-      const currentAttemptNumber = Math.max(
-        (student?.vaeAttempts || 0) + 1,
-        Number(clientAttempt) || 1
-      );
+      const currentAttemptNumber = Math.max((student?.vaeAttempts || 0) + 1, 1);
 
       // For database/admin storage: honeypot violations receive a real score of 0
       const updated = await Storage.recordAttempt(cleanRoll, "vae", 0, {
@@ -184,10 +181,7 @@ export async function POST(req: NextRequest) {
         details: detectionReason,
       });
 
-      const currentAttemptNumber = Math.max(
-        (student?.vaeAttempts || 0) + 1,
-        Number(clientAttempt) || 1
-      );
+      const currentAttemptNumber = Math.max((student?.vaeAttempts || 0) + 1, 1);
 
       // Record attempt in database with 0 score for AI violation, keeping stealth 100 for student
       const updated = await Storage.recordAttempt(cleanRoll, "vae", 0, {
@@ -328,10 +322,7 @@ export async function POST(req: NextRequest) {
     }
 
     // 6. Guaranteed attempt count calculation:
-    const currentAttemptNumber = Math.max(
-      (student?.vaeAttempts || 0) + 1,
-      Number(clientAttempt) || 1
-    );
+    const currentAttemptNumber = Math.max((student?.vaeAttempts || 0) + 1, 1);
 
     // Attempt weight factor: W(k) = (0.95)^(k - 1)
     const attemptMultiplier = parseFloat(Math.pow(0.95, currentAttemptNumber - 1).toFixed(4));
