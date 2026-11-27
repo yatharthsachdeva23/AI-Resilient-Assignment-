@@ -839,23 +839,50 @@ export default function AdminDashboard() {
                     sortedStudents.map((st) => {
                       const rankIdx = rankedStudentsList.findIndex((a) => a.rollNumber === st.rollNumber);
                       const isTest = st.rollNumber.includes("TEST") || st.rollNumber.includes("99");
+                      const curSysNum = st.systemAttemptNumber || 1;
                       const isLab1Ai = Boolean(
-                        (st.isFlagged && isCompletedAllLabs(st)) ||
-                        (st.flaggedLabs && st.flaggedLabs.some((l: string) => l.includes("Lab 1") || l.includes("GAN"))) ||
-                        (st.isFlagged && (st.flagReason?.includes("GAN") || st.flagReason?.includes("CANARY") || st.flagReason?.includes("Roll-Specific") || (st.ganAttempts > 0 && st.ganScore === 0))) ||
-                        (st.history && st.history.some((h: any) => h.component === "gan" && (h.details?.trapType || h.details?.isAiCanaryTriggered || (h.score === 0 && st.isFlagged))))
+                        st.isFlagged && (
+                          isCompletedAllLabs(st) ||
+                          (st.flaggedLabs && st.flaggedLabs.some((l: string) => l.includes("Lab 1") || l.includes("GAN"))) ||
+                          st.flagReason?.includes("GAN") ||
+                          st.flagReason?.includes("CANARY") ||
+                          st.flagReason?.includes("Roll-Specific") ||
+                          (st.history && st.history.some((h: any) =>
+                            h.component === "gan" &&
+                            (h.details?.systemAttemptNumber ?? 1) === curSysNum &&
+                            (h.details?.trapType || h.details?.isAiCanaryTriggered || h.details?.isAiDetected)
+                          ))
+                        )
                       );
                       const isLab2Ai = Boolean(
-                        (st.isFlagged && isCompletedAllLabs(st)) ||
-                        (st.flaggedLabs && st.flaggedLabs.some((l: string) => l.includes("Lab 2") || l.includes("VAE"))) ||
-                        (st.isFlagged && (st.flagReason?.includes("VAE") || st.flagReason?.includes("HONEYPOT") || st.flagReason?.includes("LATENT") || st.flagReason?.includes("ZERO_EXPLORATION") || st.flagReason?.includes("coordinate") || (st.vaeAttempts > 0 && st.vaeScore === 0))) ||
-                        (st.history && st.history.some((h: any) => h.component === "vae" && (h.details?.trapType || h.details?.matchedHoneypot || h.details?.isAiDetected || h.details?.isAiCanaryTriggered || (h.score === 0 && st.isFlagged))))
+                        st.isFlagged && (
+                          isCompletedAllLabs(st) ||
+                          (st.flaggedLabs && st.flaggedLabs.some((l: string) => l.includes("Lab 2") || l.includes("VAE"))) ||
+                          st.flagReason?.includes("VAE") ||
+                          st.flagReason?.includes("HONEYPOT") ||
+                          st.flagReason?.includes("LATENT") ||
+                          st.flagReason?.includes("ZERO_EXPLORATION") ||
+                          st.flagReason?.includes("coordinate") ||
+                          (st.history && st.history.some((h: any) =>
+                            h.component === "vae" &&
+                            (h.details?.systemAttemptNumber ?? 1) === curSysNum &&
+                            (h.details?.trapType || h.details?.matchedHoneypot || h.details?.isAiDetected || h.details?.isAiCanaryTriggered)
+                          ))
+                        )
                       );
                       const isLab3Ai = Boolean(
-                        (st.isFlagged && isCompletedAllLabs(st)) ||
-                        (st.flaggedLabs && st.flaggedLabs.some((l: string) => l.includes("Lab 3") || l.includes("LSTM"))) ||
-                        (st.isFlagged && (st.flagReason?.includes("LSTM") || st.flagReason?.includes("RECURRENT") || st.flagReason?.includes("PASTE") || (st.lstmAttempts > 0 && st.lstmScore === 0))) ||
-                        (st.history && st.history.some((h: any) => h.component === "lstm" && (h.details?.isAiDetected || (h.score === 0 && st.isFlagged))))
+                        st.isFlagged && (
+                          isCompletedAllLabs(st) ||
+                          (st.flaggedLabs && st.flaggedLabs.some((l: string) => l.includes("Lab 3") || l.includes("LSTM"))) ||
+                          st.flagReason?.includes("LSTM") ||
+                          st.flagReason?.includes("RECURRENT") ||
+                          st.flagReason?.includes("PASTE") ||
+                          (st.history && st.history.some((h: any) =>
+                            h.component === "lstm" &&
+                            (h.details?.systemAttemptNumber ?? 1) === curSysNum &&
+                            (h.details?.isAiDetected || h.details?.isAiCanaryTriggered)
+                          ))
+                        )
                       );
 
                       return (
@@ -1143,13 +1170,24 @@ export default function AdminDashboard() {
                               {/* Lab 1 (GAN) */}
                               <td className="p-3.5 text-center">
                                 {(() => {
+                                  const curSysNum = st.systemAttemptNumber || 1;
                                   const isLab1Ai = Boolean(
-                                      (st.isFlagged && isCompletedAllLabs(st)) ||
+                                    st.isFlagged && (
+                                      isCompletedAllLabs(st) ||
                                       (st.flaggedLabs && st.flaggedLabs.some((l: string) => l.includes("Lab 1") || l.includes("GAN"))) ||
-                                      (st.isFlagged && (st.flagReason?.includes("GAN") || st.flagReason?.includes("CANARY") || st.flagReason?.includes("Roll-Specific") || st.flagReason?.includes("Teacher Asset") || st.flagReason?.includes("AI_CANARY") || (st.ganAttempts > 0 && st.ganScore === 0))) ||
-                                      (st.history && st.history.some((h: any) => h.component === "gan" && (h.details?.isAiCanaryTriggered || h.details?.isAiDetected || (h.score === 0 && st.isFlagged))))
-                                    );
-                                    const displayScore = isLab1Ai ? 0 : st.ganScore;
+                                      st.flagReason?.includes("GAN") ||
+                                      st.flagReason?.includes("CANARY") ||
+                                      st.flagReason?.includes("Roll-Specific") ||
+                                      st.flagReason?.includes("Teacher Asset") ||
+                                      st.flagReason?.includes("AI_CANARY") ||
+                                      (st.history && st.history.some((h: any) =>
+                                        h.component === "gan" &&
+                                        (h.details?.systemAttemptNumber ?? 1) === curSysNum &&
+                                        (h.details?.isAiCanaryTriggered || h.details?.isAiDetected)
+                                      ))
+                                    )
+                                  );
+                                  const displayScore = isLab1Ai ? 0 : st.ganScore;
                                   return (
                                     <>
                                       <span
@@ -1203,13 +1241,24 @@ export default function AdminDashboard() {
                               {/* Lab 2 (VAE) */}
                               <td className="p-3.5 text-center">
                                 {(() => {
+                                  const curSysNum = st.systemAttemptNumber || 1;
                                   const isLab2Ai = Boolean(
-                                      (st.isFlagged && isCompletedAllLabs(st)) ||
+                                    st.isFlagged && (
+                                      isCompletedAllLabs(st) ||
                                       (st.flaggedLabs && st.flaggedLabs.some((l: string) => l.includes("Lab 2") || l.includes("VAE"))) ||
-                                      (st.isFlagged && (st.flagReason?.includes("VAE") || st.flagReason?.includes("HONEYPOT") || st.flagReason?.includes("LATENT") || st.flagReason?.includes("ZERO_EXPLORATION") || st.flagReason?.includes("coordinate") || (st.vaeAttempts > 0 && st.vaeScore === 0))) ||
-                                      (st.history && st.history.some((h: any) => h.component === "vae" && (h.details?.trapType || h.details?.matchedHoneypot || h.details?.isAiDetected || h.details?.isAiCanaryTriggered || (h.score === 0 && st.isFlagged))))
-                                    );
-                                    const displayScore = isLab2Ai ? 0 : st.vaeScore;
+                                      st.flagReason?.includes("VAE") ||
+                                      st.flagReason?.includes("HONEYPOT") ||
+                                      st.flagReason?.includes("LATENT") ||
+                                      st.flagReason?.includes("ZERO_EXPLORATION") ||
+                                      st.flagReason?.includes("coordinate") ||
+                                      (st.history && st.history.some((h: any) =>
+                                        h.component === "vae" &&
+                                        (h.details?.systemAttemptNumber ?? 1) === curSysNum &&
+                                        (h.details?.trapType || h.details?.matchedHoneypot || h.details?.isAiDetected || h.details?.isAiCanaryTriggered)
+                                      ))
+                                    )
+                                  );
+                                  const displayScore = isLab2Ai ? 0 : st.vaeScore;
                                   return (
                                     <>
                                       <span
@@ -1246,13 +1295,22 @@ export default function AdminDashboard() {
                               {/* Lab 3 (LSTM) */}
                               <td className="p-3.5 text-center">
                                 {(() => {
+                                  const curSysNum = st.systemAttemptNumber || 1;
                                   const isLab3Ai = Boolean(
-                                      (st.isFlagged && isCompletedAllLabs(st)) ||
+                                    st.isFlagged && (
+                                      isCompletedAllLabs(st) ||
                                       (st.flaggedLabs && st.flaggedLabs.some((l: string) => l.includes("Lab 3") || l.includes("LSTM"))) ||
-                                      (st.isFlagged && (st.flagReason?.includes("LSTM") || st.flagReason?.includes("RECURRENT") || st.flagReason?.includes("PASTE") || (st.lstmAttempts > 0 && st.lstmScore === 0))) ||
-                                      (st.history && st.history.some((h: any) => h.component === "lstm" && (h.details?.isAiDetected || (h.score === 0 && st.isFlagged))))
-                                    );
-                                    const displayScore = isLab3Ai ? 0 : st.lstmScore;
+                                      st.flagReason?.includes("LSTM") ||
+                                      st.flagReason?.includes("RECURRENT") ||
+                                      st.flagReason?.includes("PASTE") ||
+                                      (st.history && st.history.some((h: any) =>
+                                        h.component === "lstm" &&
+                                        (h.details?.systemAttemptNumber ?? 1) === curSysNum &&
+                                        (h.details?.isAiDetected || h.details?.isAiCanaryTriggered)
+                                      ))
+                                    )
+                                  );
+                                  const displayScore = isLab3Ai ? 0 : st.lstmScore;
                                   return (
                                     <>
                                       <span
