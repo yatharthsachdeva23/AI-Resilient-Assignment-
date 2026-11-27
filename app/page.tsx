@@ -639,34 +639,20 @@ export default function StudentPortal() {
                   const priorPenaltyMarks = penaltyCycles > 0 ? penaltyCycles * 5 : 0;
                   const activePenaltyMarks = isAiRevealed ? ((penaltyCycles + 1) * 5) : priorPenaltyMarks;
 
-                  let displayScore: number;
-                  if (isAiRevealed) {
-                    displayScore = 0;
-                  } else if (!allLabsAttempted) {
-                    displayScore = -priorPenaltyMarks;
-                  } else {
-                    displayScore = studentProgress?.overallScore ?? 0;
-                  }
-
-                  const hasPenalty =
-                    displayScore < 0 ||
-                    priorPenaltyMarks > 0 ||
-                    isAiRevealed ||
-                    (studentProgress?.overallScore && studentProgress.overallScore < 0);
-
-                  const effectivePenalty = Math.abs(
-                    displayScore !== 0
-                      ? displayScore
-                      : priorPenaltyMarks > 0
-                      ? priorPenaltyMarks
-                      : 5
-                  );
-
                   const attemptedCount = [
                     studentProgress?.ganAttempted,
                     studentProgress?.vaeAttempted,
                     studentProgress?.lstmAttempted,
                   ].filter(Boolean).length;
+
+                  let displayScore: number;
+                  if (isAiRevealed) {
+                    displayScore = -activePenaltyMarks;
+                  } else if (!allLabsAttempted) {
+                    displayScore = -priorPenaltyMarks;
+                  } else {
+                    displayScore = studentProgress?.overallScore ?? 0;
+                  }
 
                   return (
                     <div className="bg-slate-950 border border-slate-800 px-6 py-4 rounded-2xl text-center min-w-[220px] shadow-inner relative">
@@ -683,13 +669,20 @@ export default function StudentPortal() {
                         </button>
                       </div>
                       <div className="text-3xl font-bold font-mono">
-                        {hasPenalty ? (
+                        {isAiRevealed ? (
                           <>
-                            <span className="text-red-400">-{effectivePenalty}</span>{" "}
+                            <span className="text-red-400">-{activePenaltyMarks}</span>{" "}
                             <span className="text-slate-400 text-lg">/ 100</span>
                           </>
                         ) : !allLabsAttempted ? (
-                          <span className="text-slate-500">—</span>
+                          priorPenaltyMarks > 0 ? (
+                            <>
+                              <span className="text-amber-400 font-mono">-{priorPenaltyMarks}</span>{" "}
+                              <span className="text-slate-400 text-lg">/ 100</span>
+                            </>
+                          ) : (
+                            <span className="text-slate-500">—</span>
+                          )
                         ) : (
                           <>
                             <span
@@ -698,7 +691,9 @@ export default function StudentPortal() {
                                   ? "text-emerald-400"
                                   : displayScore >= 40
                                   ? "text-cyan-400"
-                                  : "text-amber-400"
+                                  : displayScore >= 0
+                                  ? "text-amber-400"
+                                  : "text-red-400"
                               }
                             >
                               {displayScore}
@@ -709,31 +704,48 @@ export default function StudentPortal() {
                       </div>
                       {isAiRevealed ? (
                         <div className="text-[10px] text-red-400 font-mono mt-1 font-bold">
-                          STATUS: REVOKED (CARELESS AI DETECTED &bull; 0 / 100)
-                        </div>
-                      ) : hasPenalty ? (
-                        <div className="space-y-0.5 mt-1">
-                          <div className="text-[10px] text-red-400 font-mono font-bold">
-                            Penalty on Record: -{effectivePenalty} Marks
-                          </div>
-                          {!allLabsAttempted && (
-                            <div className="text-[9px] text-slate-400 font-mono space-y-0.5">
-                              <div>Reattempting Labs ({attemptedCount}/3 Done)</div>
-                              <div>Composite recalculates once all labs complete</div>
-                            </div>
-                          )}
+                          STATUS: REVOKED (CARELESS AI DETECTED &bull; -{activePenaltyMarks} / 100)
                         </div>
                       ) : !allLabsAttempted ? (
                         <div className="space-y-0.5 mt-1">
-                          <div className="text-[10px] text-amber-400/90 font-mono font-semibold">
-                            In Progress ({attemptedCount} of 3 Labs Done)
-                          </div>
-                          <div className="text-[9px] text-slate-500 font-mono">
-                            Composite score calculated once all 3 labs are complete
-                          </div>
+                          {priorPenaltyMarks > 0 ? (
+                            <>
+                              <div className="text-[10px] text-amber-400 font-mono font-bold">
+                                Penalty Baseline: -{priorPenaltyMarks} Marks
+                              </div>
+                              <div className="text-[9px] text-slate-400 font-mono space-y-0.5">
+                                <div>Reattempting Labs ({attemptedCount}/3 Done)</div>
+                                <div>Composite recalculates once all labs complete</div>
+                              </div>
+                            </>
+                          ) : (
+                            <>
+                              <div className="text-[10px] text-amber-400/90 font-mono font-semibold">
+                                In Progress ({attemptedCount} of 3 Labs Done)
+                              </div>
+                              <div className="text-[9px] text-slate-500 font-mono">
+                                Composite score calculated once all 3 labs are complete
+                              </div>
+                            </>
+                          )}
                         </div>
                       ) : (
-                        <div className="text-[10px] text-slate-500 font-mono mt-1">Average across all 3 labs</div>
+                        <div className="space-y-0.5 mt-1">
+                          {priorPenaltyMarks > 0 ? (
+                            <>
+                              <div className="text-[10px] text-emerald-400 font-mono font-bold">
+                                ✓ Clean Re-attempt Verified
+                              </div>
+                              <div className="text-[9px] text-slate-400 font-mono">
+                                Includes -{priorPenaltyMarks} marks penalty deduction from raw average
+                              </div>
+                            </>
+                          ) : (
+                            <div className="text-[10px] text-slate-500 font-mono">
+                              Average across all 3 labs
+                            </div>
+                          )}
+                        </div>
                       )}
                     </div>
                   );
@@ -907,7 +919,19 @@ export default function StudentPortal() {
                             </div>
                           </div>
                           <div className="text-2xl font-bold font-mono">
-                            <span className={finalScore < 0 ? "text-red-400" : "text-amber-400"}>{finalScore}</span>
+                            <span
+                              className={
+                                finalScore >= 70
+                                  ? "text-emerald-400"
+                                  : finalScore >= 40
+                                  ? "text-cyan-400"
+                                  : finalScore >= 0
+                                  ? "text-amber-400"
+                                  : "text-red-400"
+                              }
+                            >
+                              {finalScore}
+                            </span>
                             <span className="text-slate-400 text-sm"> / 100</span>
                           </div>
                         </div>
