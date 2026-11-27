@@ -249,7 +249,9 @@ export default function AdminDashboard() {
         alert("Success: All student attempt histories have been wiped clean.");
         setStudents([]);
         setAccessLogs([]);
-        fetchStudents(keyToUse);
+        setAiDetections([]);
+        setErrorLogs([]);
+        await fetchStudents(keyToUse, false);
       } else {
         alert(data.error || "Failed to purge database records");
       }
@@ -294,7 +296,7 @@ export default function AdminDashboard() {
       const data = await res.json();
       if (res.ok) {
         alert(data.message || `Attempts and artwork for ${displayName} have been reset.`);
-        fetchStudents(keyToUse);
+        await fetchStudents(keyToUse, false);
       } else {
         alert(data.error || "Failed to reset student record.");
       }

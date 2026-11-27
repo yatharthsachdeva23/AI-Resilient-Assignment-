@@ -516,9 +516,15 @@ export const Storage = {
                 if (clean) {
                   const normKey = normalizeKey(clean.rollNumber);
                   const prior = existingMap.get(normKey);
-                  // Keep the record with higher systemAttemptNumber or more attempts
-                  if (!prior || (clean.systemAttemptNumber || 1) >= (prior.systemAttemptNumber || 1)) {
+                  // Keep the most recently updated record (or the first found)
+                  if (!prior) {
                     existingMap.set(normKey, clean);
+                  } else {
+                    const priorTime = prior.lastActive ? new Date(prior.lastActive).getTime() : new Date(prior.startedAt || 0).getTime();
+                    const cleanTime = clean.lastActive ? new Date(clean.lastActive).getTime() : new Date(clean.startedAt || 0).getTime();
+                    if (cleanTime >= priorTime) {
+                      existingMap.set(normKey, clean);
+                    }
                   }
                 }
               }
@@ -1454,11 +1460,7 @@ export const Storage = {
       }
     }
 
-    const nextSysAttempt = existing?.systemAttemptNumber
-      ? existing.systemAttemptNumber + 1
-      : (existing && (existing.ganAttempted || existing.vaeAttempted || existing.lstmAttempted || (existing.history && existing.history.length > 0)) ? 2 : 1);
-
-    // Completely reset candidate's attempt records while advancing system attempt counter
+    // Completely reset candidate's attempt records to initial pristine unattempted state
     const cleanStudent: StudentRecord = {
       rollNumber: existing ? existing.rollNumber : cleanRoll,
       studentName: existing ? existing.studentName : (ALLOWED_STUDENTS.find(s => normalizeKey(s.rollNumber) === key)?.studentName || "Candidate"),
@@ -1466,7 +1468,7 @@ export const Storage = {
       ipAddress: "unassigned",
       userAgent: "unassigned",
       startedAt: new Date().toISOString(),
-      lastActive: undefined,
+      lastActive: new Date().toISOString(),
       completedAt: undefined,
       timeTakenSeconds: undefined,
       photoBase64: "",
@@ -1492,7 +1494,7 @@ export const Storage = {
       flaggedLabs: [],
       aiPenaltyCycles: 0,
       cumulativePenaltyMarks: 0,
-      systemAttemptNumber: nextSysAttempt,
+      systemAttemptNumber: 1,
     };
 
     globalRecords.set(cleanRoll, cleanStudent);
@@ -1501,11 +1503,9 @@ export const Storage = {
     if (redis) {
       try {
         await redis.set(`dtu:student:${key}`, cleanStudent);
+        await redis.set(`dtu:student:${cleanRoll}`, cleanStudent);
         await redis.sadd("dtu:all_rolls", key);
-        if (cleanRoll !== key) {
-          await redis.del(`dtu:student:${cleanRoll}`);
-          await redis.srem("dtu:all_rolls", cleanRoll);
-        }
+        await redis.sadd("dtu:all_rolls", cleanRoll);
       } catch (e) {
         console.error("Redis reset student save error:", e);
       }
@@ -1634,82 +1634,103 @@ export const Storage = {
     await this.clearLocksOnly();
     await this.clearLogsOnly();
 
-    // Clear AI Detections in memory & Redis
+    // 1. Wipe in-memory caches and collections completely
+    globalRecords.clear();
     aiDetections.length = 0;
+    errorLogs.length = 0;
+    accessLogs.length = 0;
+    deviceToRollMap.clear();
+    ipToRollMap.clear();
+    rateLimits.clear();
+    scanFails.clear();
+    ipLocks.clear();
+
+    // 2. Wipe ALL Redis keys for student records, sessions, locks, logs
     if (redis) {
       try {
         await redis.del("dtu:ai_detections");
-      } catch (e) {
-        console.error("Redis purge ai_detections error:", e);
-      }
-    }
-
-    // Clear Error Logs in memory & Redis
-    errorLogs.length = 0;
-    if (redis) {
-      try {
         await redis.del("dtu:error_logs");
-      } catch (e) {
-        console.error("Redis purge error_logs error:", e);
-      }
-    }
+        await redis.del("dtu:access_logs");
 
-    // Clear all active candidate session tokens
-    if (redis) {
-      try {
         const sessionKeys = (await redis.keys("dtu:session:*")) || [];
         for (const sk of sessionKeys) {
           await redis.del(sk);
         }
+        const ipKeys = (await redis.keys("dtu:ip:*")) || [];
+        for (const ik of ipKeys) {
+          await redis.del(ik);
+        }
+        const devKeys = (await redis.keys("dtu:device:*")) || [];
+        for (const dk of devKeys) {
+          await redis.del(dk);
+        }
+        const rateLimitKeys = (await redis.keys("dtu:ratelimit:*")) || [];
+        for (const rk of rateLimitKeys) {
+          await redis.del(rk);
+        }
+
+        // Delete ALL student records from Redis (both canonical and raw keys)
+        const studentKeys = (await redis.keys("dtu:student:*")) || [];
+        for (const sk of studentKeys) {
+          await redis.del(sk);
+        }
+        await redis.del("dtu:all_rolls");
       } catch (e) {
-        console.error("Redis purge sessionKeys error:", e);
+        console.error("Redis resetAllAttempts deletion error:", e);
       }
     }
 
-    const students = await this.getAllStudents();
-    for (const st of students) {
-      st.deviceId = "unassigned";
-      st.ipAddress = "unassigned";
-      st.userAgent = "unassigned";
-      st.photoBase64 = "";
-      st.allFacePhotos = [];
-      st.lab1ImageBase64 = undefined;
-      delete (st as any).lab1ImageBase64;
-      st.generatedArtworkBase64 = undefined;
-      delete (st as any).generatedArtworkBase64;
-      st.generatedArtworkPrompt = undefined;
-      delete (st as any).generatedArtworkPrompt;
-      st.allLab1Images = [];
-      st.ganScore = 0;
-      st.ganAttempts = 0;
-      st.ganAttempted = false;
-      st.vaeScore = 0;
-      st.vaeAttempts = 0;
-      st.vaeAttempted = false;
-      st.lstmScore = 0;
-      st.lstmAttempts = 0;
-      st.lstmAttempted = false;
-      st.overallScore = 0;
-      st.history = [];
-      st.strikes = 0;
-      st.isFlagged = false;
-      st.flagReason = undefined;
-      st.flaggedLabs = [];
-      st.aiPenaltyCycles = 0;
-      st.cumulativePenaltyMarks = 0;
-      st.systemAttemptNumber = 1;
-      st.startedAt = new Date().toISOString();
-      st.lastActive = undefined;
-      st.completedAt = undefined;
-      st.timeTakenSeconds = undefined;
+    // 3. Re-seed all 15 official roster students as completely clean unattempted records
+    const nowIso = new Date().toISOString();
+    for (const rosterStudent of ALLOWED_STUDENTS) {
+      const cleanRoll = rosterStudent.rollNumber.trim().toUpperCase();
+      const canonicalKey = normalizeKey(cleanRoll);
 
-      const cleanRoll = st.rollNumber.trim().toUpperCase();
-      globalRecords.set(cleanRoll, st);
+      const freshStudent: StudentRecord = {
+        rollNumber: rosterStudent.rollNumber,
+        studentName: rosterStudent.studentName,
+        deviceId: "unassigned",
+        ipAddress: "unassigned",
+        userAgent: "unassigned",
+        startedAt: nowIso,
+        lastActive: nowIso,
+        completedAt: undefined,
+        timeTakenSeconds: undefined,
+        photoBase64: "",
+        allFacePhotos: [],
+        allLab1Images: [],
+        ganScore: 0,
+        ganAttempts: 0,
+        ganAttempted: false,
+        vaeScore: 0,
+        vaeAttempts: 0,
+        vaeAttempted: false,
+        lstmScore: 0,
+        lstmAttempts: 0,
+        lstmAttempted: false,
+        overallScore: 0,
+        history: [],
+        strikes: 0,
+        isFlagged: false,
+        flagReason: undefined,
+        flaggedLabs: [],
+        aiPenaltyCycles: 0,
+        cumulativePenaltyMarks: 0,
+        systemAttemptNumber: 1,
+      };
+
+      globalRecords.set(cleanRoll, freshStudent);
+      globalRecords.set(canonicalKey, freshStudent);
+
       if (redis) {
         try {
-          await redis.set(`dtu:student:${cleanRoll}`, st);
+          await redis.set(`dtu:student:${canonicalKey}`, freshStudent);
+          await redis.set(`dtu:student:${cleanRoll}`, freshStudent);
+          await redis.sadd("dtu:all_rolls", canonicalKey);
           await redis.sadd("dtu:all_rolls", cleanRoll);
-        } catch (e) {}
+        } catch (e) {
+          console.error("Redis re-seed error for", canonicalKey, e);
+        }
       }
     }
   },

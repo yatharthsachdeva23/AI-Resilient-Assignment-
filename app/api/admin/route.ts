@@ -43,10 +43,11 @@ export async function GET(req: NextRequest) {
   }
 
   const isLightweight = searchParams.get("full") !== "true";
+  const cacheBust = searchParams.get("_t");
 
   // Check 10-second in-memory server cache for lightweight admin polls (0 Redis commands)
   const now = Date.now();
-  if (isLightweight && adminCache && now - adminCache.timestamp < 10000) {
+  if (isLightweight && !cacheBust && adminCache && now - adminCache.timestamp < 10000) {
     return NextResponse.json(adminCache.payload, {
       headers: {
         "Cache-Control": "no-store, no-cache, must-revalidate, proxy-revalidate",
