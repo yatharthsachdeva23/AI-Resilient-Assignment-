@@ -70,8 +70,9 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    // 3. Server-Side Biometric Face & Liveness Verification via Gemini Vision VLM
-    const biometricCheck = await verifyFaceBiometricsWithGemini(photoBase64, livenessProof);
+    // 3. Server-Side Biometric Face & Liveness Verification via Gemini Vision VLM (with distributed key rotation)
+    const studentSeed = (typeof rollNumber === "string" && rollNumber.trim().length > 0) ? rollNumber.trim() : (ip || livenessProof?.challengeAction);
+    const biometricCheck = await verifyFaceBiometricsWithGemini(photoBase64, livenessProof, studentSeed);
     if (!biometricCheck.valid) {
       return NextResponse.json(
         {

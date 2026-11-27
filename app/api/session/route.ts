@@ -230,7 +230,7 @@ export async function POST(req: NextRequest) {
       const { proofToken } = body;
       const isPreVerified = verifyBiometricProofToken(photoBase64, proofToken);
       if (!isPreVerified) {
-        const biometricCheck = await verifyFaceBiometricsWithGemini(photoBase64, livenessProof);
+        const biometricCheck = await verifyFaceBiometricsWithGemini(photoBase64, livenessProof, cleanRoll || ip);
         if (!biometricCheck.valid) {
           const err = biometricCheck.error || "Webcam verification failed: No live human candidate detected. Please face the camera directly in good lighting.";
           await logSecurityError(req, "ERR-04", err, { rollNumber: cleanRoll, studentName, deviceId, photoBase64 });

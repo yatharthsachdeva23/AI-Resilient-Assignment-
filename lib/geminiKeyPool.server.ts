@@ -109,13 +109,17 @@ export function getRotatedGeminiKeys(studentSeed?: string): string[] {
   const activePool = healthy.length > 0 ? healthy : allKeys;
   const secondaryPool = healthy.length > 0 ? inCooldown : [];
 
-  // Compute starting offset using atomic counter + student seed hash
+  // Compute starting offset using atomic counter + student seed hash + random jitter fallback
   let seedHash = 0;
-  if (studentSeed) {
-    for (let i = 0; i < studentSeed.length; i++) {
-      seedHash = (seedHash << 5) - seedHash + studentSeed.charCodeAt(i);
+  if (studentSeed && typeof studentSeed === "string" && studentSeed.trim().length > 0) {
+    const cleanSeed = studentSeed.trim().toLowerCase();
+    for (let i = 0; i < cleanSeed.length; i++) {
+      seedHash = (seedHash << 5) - seedHash + cleanSeed.charCodeAt(i);
       seedHash |= 0;
     }
+  } else {
+    // High-entropy random fallback across keys so serverless cold starts never all hit Key 0
+    seedHash = Math.floor(Math.random() * activePool.length);
   }
 
   const offset = Math.abs(globalRequestCounter++ + seedHash) % activePool.length;

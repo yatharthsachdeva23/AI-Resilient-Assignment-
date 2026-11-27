@@ -1,5 +1,5 @@
 import crypto from "crypto";
-import { getRotatedGeminiKeys, recordKeyFailure, recordKeySuccess } from "@/lib/geminiKeyPool.server";
+import { getRotatedGeminiKeys, executeGeminiWithKeyRotation } from "@/lib/geminiKeyPool.server";
 
 /**
  * Strict Server-Side Optical Webcam Snapshot & Anti-Synthetic Validator
@@ -277,9 +277,17 @@ export function validateLivenessProof(proof: any): LivenessValidationResult {
  */
 export async function verifyFaceBiometricsWithGemini(
   photoBase64: string,
-  livenessProof?: any
+  livenessProof?: any,
+  studentSeed?: string
 ): Promise<{ valid: boolean; error?: string; isHuman?: boolean; reason?: string }> {
-  const candidateKeys = getRotatedGeminiKeys();
+  // Derive effective seed for distributed key rotation
+  const effectiveSeed =
+    (typeof studentSeed === "string" && studentSeed.trim().length > 0 ? studentSeed.trim() : null) ||
+    (typeof livenessProof?.challengeAction === "string" ? livenessProof.challengeAction : null) ||
+    (typeof livenessProof?.challengeInstruction === "string" ? livenessProof.challengeInstruction : null) ||
+    photoBase64.slice(-100);
+
+  const candidateKeys = getRotatedGeminiKeys(effectiveSeed);
 
   if (candidateKeys.length === 0) {
     console.error("GEMINI_API_KEY is not configured on the server!");
@@ -362,62 +370,28 @@ Return ONLY this JSON object:
     }
 
     const candidateModels = [
-      "gemini-3.5-flash",
-      "gemini-3.5-flash-lite",
       "gemini-3.1-flash-lite",
+      "gemini-3.5-flash-lite",
+      "gemini-3.5-flash",
       "gemini-flash-latest",
       "gemini-3.8-flash",
     ];
 
-    let res: Response | null = null;
-    let lastError: string = "";
-
-    keyLoop: for (const keyToTry of candidateKeys) {
-      if (controller.signal.aborted) break;
-      for (const model of candidateModels) {
-        if (controller.signal.aborted) break;
-        try {
-          const tryRes = await fetch(
-            `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${keyToTry}`,
-            {
-              method: "POST",
-              headers: { "Content-Type": "application/json" },
-              signal: controller.signal,
-              body: JSON.stringify({
-                contents: [{ parts }],
-                generationConfig: {
-                  responseMimeType: "application/json",
-                  temperature: 0.1,
-                },
-              }),
-            }
-          );
-
-          if (tryRes.ok) {
-            recordKeySuccess(keyToTry);
-            res = tryRes;
-            break keyLoop;
-          } else {
-            const errText = await tryRes.text().catch(() => "");
-            console.warn(`Gemini key ...${keyToTry.slice(-6)} model ${model} status ${tryRes.status}:`, errText);
-            lastError = `Status ${tryRes.status}: ${errText.slice(0, 100)}`;
-            if (tryRes.status === 429 || tryRes.status === 403) {
-              recordKeyFailure(keyToTry, tryRes.status);
-              continue keyLoop;
-            }
-          }
-        } catch (tryErr: any) {
-          if (tryErr.name === "AbortError") throw tryErr;
-          console.warn(`Gemini model ${model} error:`, tryErr?.message || tryErr);
-          lastError = tryErr?.message || "fetch error";
-        }
-      }
-    }
+    const execution = await executeGeminiWithKeyRotation({
+      studentSeed: effectiveSeed,
+      models: candidateModels,
+      contents: [{ parts }],
+      generationConfig: {
+        responseMimeType: "application/json",
+        temperature: 0.1,
+      },
+      signal: controller.signal,
+    });
 
     clearTimeout(timeoutId);
 
-    if (!res || !res.ok) {
-      console.error("All Gemini vision model fallbacks failed. Last error:", lastError);
+    if (!execution.ok || !execution.data) {
+      console.error("[Biometric] All Gemini vision model and key fallbacks failed. Last error:", execution.errorText);
       return {
         valid: false,
         isHuman: false,
@@ -425,7 +399,9 @@ Return ONLY this JSON object:
       };
     }
 
-    const data = await res.json();
+    console.log(`[Biometric] Face verified via rotated key (${execution.usedKeyPrefix}...) using model ${execution.usedModel}`);
+
+    const data = execution.data;
     const text = data.candidates?.[0]?.content?.parts?.[0]?.text;
     if (!text) {
       return {
