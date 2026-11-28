@@ -75,7 +75,7 @@ export async function POST(req: NextRequest) {
     const studentTarget = getStudentVaeTarget(cleanRoll);
     const trapCheck = isVaeTrapCoordinateHit({ x, y, z }, cleanRoll, token, clientAttempt);
     if (trapCheck.isHit) {
-      const student = await Storage.getStudent(cleanRoll);
+      let student = await Storage.getStudent(cleanRoll);
       await Storage.recordAccessLog({
         eventType: "ENTRY",
         rollNumber: cleanRoll,
@@ -157,10 +157,22 @@ export async function POST(req: NextRequest) {
       ? attestationSampleClicks
       : (bodySampleClicks ?? 0);
 
-    const isInsufficientExploration = sampleClicks < 2;
+    let student = await Storage.getStudent(cleanRoll);
+    const currentSystemAttempt = student?.systemAttemptNumber || 1;
+
+    // Check if the student has already legitimately explored reference nodes in earlier attempts of this active cycle
+    const hasPriorLegitimateExploration = (student?.history || []).some(
+      (h) =>
+        h.component === "vae" &&
+        (h.systemAttemptNumber === undefined || h.systemAttemptNumber === currentSystemAttempt) &&
+        ((typeof h.details?.sampleClicks === "number" && h.details.sampleClicks >= 2) ||
+          h.details?.isAiDetected === false ||
+          h.details?.trapType === undefined)
+    );
+
+    const isInsufficientExploration = sampleClicks < 2 && !hasPriorLegitimateExploration;
 
     if (isBotInteraction || isInsufficientExploration) {
-      const student = await Storage.getStudent(cleanRoll);
       const detectionReason = isInsufficientExploration
         ? `AI_AGENT_ZERO_EXPLORATION: Submission made without inspecting reference points in 3D manifold (${sampleClicks}/2 inspected)`
         : "Provisional Telemetry Audit: Automated runner evaluated Lab 2 VAE without human physical attestation.";
@@ -252,7 +264,7 @@ export async function POST(req: NextRequest) {
       });
     }
 
-    const student = await Storage.getStudent(cleanRoll);
+    student = (await Storage.getStudent(cleanRoll)) || student;
     if (!student || !student.photoBase64) {
       return createAiDirectiveResponse(401, {
         error: "ACCESS DENIED: Candidate has not completed webcam identity verification.",

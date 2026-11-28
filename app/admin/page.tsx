@@ -47,7 +47,14 @@ export default function AdminDashboard() {
   const [isAuthenticated, setIsAuthenticated] = useState(false);
   const [mobileLeaderboardView, setMobileLeaderboardView] = useState<"cards" | "table">("cards");
   const [mobileAiView, setMobileAiView] = useState<"cards" | "table">("cards");
-  const [redisInfo, setRedisInfo] = useState<{ connected: boolean; urlHost?: string | null } | null>(null);
+  const [redisInfo, setRedisInfo] = useState<{
+    connected: boolean;
+    isConfigured?: boolean;
+    isCircuitOpen?: boolean;
+    circuitRemainingSeconds?: number;
+    urlHost?: string | null;
+    lastError?: string | null;
+  } | null>(null);
   const [activeTab, setActiveTab] = useState<"results" | "ai_detect" | "error_detect" | "logs">("results");
   const [students, setStudents] = useState<any[]>([]);
   const [accessLogs, setAccessLogs] = useState<any[]>([]);
@@ -102,7 +109,7 @@ export default function AdminDashboard() {
   const [autoRefresh, setAutoRefresh] = useState(true);
   const [refreshCountdown, setRefreshCountdown] = useState(30);
 
-  const fetchStudents = async (keyOverride?: string, isLightweight = true) => {
+  const fetchStudents = async (keyOverride?: string, isLightweight = true, isManual = false) => {
     const keyToUse = (
       keyOverride ||
       passkey ||
@@ -118,7 +125,8 @@ export default function AdminDashboard() {
     setIsRefreshing(true);
     try {
       const fullQuery = isLightweight ? "" : "&full=true";
-      const res = await fetch(`/api/admin?key=${encodeURIComponent(keyToUse)}${fullQuery}&_t=${Date.now()}`, {
+      const bustParam = isManual ? `&_t=${Date.now()}` : "";
+      const res = await fetch(`/api/admin?key=${encodeURIComponent(keyToUse)}${fullQuery}${bustParam}`, {
         cache: "no-store",
         headers: {
           "Cache-Control": "no-cache",
@@ -134,7 +142,14 @@ export default function AdminDashboard() {
           sessionStorage.setItem("dtu_admin_auth", "true");
           sessionStorage.setItem("dtu_admin_passkey", keyToUse);
         }
-        setStudents(data.students || []);
+        setStudents((prev) => {
+          const newStudents = data.students || [];
+          const prevPhotoMap = new Map(prev.map((s: any) => [s.rollNumber, s.photoBase64]));
+          return newStudents.map((s: any) => ({
+            ...s,
+            photoBase64: s.photoBase64 || prevPhotoMap.get(s.rollNumber),
+          }));
+        });
         setAccessLogs(data.accessLogs || []);
         setAiDetections(data.aiDetections || []);
         setErrorLogs(data.errorLogs || []);
@@ -547,6 +562,11 @@ export default function AdminDashboard() {
                     <span className="w-1.5 h-1.5 sm:w-2 sm:h-2 rounded-full bg-emerald-400 shrink-0" />
                     <span>Redis: Online</span>
                   </div>
+                ) : redisInfo.isCircuitOpen ? (
+                  <div className="flex items-center gap-1.5 px-2 sm:px-2.5 py-1 bg-purple-950/80 border border-purple-800 text-[10px] sm:text-[11px] font-mono text-purple-300 rounded-lg">
+                    <RefreshCw className="w-3 h-3 sm:w-3.5 sm:h-3.5 text-purple-400 shrink-0 animate-spin" />
+                    <span>Redis: Reconnecting{redisInfo.circuitRemainingSeconds ? ` (${redisInfo.circuitRemainingSeconds}s)` : ""}</span>
+                  </div>
                 ) : (
                   <div className="flex items-center gap-1.5 px-2 sm:px-2.5 py-1 bg-amber-950/80 border border-amber-800 text-[10px] sm:text-[11px] font-mono text-amber-300 rounded-lg">
                     <AlertTriangle className="w-3 h-3 sm:w-3.5 sm:h-3.5 text-amber-400 shrink-0" />
@@ -562,7 +582,7 @@ export default function AdminDashboard() {
               </div>
 
               <button
-                onClick={() => fetchStudents()}
+                onClick={() => fetchStudents(undefined, true, true)}
                 disabled={isRefreshing || isResetting}
                 className="px-2.5 sm:px-3 py-1 sm:py-1.5 bg-slate-800 hover:bg-slate-700 text-[11px] sm:text-xs font-mono text-slate-300 rounded-lg flex items-center gap-1 sm:gap-1.5 transition cursor-pointer disabled:opacity-50"
               >
@@ -651,13 +671,13 @@ export default function AdminDashboard() {
         ) : (
           /* Live Dashboard */
           <div className="space-y-6">
-            {/* Redis Connection Warning Banner */}
-            {redisInfo && !redisInfo.connected && (
+            {/* Redis Missing Env Config Banner - Only shown if credentials are not configured at all */}
+            {redisInfo && !redisInfo.isConfigured && (
               <div className="bg-amber-950/70 border border-amber-500/80 p-4 rounded-2xl flex flex-wrap items-center justify-between gap-3 text-xs font-mono text-amber-200 shadow-xl">
                 <div className="flex items-center gap-2.5">
                   <AlertTriangle className="w-5 h-5 text-amber-400 shrink-0" />
                   <div>
-                    <strong className="text-amber-300 block">Upstash Redis Not Connected to Vercel Deployment</strong>
+                    <strong className="text-amber-300 block">Upstash Redis Not Configured in Vercel Environment</strong>
                     <span className="text-slate-300">
                       Telemetry and exam scores are currently operating in temporary serverless in-memory mode. Submissions from one candidate lambda may not appear in the admin console lambda until Upstash is linked.
                     </span>

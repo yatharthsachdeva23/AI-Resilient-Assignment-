@@ -67,10 +67,12 @@ export async function GET(req: NextRequest) {
   const errorLogs = await Storage.getErrorLogs(50);
   const redisInfo = Storage.getRedisInfo();
 
-  // Bandwidth optimization: Default background queries are lightweight (stripping heavy base64 historical arrays)
+  // Bandwidth optimization: Default background queries are lightweight (stripping heavy base64 photos & historical image arrays)
   const processedStudents = isLightweight
     ? students.map((s) => ({
         ...s,
+        photoBase64: undefined,
+        hasPhoto: Boolean(s.photoBase64),
         allFacePhotos: (s.allFacePhotos || []).map((p) => ({
           id: p.id,
           timestamp: p.timestamp,

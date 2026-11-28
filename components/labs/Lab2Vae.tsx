@@ -82,7 +82,24 @@ export default function Lab2Vae({
 
   // Selected node for inspection
   const [inspectedNode, setInspectedNode] = useState<LatentNode | null>(LATENT_SAMPLE_NODES[0]);
-  const exploredNodeIdsRef = useRef<Set<number>>(new Set());
+
+  // Persistent explored sample nodes across page reloads, tab navigation, and reconnects
+  const storageKey = `dtu_vae_explored_${(rollNumber || "").trim().toUpperCase().replace(/[\/\-\s]/g, "")}`;
+  const getInitialExploredNodes = (): Set<number> => {
+    if (typeof window === "undefined") return new Set();
+    try {
+      const stored = sessionStorage.getItem(storageKey) || localStorage.getItem(storageKey);
+      if (stored) {
+        const parsed = JSON.parse(stored);
+        if (Array.isArray(parsed)) {
+          return new Set(parsed.map(Number).filter((n) => !isNaN(n)));
+        }
+      }
+    } catch {}
+    return new Set();
+  };
+
+  const exploredNodeIdsRef = useRef<Set<number>>(getInitialExploredNodes());
 
   // Guess coordinate state
   const [guessX, setGuessX] = useState<number>(5.0);
@@ -194,6 +211,13 @@ export default function Lab2Vae({
           setInspectedNode(clicked);
           if (e.isTrusted && typeof clicked.id === "number") {
             exploredNodeIdsRef.current.add(clicked.id);
+            if (typeof window !== "undefined") {
+              try {
+                const arr = Array.from(exploredNodeIdsRef.current);
+                sessionStorage.setItem(storageKey, JSON.stringify(arr));
+                localStorage.setItem(storageKey, JSON.stringify(arr));
+              } catch {}
+            }
           }
         }
       }

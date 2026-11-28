@@ -5,6 +5,7 @@ export interface AttemptRecord {
   component: "gan" | "vae" | "lstm";
   score: number;
   timestamp: string;
+  systemAttemptNumber?: number;
   details?: any;
 }
 
@@ -337,33 +338,45 @@ function getRedisClient(): Redis | null {
 // Circuit breaker for Upstash Redis to prevent serverless stalls when quota is exceeded or DB is suspended
 let redisCircuitOpenUntil = 0;
 let consecutiveRedisErrors = 0;
+let lastRedisErrorMsg: string | null = null;
 
 export function isRedisAvailable(): boolean {
   const client = getRedisClient();
   if (!client) return false;
-  if (Date.now() < redisCircuitOpenUntil) return false;
+  const now = Date.now();
+  if (now < redisCircuitOpenUntil) return false;
+  // Circuit breaker cooldown elapsed: half-open probe
+  if (redisCircuitOpenUntil > 0) {
+    redisCircuitOpenUntil = 0;
+    consecutiveRedisErrors = 0;
+  }
   return true;
 }
 
 export function recordRedisSuccess(): void {
   consecutiveRedisErrors = 0;
+  redisCircuitOpenUntil = 0;
 }
 
 export function recordRedisFailure(err: any): void {
   consecutiveRedisErrors++;
   const msg = String(err?.message || err || "").toLowerCase();
-  const isSuspensionOrLimit =
-    msg.includes("limit") ||
-    msg.includes("quota") ||
-    msg.includes("suspend") ||
-    msg.includes("max daily request") ||
-    msg.includes("forbidden") ||
-    msg.includes("unauthorized") ||
-    consecutiveRedisErrors >= 3;
+  lastRedisErrorMsg = msg;
 
-  if (isSuspensionOrLimit) {
+  const isHardQuotaOrSuspension =
+    msg.includes("max daily request") ||
+    msg.includes("quota exceeded") ||
+    msg.includes("payment required") ||
+    msg.includes("account suspended") ||
+    msg.includes("unauthorized") ||
+    msg.includes("forbidden");
+
+  if (isHardQuotaOrSuspension) {
     redisCircuitOpenUntil = Date.now() + 60_000;
-    console.warn(`[Upstash Circuit Breaker] Redis is unavailable or suspended (${msg}). Serving from memory cache for 60s.`);
+    console.warn(`[Upstash Circuit Breaker] Redis hard limit or auth issue (${msg}). Cooling down for 60s.`);
+  } else if (consecutiveRedisErrors >= 8) {
+    redisCircuitOpenUntil = Date.now() + 15_000;
+    console.warn(`[Upstash Circuit Breaker] ${consecutiveRedisErrors} consecutive Redis errors (${msg}). Cooling down for 15s.`);
   }
 }
 
@@ -394,17 +407,30 @@ function sanitizeRecord(student?: StudentRecord): StudentRecord | undefined {
 }
 
 export const Storage = {
-  getRedisInfo(): { connected: boolean; urlHost?: string | null; isCircuitOpen?: boolean; detectedEnvKeys?: string[] } {
+  getRedisInfo(): {
+    connected: boolean;
+    isConfigured: boolean;
+    urlHost?: string | null;
+    isCircuitOpen?: boolean;
+    circuitRemainingSeconds?: number;
+    lastError?: string | null;
+    detectedEnvKeys?: string[];
+  } {
     const detected: string[] = [];
     for (const k of Object.keys(process.env)) {
       if (k.includes("REDIS") || k.includes("KV") || k.includes("UPSTASH") || k.includes("STORAGE") || k.includes("GEMINI")) {
         detected.push(k);
       }
     }
+    const isConfigured = Boolean(redisConfig?.url && redisConfig?.token);
+    const isCircuitOpen = Date.now() < redisCircuitOpenUntil;
     return {
-      connected: isRedisAvailable(),
+      connected: isConfigured && !isCircuitOpen,
+      isConfigured,
       urlHost: redisConfig?.url ? new URL(redisConfig.url).hostname : null,
-      isCircuitOpen: Date.now() < redisCircuitOpenUntil,
+      isCircuitOpen,
+      circuitRemainingSeconds: isCircuitOpen ? Math.max(0, Math.ceil((redisCircuitOpenUntil - Date.now()) / 1000)) : 0,
+      lastError: lastRedisErrorMsg,
       detectedEnvKeys: detected,
     };
   },
@@ -492,7 +518,30 @@ export const Storage = {
 
         if (uniqueRolls.length > 0) {
           const keys = uniqueRolls.map((roll) => `dtu:student:${roll}`);
-          const records = await redis!.mget<(StudentRecord | null)[]>(...keys);
+          // Fetch in safe chunks of 6 to prevent exceeding Upstash REST payload limit
+          const records: (StudentRecord | null)[] = [];
+          const CHUNK_SIZE = 6;
+          for (let i = 0; i < keys.length; i += CHUNK_SIZE) {
+            const chunkKeys = keys.slice(i, i + CHUNK_SIZE);
+            try {
+              const chunkRecords = await redis!.mget<(StudentRecord | null)[]>(...chunkKeys);
+              if (Array.isArray(chunkRecords)) {
+                records.push(...chunkRecords);
+              } else {
+                records.push(...new Array(chunkKeys.length).fill(null));
+              }
+            } catch (chunkErr) {
+              console.warn("Chunk mget failed, falling back to individual gets for chunk:", chunkErr);
+              for (const ck of chunkKeys) {
+                try {
+                  const single = await redis!.get<StudentRecord>(ck);
+                  records.push(single || null);
+                } catch {
+                  records.push(null);
+                }
+              }
+            }
+          }
           if (Array.isArray(records)) {
             for (let i = 0; i < records.length; i++) {
               let st = records[i];
