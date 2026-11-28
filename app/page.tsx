@@ -36,6 +36,7 @@ export default function StudentPortal() {
   const [isLoading, setIsLoading] = useState(false);
   const [elapsedSeconds, setElapsedSeconds] = useState<number>(0);
   const [showScoreBreakdown, setShowScoreBreakdown] = useState<boolean>(false);
+  const [isResetting, setIsResetting] = useState<boolean>(false);
 
   // Initialize hardware device ID
   useEffect(() => {
@@ -582,40 +583,45 @@ export default function StudentPortal() {
                     <div className="pt-1">
                       <button
                         type="button"
+                        disabled={isResetting}
                         onClick={async () => {
-                          if (studentProgress?.rollNumber) {
-                            try {
-                              const activeToken =
-                                sessionToken ||
-                                (typeof window !== "undefined"
-                                  ? sessionStorage.getItem("dtu_session_token") || localStorage.getItem("dtu_session_token") || ""
-                                  : "");
-                              const res = await fetch("/api/session", {
-                                method: "POST",
-                                headers: {
-                                  "Content-Type": "application/json",
-                                  ...(activeToken ? { Authorization: `Bearer ${activeToken}` } : {}),
-                                },
-                                body: JSON.stringify({
-                                  action: "RESET",
-                                  rollNumber: studentProgress.rollNumber,
-                                  sessionToken: activeToken,
-                                }),
-                              });
-                              const data = await res.json();
-                              if (data.success && data.student) {
-                                setStudentProgress(data.student);
-                                setActiveLab("hub");
-                                return;
-                              }
-                            } catch (e) {
-                              console.error("Reset error:", e);
+                          if (isResetting || !studentProgress?.rollNumber) return;
+                          setIsResetting(true);
+                          try {
+                            const activeToken =
+                              sessionToken ||
+                              (typeof window !== "undefined"
+                                ? sessionStorage.getItem("dtu_session_token") || localStorage.getItem("dtu_session_token") || ""
+                                : "");
+                            const res = await fetch("/api/session", {
+                              method: "POST",
+                              headers: {
+                                "Content-Type": "application/json",
+                                ...(activeToken ? { Authorization: `Bearer ${activeToken}` } : {}),
+                              },
+                              body: JSON.stringify({
+                                action: "RESET",
+                                rollNumber: studentProgress.rollNumber,
+                                sessionToken: activeToken,
+                              }),
+                            });
+                            const data = await res.json();
+                            if (data.success && data.student) {
+                              setStudentProgress(data.student);
+                              setActiveLab("hub");
+                              return;
                             }
+                          } catch (e) {
+                            console.error("Reset error:", e);
+                          } finally {
+                            setIsResetting(false);
                           }
                         }}
-                        className="px-6 py-2.5 bg-red-600 hover:bg-red-500 text-white font-bold text-xs uppercase tracking-wider rounded-xl transition shadow-lg shadow-red-950 cursor-pointer"
+                        className={`px-6 py-2.5 bg-red-600 hover:bg-red-500 text-white font-bold text-xs uppercase tracking-wider rounded-xl transition shadow-lg shadow-red-950 ${
+                          isResetting ? "opacity-50 cursor-not-allowed" : "cursor-pointer"
+                        }`}
                       >
-                        Reset Examination Session
+                        {isResetting ? "Resetting Session..." : "Reset Examination Session"}
                       </button>
                     </div>
                   </div>

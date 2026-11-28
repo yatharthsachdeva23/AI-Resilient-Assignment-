@@ -844,11 +844,12 @@ export default function AdminDashboard() {
                       const curSysNum = st.systemAttemptNumber || 1;
                       const isLab1Ai = Boolean(
                         st.isFlagged && (
-                          isCompletedAllLabs(st) ||
                           (st.flaggedLabs && st.flaggedLabs.some((l: string) => l.includes("Lab 1") || l.includes("GAN"))) ||
                           st.flagReason?.includes("GAN") ||
                           st.flagReason?.includes("CANARY") ||
                           st.flagReason?.includes("Roll-Specific") ||
+                          st.flagReason?.includes("FLARE_CANISTER") ||
+                          st.flagReason?.includes("Teacher Asset") ||
                           (st.history && st.history.some((h: any) =>
                             h.component === "gan" &&
                             (h.details?.systemAttemptNumber ?? 1) === curSysNum &&
@@ -858,7 +859,6 @@ export default function AdminDashboard() {
                       );
                       const isLab2Ai = Boolean(
                         st.isFlagged && (
-                          isCompletedAllLabs(st) ||
                           (st.flaggedLabs && st.flaggedLabs.some((l: string) => l.includes("Lab 2") || l.includes("VAE"))) ||
                           st.flagReason?.includes("VAE") ||
                           st.flagReason?.includes("HONEYPOT") ||
@@ -874,7 +874,6 @@ export default function AdminDashboard() {
                       );
                       const isLab3Ai = Boolean(
                         st.isFlagged && (
-                          isCompletedAllLabs(st) ||
                           (st.flaggedLabs && st.flaggedLabs.some((l: string) => l.includes("Lab 3") || l.includes("LSTM"))) ||
                           st.flagReason?.includes("LSTM") ||
                           st.flagReason?.includes("RECURRENT") ||
@@ -1163,9 +1162,27 @@ export default function AdminDashboard() {
                               <td className="p-3.5 text-slate-200 font-sans font-medium">
                                 <div>{st.studentName}</div>
                                 <div className="text-[10px] text-emerald-400 font-mono mt-0.5">
-                                  <span className="bg-emerald-950/70 border border-emerald-800/60 px-1.5 py-0.2 rounded font-bold">
-                                    System Attempt #{st.systemAttemptNumber || (st.aiPenaltyCycles ? st.aiPenaltyCycles + 1 : 1)}
-                                  </span>
+                                  {(() => {
+                                    const historyList = st.history || [];
+                                    const curSys = st.systemAttemptNumber || 1;
+                                    const rawSysNums = Array.from(
+                                      new Set([
+                                        1,
+                                        curSys,
+                                        ...historyList.map((h: any) => h.details?.systemAttemptNumber || 1),
+                                      ])
+                                    ).sort((a: any, b: any) => a - b);
+                                    const validSysNums = rawSysNums.filter(
+                                      (num) => num === curSys || historyList.some((h: any) => (h.details?.systemAttemptNumber || 1) === num)
+                                    );
+                                    const activeIdx = validSysNums.indexOf(curSys);
+                                    const displayAttempt = activeIdx >= 0 ? activeIdx + 1 : validSysNums.length;
+                                    return (
+                                      <span className="bg-emerald-950/70 border border-emerald-800/60 px-1.5 py-0.2 rounded font-bold">
+                                        System Attempt #{displayAttempt}
+                                      </span>
+                                    );
+                                  })()}
                                 </div>
                               </td>
 
@@ -1175,11 +1192,11 @@ export default function AdminDashboard() {
                                   const curSysNum = st.systemAttemptNumber || 1;
                                   const isLab1Ai = Boolean(
                                     st.isFlagged && (
-                                      isCompletedAllLabs(st) ||
                                       (st.flaggedLabs && st.flaggedLabs.some((l: string) => l.includes("Lab 1") || l.includes("GAN"))) ||
                                       st.flagReason?.includes("GAN") ||
                                       st.flagReason?.includes("CANARY") ||
                                       st.flagReason?.includes("Roll-Specific") ||
+                                      st.flagReason?.includes("FLARE_CANISTER") ||
                                       st.flagReason?.includes("Teacher Asset") ||
                                       st.flagReason?.includes("AI_CANARY") ||
                                       (st.history && st.history.some((h: any) =>
@@ -1246,7 +1263,6 @@ export default function AdminDashboard() {
                                   const curSysNum = st.systemAttemptNumber || 1;
                                   const isLab2Ai = Boolean(
                                     st.isFlagged && (
-                                      isCompletedAllLabs(st) ||
                                       (st.flaggedLabs && st.flaggedLabs.some((l: string) => l.includes("Lab 2") || l.includes("VAE"))) ||
                                       st.flagReason?.includes("VAE") ||
                                       st.flagReason?.includes("HONEYPOT") ||
@@ -1300,7 +1316,6 @@ export default function AdminDashboard() {
                                   const curSysNum = st.systemAttemptNumber || 1;
                                   const isLab3Ai = Boolean(
                                     st.isFlagged && (
-                                      isCompletedAllLabs(st) ||
                                       (st.flaggedLabs && st.flaggedLabs.some((l: string) => l.includes("Lab 3") || l.includes("LSTM"))) ||
                                       st.flagReason?.includes("LSTM") ||
                                       st.flagReason?.includes("RECURRENT") ||
@@ -2585,20 +2600,26 @@ export default function AdminDashboard() {
               <div className="space-y-6">
                 {(() => {
                   const historyList = fullAuditStudent.history || [];
-                  const sysAttemptNumbers = Array.from(
+                  const curSys = fullAuditStudent.systemAttemptNumber || 1;
+                  const rawSysNums = Array.from(
                     new Set([
                       1,
-                      fullAuditStudent.systemAttemptNumber || 1,
-                      fullAuditStudent.aiPenaltyCycles || 1,
+                      curSys,
                       ...historyList.map((h: any) => h.details?.systemAttemptNumber || 1),
                     ])
                   ).sort((a: any, b: any) => a - b);
 
-                  return sysAttemptNumbers.map((sysNum: any) => {
+                  // Keep only attempt cycles that have recorded submissions or are the currently active cycle
+                  const validSysNums = rawSysNums.filter(
+                    (num) => num === curSys || historyList.some((h: any) => (h.details?.systemAttemptNumber || 1) === num)
+                  );
+
+                  return validSysNums.map((sysNum: any, idx: number) => {
                     const attemptsInSys = historyList.filter(
                       (h: any) => (h.details?.systemAttemptNumber || 1) === sysNum
                     );
-                    const isCurrentSys = sysNum === (fullAuditStudent.systemAttemptNumber || 1);
+                    const isCurrentSys = sysNum === curSys;
+                    const displayAttemptNumber = idx + 1;
                     const ganAttempts = attemptsInSys.filter((h: any) => h.component === "gan");
                     const vaeAttempts = attemptsInSys.filter((h: any) => h.component === "vae");
                     const lstmAttempts = attemptsInSys.filter((h: any) => h.component === "lstm");
@@ -2616,7 +2637,7 @@ export default function AdminDashboard() {
                         <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-800 pb-3">
                           <div className="flex items-center gap-2">
                             <span className="px-2.5 py-1 bg-cyan-950 border border-cyan-800 text-cyan-300 font-bold rounded-lg text-xs">
-                              SYSTEM ATTEMPT #{sysNum}
+                              SYSTEM ATTEMPT #{displayAttemptNumber} {sysNum !== displayAttemptNumber ? `(Cycle ID: ${sysNum})` : ""}
                             </span>
                             {isCurrentSys ? (
                               <span className="text-[10px] bg-emerald-950 text-emerald-300 border border-emerald-800 px-2 py-0.5 rounded font-bold">
@@ -2629,7 +2650,7 @@ export default function AdminDashboard() {
                             )}
                           </div>
                           <div className="text-[11px] text-slate-400">
-                            Total Submissions in Attempt #{sysNum}: <span className="text-white font-bold">{attemptsInSys.length}</span>
+                            Total Submissions in Attempt #{displayAttemptNumber}: <span className="text-white font-bold">{attemptsInSys.length}</span>
                           </div>
                         </div>
 

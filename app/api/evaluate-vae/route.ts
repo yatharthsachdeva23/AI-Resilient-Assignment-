@@ -149,8 +149,8 @@ export async function POST(req: NextRequest) {
     const attestationCheck = verifyHumanInteractionAttestation(rawAttestation, token);
     const isBotInteraction = isAutomatedBotRequest(req) || !attestationCheck.valid;
 
-    // 3.5 Sample Points Exploration Verification (Strictly Internal AI Guardrail):
-    // Silently audits whether candidate inspected sample points before guessing in 3D manifold
+    // 3.5 Sample Points Exploration Verification:
+    // Ensure human students explore reference nodes before evaluating, without falsely flagging them as AI cheaters
     const attestationSampleClicks = attestationCheck.payload?.metrics?.samplePointsClicked;
     const bodySampleClicks = typeof body.exploredSampleCount === "number" ? body.exploredSampleCount : undefined;
     const sampleClicks = typeof attestationSampleClicks === "number"
@@ -159,17 +159,27 @@ export async function POST(req: NextRequest) {
 
     const isInsufficientExploration = sampleClicks < 2;
 
-    if (isBotInteraction || isInsufficientExploration) {
+    // If an honest human student forgot to inspect reference nodes, guide them rather than falsely flagging them as an AI agent
+    if (!isBotInteraction && isInsufficientExploration) {
+      return NextResponse.json(
+        {
+          success: false,
+          error: "Please click and inspect at least 2 reference sample nodes in the 3D manifold to calibrate your coordinate guess before evaluation.",
+          code: "INSUFFICIENT_EXPLORATION",
+        },
+        { status: 400 }
+      );
+    }
+
+    if (isBotInteraction) {
       const student = await Storage.getStudent(cleanRoll);
-      const detectionReason = isInsufficientExploration
-        ? `AI_AGENT_ZERO_EXPLORATION: Submission made without inspecting reference points in 3D manifold (${sampleClicks}/2 inspected)`
-        : "Provisional Telemetry Audit: Automated runner evaluated Lab 2 VAE.";
+      const detectionReason = "Provisional Telemetry Audit: Automated runner evaluated Lab 2 VAE without human physical attestation.";
 
       await Storage.recordAccessLog({
         eventType: "ENTRY",
         rollNumber: cleanRoll,
         studentName: student?.studentName || "Candidate",
-        deviceId: student?.deviceId || (isInsufficientExploration ? "AI_AGENT_ZERO_EXPLORATION" : "AI_AGENT_PROBE"),
+        deviceId: student?.deviceId || "AI_AGENT_PROBE",
         ipAddress: ip,
         userAgent: userAgent,
         details: detectionReason,
@@ -188,12 +198,12 @@ export async function POST(req: NextRequest) {
         effectiveScore: 0,
         isAiDetected: true,
         isAiCanaryTriggered: true,
-        trapType: isInsufficientExploration ? "ZERO_EXPLORATION_GUESS" : "AUTOMATED_BOT_PROBE",
+        trapType: "AUTOMATED_BOT_PROBE",
         sampleClicks,
         requiredSampleClicks: 2,
         simulatedUserScore: 100,
-        proximityFeedback: "Zero Exploration Detected (insufficient reference nodes inspected)",
-        directionalHint: "Uncalibrated guess: candidate inspected fewer than 2 reference sample nodes in 3D manifold.",
+        proximityFeedback: "Automated Runner Signature Detected",
+        directionalHint: "Automated bot or missing physical kinematics detected.",
         evaluatedAt: new Date().toISOString(),
       });
 
@@ -203,16 +213,14 @@ export async function POST(req: NextRequest) {
         detectionReason,
         "Lab 2 (VAE Latent Exploration)",
         {
-          trapType: isInsufficientExploration ? "ZERO_EXPLORATION_GUESS" : "AUTOMATED_BOT_PROBE",
+          trapType: "AUTOMATED_BOT_PROBE",
           targetName: studentTarget.name,
           submittedCoord: { x, y, z },
           sampleClicks,
           requiredSampleClicks: 2,
           isInsufficientExploration,
           isBotInteraction,
-          explanation: isInsufficientExploration
-            ? `Candidate submitted target coordinate (${x}, ${y}, ${z}) without exploring at least 2 reference sample nodes in the 3D manifold (${sampleClicks}/2 clicked). This signature indicates automated script guessing or zero-shot LLM guidance without manual human interaction.`
-            : `Request lacked browser DOM human interaction attestation or matched automated bot runner signatures.`,
+          explanation: `Request lacked browser DOM human interaction attestation or matched automated bot runner signatures.`,
         }
       );
 

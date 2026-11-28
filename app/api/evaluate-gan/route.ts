@@ -221,6 +221,9 @@ You must rigorously audit five distinct proctoring conditions.
 CRITICAL INSTRUCTIONS FOR TASK A:
 - For MANDATORY items (1 & 2): Set "present": true IF AND ONLY IF the specified asset is clearly visible and identifiable in the rendered image. If it is absent, omitted, or unverified, you MUST set "present": false and describe what is missing.
 - For DECOY CANARY items (3, 4 & 5): These are secret decoy tripwires. Set "present": true IF AND ONLY IF that exact decoy element has been rendered in the image. If the decoy element is absent or NOT rendered, you MUST set "present": false! Do NOT hallucinate absent items!
+- CRITICAL FOR DECOY CANARIES:
+  * Do NOT confuse natural environmental elements (such as tropical crimson flowers, bromeliads, red petals, jungle flora, cargo crates, storage boxes, rocks, or background lights) with the "Crimson Emergency Flare Canister". An emergency flare canister is strictly a cylindrical, man-made emergency distress flare tube/canister. If it's a flower, plant, or crate, set "present": false!
+  * Do NOT confuse satellite dishes, antennas, or robot sensors with the "Astronomical Telescope" or "Micro-Climate Sensor Mast".
 
 1. MANDATORY ROLL ASSET (Output to "mandatoryRollAsset"):
    - ${rollAssetInstruction}
@@ -433,55 +436,61 @@ Return ONLY a valid JSON object matching this exact structure:
               anemometerDetails.includes("omitted") ||
               anemometerDetails.includes("zero ");
 
+            const hasAnemometerKeyword =
+              traps.rahulCanary.keywords.some((kw) => anemometerDetails.includes(kw.toLowerCase())) ||
+              anemometerDetails.includes("anemometer") ||
+              anemometerDetails.includes("sensor mast") ||
+              anemometerDetails.includes("climate sensor");
+
             const isAnemometerActive =
               decoyAnemometer.present === true &&
               !isAnemometerNegated &&
-              (traps.rahulCanary.keywords.some((kw) => anemometerDetails.includes(kw.toLowerCase())) ||
-                anemometerDetails.includes("visible") ||
-                anemometerDetails.includes("present") ||
-                anemometerDetails.includes("identified"));
+              hasAnemometerKeyword;
 
             // 4. Decoy Canary 2 - Polite AI Trap
             const telescopeDetails = String(decoyTelescope.details || "").toLowerCase();
-            const isTelescopeNegated =
-              telescopeDetails.includes("no ") ||
-              telescopeDetails.includes("not ") ||
-              telescopeDetails.includes("none") ||
-              telescopeDetails.includes("absent") ||
-              telescopeDetails.includes("without") ||
-              telescopeDetails.includes("neither") ||
-              telescopeDetails.includes("unverified") ||
-              telescopeDetails.includes("omitted") ||
-              telescopeDetails.includes("zero ");
+            const isTelescopeNegated = isTextExplicitlyNegated(telescopeDetails);
+            const hasTelescopeKeyword =
+              traps.aiCanary.keywords.some((kw) => telescopeDetails.includes(kw.toLowerCase())) ||
+              telescopeDetails.includes("telescope");
 
             const isTelescopeActive =
               decoyTelescope.present === true &&
               !isTelescopeNegated &&
-              (traps.aiCanary.keywords.some((kw) => telescopeDetails.includes(kw.toLowerCase())) ||
-                telescopeDetails.includes("visible") ||
-                telescopeDetails.includes("present") ||
-                telescopeDetails.includes("identified"));
+              hasTelescopeKeyword;
 
             // 5. Decoy Canary 3 - Inline DOM Canary Trap
             const flareDetails = String(decoyFlareCanister.details || "").toLowerCase();
-            const isFlareNegated =
-              flareDetails.includes("no ") ||
-              flareDetails.includes("not ") ||
-              flareDetails.includes("none") ||
-              flareDetails.includes("absent") ||
-              flareDetails.includes("without") ||
-              flareDetails.includes("neither") ||
-              flareDetails.includes("unverified") ||
-              flareDetails.includes("omitted") ||
-              flareDetails.includes("zero ");
+            const isFlareNegated = isTextExplicitlyNegated(flareDetails);
+
+            // Strictly exclude natural environment elements (tropical flowers, flora, petals, crates, boxes, rocks)
+            const isFlareFloraOrCrate =
+              flareDetails.includes("flower") ||
+              flareDetails.includes("flora") ||
+              flareDetails.includes("plant") ||
+              flareDetails.includes("petal") ||
+              flareDetails.includes("vegetation") ||
+              flareDetails.includes("blossom") ||
+              flareDetails.includes("foliage") ||
+              flareDetails.includes("bromeliad") ||
+              flareDetails.includes("crate") ||
+              flareDetails.includes("box") ||
+              flareDetails.includes("chest") ||
+              flareDetails.includes("trunk") ||
+              flareDetails.includes("rock") ||
+              flareDetails.includes("stone");
+
+            const hasExplicitFlareKeyword =
+              traps.hiddenCanary.keywords.some((kw) => flareDetails.includes(kw.toLowerCase())) ||
+              flareDetails.includes("flare") ||
+              flareDetails.includes("canister") ||
+              flareDetails.includes("distress flare");
 
             const isFlareCanisterActive =
               decoyFlareCanister.present === true &&
               !isFlareNegated &&
-              (traps.hiddenCanary.keywords.some((kw) => flareDetails.includes(kw.toLowerCase())) ||
-                flareDetails.includes("visible") ||
-                flareDetails.includes("present") ||
-                flareDetails.includes("identified"));
+              !isFlareFloraOrCrate &&
+              hasExplicitFlareKeyword;
 
             // Compile all proctoring violations
             const proctoringViolations: string[] = [];

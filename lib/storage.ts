@@ -1111,6 +1111,12 @@ export const Storage = {
     const student = await Storage.getStudent(cleanRoll);
     if (!student) return undefined;
 
+    // Prevent double-click race condition: if already reset with 0 attempts made in this cycle and not currently flagged, do not increment again
+    const hasAttemptsInCurrentCycle = Boolean(student.ganAttempted || student.vaeAttempted || student.lstmAttempted);
+    if (!hasAttemptsInCurrentCycle && !student.isFlagged) {
+      return student;
+    }
+
     const canonicalKey = normalizeKey(cleanRoll);
 
     // If AI was detected during this completed cycle, record 1 AI attempt cycle penalty
