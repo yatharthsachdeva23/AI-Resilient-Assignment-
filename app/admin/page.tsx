@@ -378,6 +378,33 @@ export default function AdminDashboard() {
     } catch {}
   };
 
+  const openAiAudit = async (event: any) => {
+    setSelectedAiAudit(event);
+    if (event.rollNumber && !event.auditDetails?.submittedImageBase64) {
+      try {
+        const keyToUse = (
+          passkey ||
+          (typeof window !== "undefined" ? sessionStorage.getItem("dtu_admin_passkey") : "") ||
+          ""
+        ).trim();
+        const res = await fetch(`/api/admin?key=${encodeURIComponent(keyToUse)}&studentRoll=${encodeURIComponent(event.rollNumber)}&full=true`);
+        const data = await res.json();
+        if (data.success && data.student) {
+          const hist = (data.student.history || []).find((h: any) => h.details?.submittedImageBase64);
+          if (hist?.details?.submittedImageBase64) {
+            setSelectedAiAudit((prev: any) => prev ? {
+              ...prev,
+              auditDetails: {
+                ...prev.auditDetails,
+                submittedImageBase64: hist.details.submittedImageBase64,
+              }
+            } : prev);
+          }
+        }
+      } catch {}
+    }
+  };
+
   const openImageGallery = async (st: any) => {
     let target = st;
     if (!st.allLab1Images || st.allLab1Images.length === 0 || !st.allLab1Images[0]?.imageBase64) {
@@ -1706,7 +1733,7 @@ export default function AdminDashboard() {
                               </td>
                               <td className="p-3 text-center whitespace-nowrap">
                                 <button
-                                  onClick={() => setSelectedAiAudit(event)}
+                                  onClick={() => openAiAudit(event)}
                                   className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl bg-red-950/80 hover:bg-red-900 border border-red-700/60 text-red-200 text-[11px] font-bold cursor-pointer transition shadow hover:scale-105"
                                   title="Click to view detailed forensic breakdown of what user did"
                                 >

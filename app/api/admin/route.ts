@@ -72,7 +72,10 @@ export async function GET(req: NextRequest) {
     ? students.map((s) => ({
         ...s,
         photoBase64: undefined,
+        lab1ImageBase64: undefined,
+        generatedArtworkBase64: undefined,
         hasPhoto: Boolean(s.photoBase64),
+        hasLab1Image: Boolean(s.lab1ImageBase64),
         allFacePhotos: (s.allFacePhotos || []).map((p) => ({
           id: p.id,
           timestamp: p.timestamp,
@@ -92,13 +95,31 @@ export async function GET(req: NextRequest) {
       }))
     : students;
 
+  const processedAiDetections = isLightweight
+    ? aiDetections.map((d) => {
+        if (!d.auditDetails || typeof d.auditDetails !== "object") return d;
+        const {
+          submittedImageBase64,
+          photoBase64,
+          candidateImageBase64,
+          generatedImageBase64,
+          ...cleanDetails
+        } = d.auditDetails as any;
+        return {
+          ...d,
+          hasSubmittedImage: Boolean(submittedImageBase64 || photoBase64 || candidateImageBase64),
+          auditDetails: cleanDetails,
+        };
+      })
+    : aiDetections;
+
   const payload = {
     timestamp: new Date().toISOString(),
     totalActive: students.length,
     redisInfo,
     students: processedStudents,
     accessLogs,
-    aiDetections,
+    aiDetections: processedAiDetections,
     errorLogs,
   };
 
