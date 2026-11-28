@@ -113,6 +113,14 @@ export async function GET(req: NextRequest) {
       })
     : aiDetections;
 
+  const processedErrorLogs = isLightweight
+    ? errorLogs.map((e) => ({
+        ...e,
+        photoBase64: undefined,
+        hasPhoto: Boolean(e.photoBase64),
+      }))
+    : errorLogs;
+
   const payload = {
     timestamp: new Date().toISOString(),
     totalActive: students.length,
@@ -120,7 +128,7 @@ export async function GET(req: NextRequest) {
     students: processedStudents,
     accessLogs,
     aiDetections: processedAiDetections,
-    errorLogs,
+    errorLogs: processedErrorLogs,
   };
 
   if (isLightweight) {

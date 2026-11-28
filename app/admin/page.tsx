@@ -152,7 +152,14 @@ export default function AdminDashboard() {
         });
         setAccessLogs(data.accessLogs || []);
         setAiDetections(data.aiDetections || []);
-        setErrorLogs(data.errorLogs || []);
+        setErrorLogs((prev) => {
+          const newLogs = data.errorLogs || [];
+          const prevPhotoMap = new Map(prev.map((e: any) => [e.id, e.photoBase64]));
+          return newLogs.map((e: any) => ({
+            ...e,
+            photoBase64: e.photoBase64 || prevPhotoMap.get(e.id),
+          }));
+        });
         if (data.redisInfo) {
           setRedisInfo(data.redisInfo);
         }
