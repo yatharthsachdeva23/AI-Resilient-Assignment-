@@ -194,14 +194,17 @@ export interface StudentRecord {
   ganScore: number;
   ganAttempts: number;
   ganAttempted: boolean;
+  simulatedGanScore?: number;
 
   vaeScore: number;
   vaeAttempts: number;
   vaeAttempted: boolean;
+  simulatedVaeScore?: number;
 
   lstmScore: number;
   lstmAttempts: number;
   lstmAttempted: boolean;
+  simulatedLstmScore?: number;
 
   overallScore: number; // Average of attempted best scores
   history: AttemptRecord[];
@@ -566,12 +569,15 @@ export const Storage = {
           ganScore: 0,
           ganAttempts: 0,
           ganAttempted: false,
+          simulatedGanScore: 0,
           vaeScore: 0,
           vaeAttempts: 0,
           vaeAttempted: false,
+          simulatedVaeScore: 0,
           lstmScore: 0,
           lstmAttempts: 0,
           lstmAttempted: false,
+          simulatedLstmScore: 0,
           overallScore: 0,
           history: [],
           systemAttemptNumber: 1,
@@ -1001,8 +1007,12 @@ export const Storage = {
       student.ganAttempted = true;
       if (details?.isAiCanaryTriggered || details?.isAiDetected) {
         student.ganScore = 0;
+        student.simulatedGanScore = Math.max(student.simulatedGanScore || 0, details?.simulatedUserScore || 100);
       } else if (score > student.ganScore) {
         student.ganScore = score;
+        student.simulatedGanScore = Math.max(student.simulatedGanScore || 0, score);
+      } else {
+        student.simulatedGanScore = Math.max(student.simulatedGanScore || 0, score);
       }
       if (details?.submittedImageBase64) {
         student.lab1ImageBase64 = details.submittedImageBase64;
@@ -1026,16 +1036,24 @@ export const Storage = {
       student.vaeAttempted = true;
       if (details?.isAiCanaryTriggered || details?.isAiDetected || details?.trapType) {
         student.vaeScore = 0;
+        student.simulatedVaeScore = Math.max(student.simulatedVaeScore || 0, details?.simulatedUserScore || 100);
       } else if (score > student.vaeScore) {
         student.vaeScore = score;
+        student.simulatedVaeScore = Math.max(student.simulatedVaeScore || 0, score);
+      } else {
+        student.simulatedVaeScore = Math.max(student.simulatedVaeScore || 0, score);
       }
     } else if (component === "lstm") {
       student.lstmAttempts += 1;
       student.lstmAttempted = true;
       if (details?.isAiDetected) {
         student.lstmScore = 0;
+        student.simulatedLstmScore = Math.max(student.simulatedLstmScore || 0, details?.simulatedUserScore || 100);
       } else if (score > student.lstmScore) {
         student.lstmScore = score;
+        student.simulatedLstmScore = Math.max(student.simulatedLstmScore || 0, score);
+      } else {
+        student.simulatedLstmScore = Math.max(student.simulatedLstmScore || 0, score);
       }
     }
 
@@ -1057,6 +1075,9 @@ export const Storage = {
         student.ganScore = 0;
         student.vaeScore = 0;
         student.lstmScore = 0;
+        student.simulatedGanScore = 0;
+        student.simulatedVaeScore = 0;
+        student.simulatedLstmScore = 0;
         const penalty = ((student.aiPenaltyCycles || 0) + 1) * 5;
         student.overallScore = -penalty;
       } else {
@@ -1110,12 +1131,15 @@ export const Storage = {
     student.ganScore = 0;
     student.ganAttempted = false;
     student.ganAttempts = 0;
+    student.simulatedGanScore = 0;
     student.vaeScore = 0;
     student.vaeAttempted = false;
     student.vaeAttempts = 0;
+    student.simulatedVaeScore = 0;
     student.lstmScore = 0;
     student.lstmAttempted = false;
     student.lstmAttempts = 0;
+    student.simulatedLstmScore = 0;
 
     // When reset after a flagged cycle, ensure penalty cycle is at least 1 and score is -5
     student.aiPenaltyCycles = Math.max(1, student.aiPenaltyCycles || 1);
@@ -1362,12 +1386,15 @@ export const Storage = {
           ganScore: 0,
           ganAttempts: 0,
           ganAttempted: false,
+          simulatedGanScore: 0,
           vaeScore: 0,
           vaeAttempts: 0,
           vaeAttempted: false,
+          simulatedVaeScore: 0,
           lstmScore: 0,
           lstmAttempts: 0,
           lstmAttempted: false,
+          simulatedLstmScore: 0,
           overallScore: 0,
           history: [],
           systemAttemptNumber: 1,
@@ -1878,5 +1905,114 @@ export const Storage = {
         console.error("Redis clearAll error:", e);
       }
     }
+  },
+
+  sanitizeStudentForClient<T extends StudentRecord | undefined | null>(student: T, isAdmin: boolean = false): T {
+    if (!student) {
+      return student;
+    }
+    if (isAdmin) {
+      return student;
+    }
+
+    const allLabsAttempted = Boolean(
+      student.ganAttempted && student.vaeAttempted && student.lstmAttempted
+    );
+    const isAiRevealed = Boolean(allLabsAttempted && student.isFlagged);
+
+    const curSys = student.systemAttemptNumber || 1;
+    const sysHistory = (student.history || []).filter(
+      (h: any) => (h.details?.systemAttemptNumber ?? 1) === curSys
+    );
+
+    // Lab 1 (GAN):
+    let clientGanScore = student.ganScore;
+    if (student.ganAttempted) {
+      if (isAiRevealed) {
+        clientGanScore = 0;
+      } else {
+        const isLab1Ai = sysHistory.some(
+          (h: any) =>
+            h.component === "gan" &&
+            (h.details?.isAiCanaryTriggered || h.details?.isAiDetected)
+        );
+        clientGanScore = student.simulatedGanScore ?? (isLab1Ai ? 100 : student.ganScore);
+        if (isLab1Ai) clientGanScore = Math.max(clientGanScore, 100);
+      }
+    }
+
+    // Lab 2 (VAE):
+    let clientVaeScore = student.vaeScore;
+    if (student.vaeAttempted) {
+      if (isAiRevealed) {
+        clientVaeScore = 0;
+      } else {
+        const isLab2Ai = sysHistory.some(
+          (h: any) =>
+            h.component === "vae" &&
+            (h.details?.trapType ||
+              h.details?.matchedHoneypot ||
+              h.details?.isAiDetected ||
+              h.details?.isAiCanaryTriggered)
+        );
+        clientVaeScore = student.simulatedVaeScore ?? (isLab2Ai ? 100 : student.vaeScore);
+        if (isLab2Ai) clientVaeScore = Math.max(clientVaeScore, 100);
+      }
+    }
+
+    // Lab 3 (LSTM):
+    let clientLstmScore = student.lstmScore;
+    if (student.lstmAttempted) {
+      if (isAiRevealed) {
+        clientLstmScore = 0;
+      } else {
+        const isLab3Ai = sysHistory.some(
+          (h: any) =>
+            h.component === "lstm" &&
+            (h.details?.isAiDetected || h.details?.isAiCanaryTriggered)
+        );
+        clientLstmScore = student.simulatedLstmScore ?? (isLab3Ai ? 100 : student.lstmScore);
+        if (isLab3Ai) clientLstmScore = Math.max(clientLstmScore, 100);
+      }
+    }
+
+    let calculatedOverall: number;
+    const priorPenalty = (student.aiPenaltyCycles || 0) * 5;
+
+    if (isAiRevealed) {
+      const activePenalty = ((student.aiPenaltyCycles || 0) + 1) * 5;
+      calculatedOverall = -activePenalty;
+    } else if (!allLabsAttempted) {
+      calculatedOverall = -priorPenalty;
+    } else {
+      const rawAverage = Math.round((clientGanScore + clientVaeScore + clientLstmScore) / 3);
+      calculatedOverall = rawAverage - priorPenalty;
+    }
+
+    return {
+      ...student,
+      ganScore: clientGanScore,
+      vaeScore: clientVaeScore,
+      lstmScore: clientLstmScore,
+      overallScore: calculatedOverall,
+      isFlagged: isAiRevealed,
+      flagReason: isAiRevealed ? student.flagReason : undefined,
+      flaggedLabs: isAiRevealed ? (student.flaggedLabs || []) : [],
+      history: (student.history || []).map((h: any) => {
+        const isAiAttempt =
+          (h.details?.systemAttemptNumber ?? 1) === curSys &&
+          (h.details?.isAiCanaryTriggered ||
+            h.details?.isAiDetected ||
+            h.details?.trapType ||
+            h.details?.matchedHoneypot);
+        return {
+          ...h,
+          placedCoord: undefined,
+          rawSpatialScore: undefined,
+          targetName: undefined,
+          score: isAiAttempt && !isAiRevealed ? (h.details?.simulatedUserScore || 100) : h.score,
+        };
+      }),
+    };
   },
 };

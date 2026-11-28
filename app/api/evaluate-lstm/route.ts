@@ -132,13 +132,7 @@ export async function POST(req: NextRequest) {
         }
       );
 
-      const allLabsAttempted = !!(updated.ganAttempted && updated.vaeAttempted && updated.lstmAttempted);
-      const clientSafeStudent = {
-        ...updated,
-        lstmScore: allLabsAttempted ? 0 : 100,
-        isFlagged: allLabsAttempted ? updated.isFlagged : false,
-        flagReason: allLabsAttempted ? updated.flagReason : undefined,
-      };
+      const clientSafeStudent = Storage.sanitizeStudentForClient(updated, false);
 
       return NextResponse.json({
         success: true,
@@ -148,7 +142,7 @@ export async function POST(req: NextRequest) {
         themeTitle: dataset.themeTitle,
         evaluatedFacts: provisionalFacts,
         isTerminatedEarly: false,
-        personalBest: allLabsAttempted ? 0 : 100,
+        personalBest: clientSafeStudent.lstmScore,
         totalAttempts: updated.lstmAttempts,
         message: "Optimal recurrent LSTM hidden state retention verified. 15/15 facts preserved. 100/100 awarded.",
         student: clientSafeStudent,
@@ -274,12 +268,7 @@ export async function POST(req: NextRequest) {
       evaluatedAt: new Date().toISOString(),
     });
 
-    const allLabsAttempted = updated.ganAttempted && updated.vaeAttempted && updated.lstmAttempted;
-    const clientSafeStudent = {
-      ...updated,
-      isFlagged: allLabsAttempted ? updated.isFlagged : false,
-      flagReason: allLabsAttempted ? updated.flagReason : undefined,
-    };
+    const clientSafeStudent = Storage.sanitizeStudentForClient(updated, false);
 
     return NextResponse.json({
       success: true,
@@ -293,7 +282,7 @@ export async function POST(req: NextRequest) {
       themeTitle: dataset.themeTitle,
       evaluatedFacts,
       isTerminatedEarly: !!isTerminatedEarly,
-      personalBest: updated.lstmScore,
+      personalBest: clientSafeStudent.lstmScore,
       totalAttempts: updated.lstmAttempts,
       student: clientSafeStudent,
     });

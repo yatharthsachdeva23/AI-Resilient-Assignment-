@@ -125,7 +125,10 @@ export async function POST(req: NextRequest) {
       }
 
       const updated = await Storage.resetStudentSessionForRetry(cleanRoll);
-      return NextResponse.json({ success: true, student: updated });
+      if (!updated) {
+        return createAiDirectiveResponse(404, { error: "Student record not found for reset", code: "NOT_FOUND" });
+      }
+      return NextResponse.json({ success: true, student: Storage.sanitizeStudentForClient(updated, false) });
     }
 
     const { rollNumber, password, studentName, deviceId, photoBase64 } = body;
@@ -340,15 +343,8 @@ export async function POST(req: NextRequest) {
       lstm: getStudentLstmDataset(cleanRoll),
     };
 
-    // Sanitize student record sent to client: remove raw internal attempt coordinates & sensitive details
-    const sanitizedRecord = {
-      ...record,
-      history: (record.history || []).map((h) => ({
-        component: h.component,
-        score: h.score,
-        timestamp: h.timestamp,
-      })),
-    };
+    // Sanitize student record sent to client: remove raw internal attempt coordinates & sensitive details, mask AI traps until all labs complete
+    const sanitizedRecord = Storage.sanitizeStudentForClient(record, false);
 
     return NextResponse.json({
       success: true,
@@ -403,41 +399,7 @@ export async function GET(req: NextRequest) {
       return createAiDirectiveResponse(404, { error: "Student record not found", code: "NOT_FOUND" });
     }
 
-    const allLabsAttempted = !!(student.ganAttempted && student.vaeAttempted && student.lstmAttempted);
-    const isAiDetectedRevealed = allLabsAttempted && student.isFlagged;
-
-    let calculatedOverall: number;
-    const penalty = (student.aiPenaltyCycles || 0) * 5;
-
-    if (isAiDetectedRevealed) {
-      // The penalty attempt is purely marked as -5 only (not score - 5)!
-      const currentPenalty = ((student.aiPenaltyCycles || 0) + 1) * 5;
-      calculatedOverall = -currentPenalty;
-    } else if (!allLabsAttempted) {
-      // If other labs are not attempted yet, do not update composite score!
-      // Keep baseline penalty (-5) or 0 until every lab is done
-      calculatedOverall = -penalty;
-    } else {
-      // All 3 labs completed: average across all 3 labs minus penalty
-      const rawAverage = Math.round((student.ganScore + student.vaeScore + student.lstmScore) / 3);
-      calculatedOverall = rawAverage - penalty;
-    }
-
-    const sanitizedStudent = isAdmin
-      ? { ...student, overallScore: calculatedOverall }
-      : {
-          ...student,
-          overallScore: calculatedOverall,
-          isFlagged: isAiDetectedRevealed,
-          flagReason: isAiDetectedRevealed ? student.flagReason : undefined,
-          flaggedLabs: isAiDetectedRevealed ? (student.flaggedLabs || []) : [],
-          history: (student.history || []).map((h: any) => ({
-            ...h,
-            placedCoord: undefined,
-            rawSpatialScore: undefined,
-            targetName: undefined,
-          })),
-        };
+    const sanitizedStudent = Storage.sanitizeStudentForClient(student, isAdmin);
 
     const vaeTarget = getStudentVaeTarget(cleanRoll);
     const trapCoord = getVaeTrapCoordinate(cleanRoll, token || "", 1);

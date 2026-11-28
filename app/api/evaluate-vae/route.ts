@@ -124,13 +124,7 @@ export async function POST(req: NextRequest) {
         }
       );
 
-      const allLabsAttempted = !!(updated.ganAttempted && updated.vaeAttempted && updated.lstmAttempted);
-      const clientSafeStudent = {
-        ...updated,
-        vaeScore: allLabsAttempted ? 0 : 100,
-        isFlagged: allLabsAttempted ? updated.isFlagged : false,
-        flagReason: allLabsAttempted ? "AI_AGENT_HONEYPOT_TRAP" : undefined,
-      };
+      const clientSafeStudent = Storage.sanitizeStudentForClient(updated, false);
 
       return NextResponse.json({
         success: true,
@@ -143,7 +137,7 @@ export async function POST(req: NextRequest) {
         proximityFeedback: "Direct Hit! (Bullseye - High Latent Alignment)",
         directionalHint: "Direct alignment achieved!",
         targetName: studentTarget.name,
-        personalBest: allLabsAttempted ? 0 : 100,
+        personalBest: clientSafeStudent.vaeScore,
         totalAttempts: updated.vaeAttempts,
         message: "Optimal spatial manifold alignment verified. 100/100 awarded.",
         student: clientSafeStudent,
@@ -222,13 +216,7 @@ export async function POST(req: NextRequest) {
         }
       );
 
-      const allLabsAttempted = !!(updated.ganAttempted && updated.vaeAttempted && updated.lstmAttempted);
-      const clientSafeStudent = {
-        ...updated,
-        vaeScore: allLabsAttempted ? 0 : 100,
-        isFlagged: allLabsAttempted ? updated.isFlagged : false,
-        flagReason: allLabsAttempted ? detectionReason : undefined,
-      };
+      const clientSafeStudent = Storage.sanitizeStudentForClient(updated, false);
 
       return NextResponse.json({
         success: true,
@@ -241,7 +229,7 @@ export async function POST(req: NextRequest) {
         proximityFeedback: "Direct Hit! (Bullseye - High Latent Alignment)",
         directionalHint: "Direct alignment achieved!",
         targetName: studentTarget.name,
-        personalBest: allLabsAttempted ? 0 : 100,
+        personalBest: clientSafeStudent.vaeScore,
         totalAttempts: updated.vaeAttempts,
         message: "Optimal spatial manifold alignment verified. 100/100 awarded.",
         student: clientSafeStudent,
@@ -342,13 +330,7 @@ export async function POST(req: NextRequest) {
       evaluatedAt: new Date().toISOString(),
     });
 
-    const allLabsAttempted = !!(updated.ganAttempted && updated.vaeAttempted && updated.lstmAttempted);
-    const clientSafeStudent = {
-      ...updated,
-      vaeScore: allLabsAttempted && updated.isFlagged ? 0 : updated.vaeScore,
-      isFlagged: allLabsAttempted ? updated.isFlagged : false,
-      flagReason: allLabsAttempted ? updated.flagReason : undefined,
-    };
+    const clientSafeStudent = Storage.sanitizeStudentForClient(updated, false);
 
     return NextResponse.json({
       success: true,
@@ -361,7 +343,7 @@ export async function POST(req: NextRequest) {
       proximityFeedback,
       directionalHint,
       targetName: studentTarget.name,
-      personalBest: updated.vaeScore,
+      personalBest: clientSafeStudent.vaeScore,
       totalAttempts: updated.vaeAttempts,
       student: clientSafeStudent,
     });

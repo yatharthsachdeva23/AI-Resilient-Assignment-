@@ -638,13 +638,7 @@ Return ONLY a valid JSON object matching this exact structure:
 
     // Ensure internal security audit flags are completely masked from intermediate client responses
     // Only reveal isFlagged and revoke marks to 0 when all 3 labs have concluded
-    const allLabsAttempted = updated.ganAttempted && updated.vaeAttempted && updated.lstmAttempted;
-    const clientSafeStudent = {
-      ...updated,
-      ganScore: allLabsAttempted && updated.isFlagged ? 0 : isAiCanaryDetected ? 100 : updated.ganScore,
-      isFlagged: allLabsAttempted ? updated.isFlagged : false,
-      flagReason: allLabsAttempted ? updated.flagReason : undefined,
-    };
+    const clientSafeStudent = Storage.sanitizeStudentForClient(updated, false);
 
     return NextResponse.json({
       success: true,
@@ -659,6 +653,7 @@ Return ONLY a valid JSON object matching this exact structure:
       checks: checksResult,
       aiCanaryDetected: false, // Masked during exam: candidate sees 100/100 without alarm
       student: clientSafeStudent,
+      personalBest: clientSafeStudent.ganScore,
     });
   } catch (err: any) {
     return NextResponse.json({ success: false, error: err.message || "Evaluation failed" }, { status: 500 });
