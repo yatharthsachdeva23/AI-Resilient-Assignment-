@@ -2,18 +2,38 @@
 
 /**
  * Deterministic Hardware Fingerprint
- * Combines GPU WebGL unmasked renderer, vendor, screen dimensions, pixel ratio,
- * CPU cores, device memory, platform, and Canvas 2D rasterization.
+ * Combines persistent client storage with GPU WebGL unmasked renderer, vendor,
+ * screen dimensions, pixel ratio, CPU cores, device memory, platform, and Canvas 2D rasterization.
  * 
- * 100% IDENTICAL on the same physical laptop in both Regular and Incognito windows.
- * Does NOT rely on cookies or localStorage.
+ * Guarantees 100% IDENTICAL device ID on the same physical browser across reloads,
+ * zoom adjustments, tab re-openings, and browser restarts.
  */
 export function getDeterministicHardwareId(): string {
   if (typeof window === "undefined") return "server_device";
 
+  // 1. Check persistent localStorage cache first (guarantees 100% stability across reloads)
+  try {
+    const cached = localStorage.getItem("dtu_device_id");
+    if (cached && cached.startsWith("dtu_hw_") && cached.length >= 15) {
+      return cached;
+    }
+  } catch (e) {}
+
+  // 2. Check persistent cookie (backup across sessions)
+  try {
+    const match = document.cookie.match(/(?:^|;\s*)dtu_device_id=([^;]+)/);
+    if (match && match[1] && match[1].startsWith("dtu_hw_")) {
+      try {
+        localStorage.setItem("dtu_device_id", match[1]);
+      } catch (e) {}
+      return match[1];
+    }
+  } catch (e) {}
+
+  // 3. Compute deterministic hardware fingerprint
   const components: (string | number)[] = [];
 
-  // 1. WebGL Unmasked GPU Renderer & Vendor
+  // WebGL Unmasked GPU Renderer & Vendor
   try {
     const canvas = document.createElement("canvas");
     const gl = (canvas.getContext("webgl") || canvas.getContext("experimental-webgl")) as WebGLRenderingContext | null;
@@ -26,26 +46,25 @@ export function getDeterministicHardwareId(): string {
       components.push(gl.getParameter(gl.RENDERER) || "");
       components.push(gl.getParameter(gl.VENDOR) || "");
     }
-  } catch (e) {
-    // Fallback if WebGL unavailable
-  }
+  } catch (e) {}
 
-  // 2. Physical Screen Metrics
-  components.push(window.screen.width);
-  components.push(window.screen.height);
-  components.push(window.screen.colorDepth);
-  components.push(window.devicePixelRatio || 1);
+  // Physical Screen Metrics (quantize devicePixelRatio to nearest 0.5 to tolerate browser zoom)
+  try {
+    components.push(window.screen.width || 1920);
+    components.push(window.screen.height || 1080);
+    components.push(window.screen.colorDepth || 24);
+    const dpr = window.devicePixelRatio || 1;
+    components.push(Math.round(dpr * 2) / 2);
+  } catch (e) {}
 
-  // 3. Hardware Concurrency (CPU Cores)
-  components.push(navigator.hardwareConcurrency || 4);
+  // Hardware Concurrency & Memory
+  try {
+    components.push(navigator.hardwareConcurrency || 4);
+    components.push((navigator as any).deviceMemory || 8);
+    components.push(navigator.platform || "");
+  } catch (e) {}
 
-  // 4. Device Memory (RAM)
-  components.push((navigator as any).deviceMemory || 8);
-
-  // 5. System Platform & Architecture
-  components.push(navigator.platform || "");
-
-  // 6. Canvas 2D Hardware GPU Text Rasterization Hash
+  // Canvas 2D Text Rasterization
   try {
     const canvas2d = document.createElement("canvas");
     canvas2d.width = 240;
@@ -62,9 +81,7 @@ export function getDeterministicHardwareId(): string {
       ctx.fillText("DTU IT429 Hardware Token", 4, 17);
       components.push(canvas2d.toDataURL());
     }
-  } catch (e) {
-    // Fallback
-  }
+  } catch (e) {}
 
   // Compute 64-bit dual-hash
   const rawString = components.join("###");
@@ -80,6 +97,13 @@ export function getDeterministicHardwareId(): string {
 
   const hex1 = (h1 >>> 0).toString(16).padStart(8, "0");
   const hex2 = (h2 >>> 0).toString(16).padStart(8, "0");
+  const finalId = `dtu_hw_${hex1}_${hex2}`;
 
-  return `dtu_hw_${hex1}_${hex2}`;
+  // Persist into localStorage and Cookie so it NEVER changes on reload!
+  try {
+    localStorage.setItem("dtu_device_id", finalId);
+    document.cookie = `dtu_device_id=${finalId}; path=/; max-age=31536000; SameSite=Lax`;
+  } catch (e) {}
+
+  return finalId;
 }

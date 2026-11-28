@@ -86,6 +86,13 @@ export default function StudentPortal() {
           setSessionToken(token);
           setSessionActive(true);
           setStudentProgress(data.student);
+          if (data.student.deviceId && data.student.deviceId !== "unassigned") {
+            setDeviceId(data.student.deviceId);
+            try {
+              localStorage.setItem("dtu_device_id", data.student.deviceId);
+              document.cookie = `dtu_device_id=${data.student.deviceId}; path=/; max-age=31536000; SameSite=Lax`;
+            } catch (e) {}
+          }
           if (data.assignment) setAssignmentData(data.assignment);
           if (data.attestationSeed) {
             setAttestationSeed(data.attestationSeed);
@@ -159,6 +166,13 @@ export default function StudentPortal() {
         localStorage.setItem("dtu_saved_roll", rollNumber.trim().toUpperCase());
         localStorage.setItem("dtu_saved_name", studentName.trim());
         localStorage.setItem("dtu_saved_photo", capturedPhoto);
+        if (data.student?.deviceId && data.student.deviceId !== "unassigned") {
+          setDeviceId(data.student.deviceId);
+          try {
+            localStorage.setItem("dtu_device_id", data.student.deviceId);
+            document.cookie = `dtu_device_id=${data.student.deviceId}; path=/; max-age=31536000; SameSite=Lax`;
+          } catch (e) {}
+        }
         setSessionActive(true);
         setStudentProgress(data.student);
       } else if (res.status === 403 && data.error) {

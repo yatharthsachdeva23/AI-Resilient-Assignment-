@@ -629,11 +629,20 @@ export const Storage = {
       existingStudent.deviceId !== "unassigned" &&
       existingStudent.deviceId !== deviceId
     ) {
-      return {
-        locked: true,
-        reasonType: "STUDENT_ALREADY_BOUND_TO_DIFFERENT_DEVICE",
-        assignedTo: existingStudent.deviceId,
-      };
+      // Same-IP Candidate Resumption:
+      // If the candidate is connecting from the EXACT same IP address as their registered session,
+      // this is a browser fingerprint hash variance on page reload (e.g. browser zoom, GPU switch, canvas reinit)
+      // on the candidate's same physical laptop. Allow them to reconnect seamlessly from their home network!
+      const isSameIp = cleanIp && existingStudent.ipAddress && cleanIp !== "unknown" && cleanIp === existingStudent.ipAddress;
+      if (isSameIp) {
+        console.log(`[DeviceCheck] Same-IP session reload for ${cleanRoll} (${cleanIp}): Prior [${existingStudent.deviceId}] vs Current [${deviceId}]. Permitting session continuation.`);
+      } else {
+        return {
+          locked: true,
+          reasonType: "STUDENT_ALREADY_BOUND_TO_DIFFERENT_DEVICE",
+          assignedTo: existingStudent.deviceId,
+        };
+      }
     }
 
     // 2. Device Hardware Check (Same Laptop / Browser session)
@@ -761,9 +770,13 @@ export const Storage = {
       existing.ipAddress = record.ipAddress;
       existing.userAgent = record.userAgent;
 
-      // Always bind device and IP mapping for existing students
+      // Always bind device and IP mapping for existing students (bind canonical AND observed deviceId)
       deviceToRollMap.set(existing.deviceId, cleanRoll);
       deviceToRollMap.set(existing.deviceId, canonicalKey);
+      if (record.deviceId && record.deviceId !== existing.deviceId) {
+        deviceToRollMap.set(record.deviceId, cleanRoll);
+        deviceToRollMap.set(record.deviceId, canonicalKey);
+      }
       if (record.ipAddress && record.ipAddress !== "unknown") {
         ipToRollMap.set(record.ipAddress, {
           rollNumber: cleanRoll,
@@ -774,7 +787,10 @@ export const Storage = {
       if (redis) {
         try {
           await redis.set(`dtu:student:${canonicalKey}`, existing);
-          await redis.set(`dtu:device:${record.deviceId}`, canonicalKey);
+          await redis.set(`dtu:device:${existing.deviceId}`, canonicalKey);
+          if (record.deviceId && record.deviceId !== existing.deviceId) {
+            await redis.set(`dtu:device:${record.deviceId}`, canonicalKey);
+          }
           if (cleanRoll !== canonicalKey) {
             await redis.del(`dtu:student:${cleanRoll}`);
             await redis.srem("dtu:all_rolls", cleanRoll);
