@@ -363,7 +363,7 @@ export default function Lab2Vae({
         <div className="flex items-center gap-4 text-xs font-mono">
           <div className="bg-slate-950 border border-slate-800 px-3 py-1.5 rounded-xl">
             <span className="text-slate-400">Personal Best: </span>
-            <span className="text-purple-400 font-bold">{bestScore} / 100</span>
+            <span className="text-purple-400 font-bold">{Math.max(bestScore, evalResult?.personalBest || 0)} / 100</span>
           </div>
           <div className="bg-slate-950 border border-slate-800 px-3 py-1.5 rounded-xl text-slate-400">
             Attempts: <span className="text-white font-bold">{attempts}</span>
@@ -732,7 +732,7 @@ export default function Lab2Vae({
                   </div>
                   <div className="flex justify-between text-[11px] text-slate-300 pt-1 border-t border-slate-800/80">
                     <span className="text-emerald-400 font-bold">Retained Personal Best:</span>
-                    <span className="text-emerald-400 font-bold">{evalResult.personalBest} / 100</span>
+                    <span className="text-emerald-400 font-bold">{Math.max(evalResult.personalBest || 0, evalResult.score || 0)} / 100</span>
                   </div>
                   <div className="text-[10px] text-slate-400 pt-1 flex items-center justify-between border-t border-slate-800/60 mt-1">
                     <span>Proximity Feedback:</span>
