@@ -406,6 +406,47 @@ function sanitizeRecord(student?: StudentRecord): StudentRecord | undefined {
   return student;
 }
 
+export function summarizeStudent(s: StudentRecord): StudentRecord {
+  return {
+    ...s,
+    photoBase64: undefined,
+    lab1ImageBase64: undefined,
+    generatedArtworkBase64: undefined,
+    hasPhoto: Boolean(s.photoBase64 || (s.allFacePhotos && s.allFacePhotos.length > 0)),
+    hasLab1Image: Boolean(s.lab1ImageBase64 || (s.allLab1Images && s.allLab1Images.length > 0)),
+    allFacePhotos: (s.allFacePhotos || []).map((p) => ({
+      id: p.id,
+      timestamp: p.timestamp,
+      systemAttemptNumber: p.systemAttemptNumber,
+      eventType: p.eventType,
+      photoBase64: "",
+    })),
+    allLab1Images: (s.allLab1Images || []).map((img) => ({
+      id: img.id,
+      timestamp: img.timestamp,
+      attemptNumber: img.attemptNumber,
+      systemAttemptNumber: img.systemAttemptNumber,
+      score: img.score,
+      promptText: img.promptText,
+      effectiveScore: img.effectiveScore,
+      imageBase64: "",
+    })),
+    history: (s.history || []).map((h: any) => {
+      if (!h?.details) return h;
+      const { submittedImageBase64, ...cleanDetails } = h.details;
+      return { ...h, details: cleanDetails };
+    }),
+  } as unknown as StudentRecord;
+}
+
+async function invalidateStudentsSummary(): Promise<void> {
+  if (isRedisAvailable()) {
+    try {
+      await redis!.del("dtu:all_students_summary");
+    } catch {}
+  }
+}
+
 export const Storage = {
   getRedisInfo(): {
     connected: boolean;
@@ -499,6 +540,19 @@ export const Storage = {
 
     if (isRedisAvailable()) {
       try {
+        // 1. Fast-path: Check lightweight cached summary index (<80KB payload, 0 base64 images)
+        const cachedSummary = await redis!.get<StudentRecord[]>("dtu:all_students_summary");
+        if (Array.isArray(cachedSummary) && cachedSummary.length > 0) {
+          recordRedisSuccess();
+          for (const s of cachedSummary) {
+            const clean = sanitizeRecord(s);
+            if (clean) existingMap.set(normalizeKey(clean.rollNumber), clean);
+          }
+          return Array.from(existingMap.values()).sort(
+            (a, b) => (b.overallScore || 0) - (a.overallScore || 0)
+          );
+        }
+
         let rawRolls = (await redis!.smembers("dtu:all_rolls")) || [];
         if (rawRolls.length === 0) {
           try {
@@ -518,29 +572,21 @@ export const Storage = {
 
         if (uniqueRolls.length > 0) {
           const keys = uniqueRolls.map((roll) => `dtu:student:${roll}`);
-          // Fetch in safe chunks of 6 to prevent exceeding Upstash REST payload limit
+          // Fetch concurrently in safe batches of 5 using individual gets (prevents Upstash REST payload limit errors)
           const records: (StudentRecord | null)[] = [];
-          const CHUNK_SIZE = 6;
-          for (let i = 0; i < keys.length; i += CHUNK_SIZE) {
-            const chunkKeys = keys.slice(i, i + CHUNK_SIZE);
-            try {
-              const chunkRecords = await redis!.mget<(StudentRecord | null)[]>(...chunkKeys);
-              if (Array.isArray(chunkRecords)) {
-                records.push(...chunkRecords);
-              } else {
-                records.push(...new Array(chunkKeys.length).fill(null));
-              }
-            } catch (chunkErr) {
-              console.warn("Chunk mget failed, falling back to individual gets for chunk:", chunkErr);
-              for (const ck of chunkKeys) {
+          const BATCH_SIZE = 5;
+          for (let i = 0; i < keys.length; i += BATCH_SIZE) {
+            const batchKeys = keys.slice(i, i + BATCH_SIZE);
+            const batchResults = await Promise.all(
+              batchKeys.map(async (ck) => {
                 try {
-                  const single = await redis!.get<StudentRecord>(ck);
-                  records.push(single || null);
+                  return await redis!.get<StudentRecord>(ck);
                 } catch {
-                  records.push(null);
+                  return null;
                 }
-              }
-            }
+              })
+            );
+            records.push(...batchResults);
           }
           if (Array.isArray(records)) {
             for (let i = 0; i < records.length; i++) {
@@ -644,9 +690,19 @@ export const Storage = {
       }
     }
 
-    return Array.from(existingMap.values()).sort(
+    const finalStudents = Array.from(existingMap.values()).sort(
       (a, b) => (b.overallScore || 0) - (a.overallScore || 0)
     );
+
+    // Cache lightweight summary with 20s TTL to prevent massive repeated base64 downloads from Upstash
+    if (isRedisAvailable()) {
+      try {
+        const summaryList = finalStudents.map(summarizeStudent);
+        await redis!.set("dtu:all_students_summary", summaryList, { ex: 20 });
+      } catch {}
+    }
+
+    return finalStudents;
   },
 
   async isDeviceAssigned(
@@ -919,6 +975,7 @@ export const Storage = {
           });
         }
         await redis.sadd("dtu:all_rolls", cleanRoll);
+        await invalidateStudentsSummary();
       } catch (e) {
         console.error("Redis registerSession error:", e);
       }
@@ -958,6 +1015,7 @@ export const Storage = {
           if (student.rollNumber !== canonicalKey) {
             await redis.del(`dtu:student:${student.rollNumber}`);
           }
+          await invalidateStudentsSummary();
         } catch (e) {
           console.error("Redis updatePhoto error:", e);
         }
@@ -1076,8 +1134,8 @@ export const Storage = {
           promptText: details.promptText,
           effectiveScore: details.effectiveScore,
         });
-        if (student.allLab1Images.length > 3) {
-          student.allLab1Images = student.allLab1Images.slice(-3);
+        if (student.allLab1Images.length > 10) {
+          student.allLab1Images = student.allLab1Images.slice(-10);
         }
       }
     } else if (component === "vae") {
@@ -1145,6 +1203,7 @@ export const Storage = {
           await redis.del(`dtu:student:${cleanRoll}`);
           await redis.srem("dtu:all_rolls", cleanRoll);
         }
+        await invalidateStudentsSummary();
       } catch (e) {
         console.error("Redis recordAttempt error:", e);
       }
@@ -1209,6 +1268,7 @@ export const Storage = {
           await redis.del(`dtu:student:${cleanRoll}`);
           await redis.srem("dtu:all_rolls", cleanRoll);
         }
+        await invalidateStudentsSummary();
       } catch (e) {
         console.error("Redis resetStudentSessionForRetry error:", e);
       }
@@ -1254,6 +1314,7 @@ export const Storage = {
             await redis.del(`dtu:student:${student.rollNumber}`);
             await redis.srem("dtu:all_rolls", student.rollNumber);
           }
+          await invalidateStudentsSummary();
         } catch (e) {
           console.error("Redis flagStudent error:", e);
         }
@@ -1604,6 +1665,7 @@ export const Storage = {
         await redis.set(`dtu:student:${cleanRoll}`, cleanStudent);
         await redis.sadd("dtu:all_rolls", key);
         await redis.sadd("dtu:all_rolls", cleanRoll);
+        await invalidateStudentsSummary();
       } catch (e) {
         console.error("Redis reset student save error:", e);
       }
@@ -1675,6 +1737,7 @@ export const Storage = {
         console.error("Redis clearLocksOnly error:", e);
       }
     }
+    await invalidateStudentsSummary();
   },
 
   async clearLogsOnly(): Promise<void> {
@@ -1686,6 +1749,7 @@ export const Storage = {
         console.error("Redis clearLogsOnly error:", e);
       }
     }
+    await invalidateStudentsSummary();
   },
 
   async seedRosterStudents(): Promise<StudentRecord[]> {
@@ -1725,6 +1789,7 @@ export const Storage = {
       }
     }
 
+    await invalidateStudentsSummary();
     return defaultStudents;
   },
 
@@ -1831,6 +1896,7 @@ export const Storage = {
         }
       }
     }
+    await invalidateStudentsSummary();
   },
 
   async checkRateLimit(
@@ -1960,6 +2026,7 @@ export const Storage = {
         console.error("Redis clearAll error:", e);
       }
     }
+    await invalidateStudentsSummary();
   },
 
   sanitizeStudentForClient<T extends StudentRecord | undefined | null>(student: T, isAdmin: boolean = false): T {

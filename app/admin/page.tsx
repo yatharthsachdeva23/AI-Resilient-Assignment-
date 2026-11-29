@@ -397,13 +397,24 @@ export default function AdminDashboard() {
         const res = await fetch(`/api/admin?key=${encodeURIComponent(keyToUse)}&studentRoll=${encodeURIComponent(event.rollNumber)}&full=true`);
         const data = await res.json();
         if (data.success && data.student) {
-          const hist = (data.student.history || []).find((h: any) => h.details?.submittedImageBase64);
-          if (hist?.details?.submittedImageBase64) {
+          const allImgs: any[] = data.student.allLab1Images || [];
+          const matchedImg =
+            allImgs.find(
+              (img: any) =>
+                img.attemptNumber === event.labAttemptNumber &&
+                (img.systemAttemptNumber === undefined || img.systemAttemptNumber === event.systemAttemptNumber) &&
+                img.imageBase64
+            )?.imageBase64 ||
+            allImgs.find((img: any) => img.attemptNumber === event.labAttemptNumber && img.imageBase64)?.imageBase64 ||
+            (allImgs.length > 0 ? allImgs[allImgs.length - 1]?.imageBase64 : undefined) ||
+            data.student.lab1ImageBase64;
+
+          if (matchedImg) {
             setSelectedAiAudit((prev: any) => prev ? {
               ...prev,
               auditDetails: {
                 ...prev.auditDetails,
-                submittedImageBase64: hist.details.submittedImageBase64,
+                submittedImageBase64: matchedImg,
               }
             } : prev);
           }
@@ -2734,7 +2745,46 @@ export default function AdminDashboard() {
                                     details.isAiCanaryTriggered ||
                                     details.isAiDetected
                                   );
-                                  const imageSrc = details.submittedImageBase64 || fullAuditStudent.lab1ImageBase64;
+                                  const targetAttemptNum = details.attemptNumber || (idx + 1);
+                                  const allImages: any[] = fullAuditStudent.allLab1Images || [];
+
+                                  // Look up the exact historical image for this attempt
+                                  const matchingImg =
+                                    allImages.find(
+                                      (img: any) =>
+                                        (img.systemAttemptNumber === undefined || img.systemAttemptNumber === sysNum) &&
+                                        img.attemptNumber === targetAttemptNum &&
+                                        img.imageBase64
+                                    ) ||
+                                    allImages.find(
+                                      (img: any) => img.attemptNumber === targetAttemptNum && img.imageBase64
+                                    ) ||
+                                    (att.timestamp
+                                      ? allImages.find((img: any) => {
+                                          if (!img.timestamp || !img.imageBase64) return false;
+                                          return (
+                                            Math.abs(
+                                              new Date(img.timestamp).getTime() -
+                                                new Date(att.timestamp).getTime()
+                                            ) < 30000
+                                          );
+                                        })
+                                      : undefined) ||
+                                    allImages.filter(
+                                      (img: any) =>
+                                        (img.systemAttemptNumber === undefined ||
+                                          img.systemAttemptNumber === sysNum) &&
+                                        img.imageBase64
+                                    )[idx] ||
+                                    allImages[idx];
+
+                                  const imageSrc =
+                                    details.submittedImageBase64 ||
+                                    matchingImg?.imageBase64 ||
+                                    (ganAttempts.length === 1 ? fullAuditStudent.lab1ImageBase64 : undefined) ||
+                                    (idx === ganAttempts.length - 1 && isCurrentSys
+                                      ? fullAuditStudent.lab1ImageBase64
+                                      : undefined);
                                   return (
                                     <div
                                       key={idx}
