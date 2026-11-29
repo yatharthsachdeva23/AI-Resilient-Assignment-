@@ -369,7 +369,9 @@ export function recordRedisFailure(err: any): void {
     msg.includes("payment required") ||
     msg.includes("account suspended") ||
     msg.includes("unauthorized") ||
-    msg.includes("forbidden");
+    msg.includes("forbidden") ||
+    msg.includes("plan limit") ||
+    msg.includes("please upgrade");
 
   if (isHardQuotaOrSuspension) {
     redisCircuitOpenUntil = Date.now() + 60_000;

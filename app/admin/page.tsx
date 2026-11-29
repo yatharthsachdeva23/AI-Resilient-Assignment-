@@ -608,9 +608,16 @@ export default function AdminDashboard() {
                     <span>Redis: Online</span>
                   </div>
                 ) : redisInfo.isCircuitOpen ? (
-                  <div className="flex items-center gap-1.5 px-2 sm:px-2.5 py-1 bg-purple-950/80 border border-purple-800 text-[10px] sm:text-[11px] font-mono text-purple-300 rounded-lg">
+                  <div
+                    className="flex items-center gap-1.5 px-2 sm:px-2.5 py-1 bg-purple-950/80 border border-purple-800 text-[10px] sm:text-[11px] font-mono text-purple-300 rounded-lg cursor-help"
+                    title={redisInfo.lastError || "Redis connection cooling down due to API quota"}
+                  >
                     <RefreshCw className="w-3 h-3 sm:w-3.5 sm:h-3.5 text-purple-400 shrink-0 animate-spin" />
-                    <span>Redis: Reconnecting{redisInfo.circuitRemainingSeconds ? ` (${redisInfo.circuitRemainingSeconds}s)` : ""}</span>
+                    <span>
+                      {redisInfo.lastError?.includes("plan limit")
+                        ? "Upstash: Plan Limit Reached"
+                        : `Redis: Reconnecting${redisInfo.circuitRemainingSeconds ? ` (${redisInfo.circuitRemainingSeconds}s)` : ""}`}
+                    </span>
                   </div>
                 ) : (
                   <div className="flex items-center gap-1.5 px-2 sm:px-2.5 py-1 bg-amber-950/80 border border-amber-800 text-[10px] sm:text-[11px] font-mono text-amber-300 rounded-lg">
@@ -716,6 +723,29 @@ export default function AdminDashboard() {
         ) : (
           /* Live Dashboard */
           <div className="space-y-6">
+            {/* Upstash Plan Limit Banner - Shown if Upstash free tier daily commands limit is reached */}
+            {redisInfo && redisInfo.lastError && redisInfo.lastError.includes("plan limit") && (
+              <div className="bg-red-950/80 border border-red-500/80 p-4 rounded-2xl flex flex-wrap items-center justify-between gap-3 text-xs font-mono text-red-200 shadow-xl">
+                <div className="flex items-center gap-2.5">
+                  <AlertTriangle className="w-5 h-5 text-red-400 shrink-0" />
+                  <div>
+                    <strong className="text-red-300 block">Upstash Redis Free Tier Daily Limit Reached (10,000 Commands)</strong>
+                    <span className="text-slate-300">
+                      Upstash has temporarily capped this database for today. To unblock immediately with 0 data loss, go to console.upstash.com &rarr; click Upgrade (or switch to Pay-As-You-Go / Auto-Upgrade).
+                    </span>
+                  </div>
+                </div>
+                <a
+                  href="https://console.upstash.com"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="bg-red-800 hover:bg-red-700 border border-red-600 text-white px-3.5 py-1.5 rounded-lg text-[11px] font-bold transition shadow"
+                >
+                  Upgrade in Upstash Console &rarr;
+                </a>
+              </div>
+            )}
+
             {/* Redis Missing Env Config Banner - Only shown if credentials are not configured at all */}
             {redisInfo && !redisInfo.isConfigured && (
               <div className="bg-amber-950/70 border border-amber-500/80 p-4 rounded-2xl flex flex-wrap items-center justify-between gap-3 text-xs font-mono text-amber-200 shadow-xl">
