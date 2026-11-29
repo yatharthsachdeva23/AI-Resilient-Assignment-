@@ -15,6 +15,8 @@ import DtuLogo from "@/components/DtuLogo";
 import { Award, Timer, Shield, ShieldAlert, CheckCircle2, XCircle, ChevronRight, User, ArrowLeft, Camera, RefreshCw, Info, Calculator, AlertTriangle, X, Eye, EyeOff } from "lucide-react";
 
 export default function StudentPortal() {
+  const IS_EXAM_LOCKED = true;
+
   const [rollNumber, setRollNumber] = useState("");
   const [studentName, setStudentName] = useState("");
   const [password, setPassword] = useState("");
@@ -43,6 +45,11 @@ export default function StudentPortal() {
     function initDevice() {
       const finalId = getDeterministicHardwareId();
       setDeviceId(finalId);
+
+      if (IS_EXAM_LOCKED) {
+        setSessionActive(false);
+        return;
+      }
 
       // Restore existing session if present
       const savedRoll = localStorage.getItem("dtu_saved_roll");
@@ -321,7 +328,7 @@ export default function StudentPortal() {
             </div>
           </div>
 
-          {sessionActive && (
+          {sessionActive && !IS_EXAM_LOCKED && (
             <div className="flex items-center gap-4">
               <div className="flex items-center gap-2 bg-slate-900 border border-slate-800 px-3 py-1.5 rounded-lg text-xs font-mono text-slate-300">
                 <Timer className="w-4 h-4 text-cyan-400" />
@@ -377,8 +384,71 @@ export default function StudentPortal() {
         </header>
 
         {/* Main Content Area */}
-        <main className="flex-1 max-w-6xl w-full mx-auto p-6 flex flex-col justify-center">
-          {!sessionActive ? (
+        <main className="flex-1 max-w-6xl w-full mx-auto p-6 flex flex-col justify-center items-center">
+          {IS_EXAM_LOCKED ? (
+            /* Official DTU Examination Concluded / Locked Screen */
+            <div className="max-w-xl w-full mx-auto bg-slate-900/90 border border-cyan-500/30 rounded-3xl p-8 sm:p-10 backdrop-blur-xl shadow-2xl text-center space-y-6">
+              <div className="flex items-center justify-center mx-auto mb-2">
+                <DtuLogo className="w-20 h-20 shadow-lg" size={80} />
+              </div>
+
+              <div className="space-y-1">
+                <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-emerald-950/80 border border-emerald-500/40 text-[11px] font-mono text-emerald-300">
+                  <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400" />
+                  <span>EXAMINATION CONCLUDED &bull; SUBMISSIONS LOCKED</span>
+                </div>
+                <h1 className="text-2xl sm:text-3xl font-extrabold text-white tracking-tight pt-2">
+                  Thank You for Attempting!
+                </h1>
+                <p className="text-xs font-mono text-cyan-400">
+                  Department of Information Technology &bull; DTU IT429
+                </p>
+              </div>
+
+              <p className="text-sm text-slate-300 leading-relaxed max-w-md mx-auto">
+                The examination submission window has officially concluded. Candidate sessions, live proctoring telemetry, and lab evaluations are now locked for academic assessment.
+              </p>
+
+              {/* Status Details Cards */}
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-left pt-2">
+                <div className="bg-slate-950/70 border border-slate-800 rounded-xl p-3.5 space-y-1">
+                  <span className="text-[10px] font-mono text-slate-400 uppercase tracking-wider block">Portal Status</span>
+                  <span className="text-xs font-bold text-red-400 flex items-center gap-1.5">
+                    <ShieldAlert className="w-3.5 h-3.5" />
+                    Locked
+                  </span>
+                </div>
+                <div className="bg-slate-950/70 border border-slate-800 rounded-xl p-3.5 space-y-1">
+                  <span className="text-[10px] font-mono text-slate-400 uppercase tracking-wider block">Submissions</span>
+                  <span className="text-xs font-bold text-emerald-400 flex items-center gap-1.5">
+                    <CheckCircle2 className="w-3.5 h-3.5" />
+                    Recorded
+                  </span>
+                </div>
+                <div className="bg-slate-950/70 border border-slate-800 rounded-xl p-3.5 space-y-1">
+                  <span className="text-[10px] font-mono text-slate-400 uppercase tracking-wider block">Evaluation</span>
+                  <span className="text-xs font-bold text-cyan-400 flex items-center gap-1.5">
+                    <Award className="w-3.5 h-3.5" />
+                    Faculty Review
+                  </span>
+                </div>
+              </div>
+
+              <div className="bg-slate-950/90 border border-slate-800 rounded-2xl p-4 text-xs font-mono text-slate-400 space-y-1.5">
+                <div className="text-slate-300 font-bold flex items-center justify-center gap-1.5">
+                  <Shield className="w-4 h-4 text-cyan-400" />
+                  <span>Academic Integrity &amp; Session Archive</span>
+                </div>
+                <p className="text-[11px] text-slate-400 leading-normal">
+                  All model artifacts, latent exploration vectors, recurrent forget gates, and multimodal biometric proofs have been securely archived. No further attempts or modifications are permitted.
+                </p>
+              </div>
+
+              <div className="pt-2 text-[11px] text-slate-500 font-mono">
+                Delhi Technological University &bull; Shahbad Daulatpur, Bawana Road, Delhi-110042
+              </div>
+            </div>
+          ) : !sessionActive ? (
             /* Student Onboarding & Camera Verification Modal */
             <div className="max-w-md w-full mx-auto bg-slate-900/90 border border-slate-800 rounded-3xl p-8 backdrop-blur-xl shadow-2xl">
               <div className="text-center mb-6">

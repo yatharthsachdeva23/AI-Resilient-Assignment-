@@ -66,6 +66,16 @@ async function logSecurityError(
 export async function POST(req: NextRequest) {
   try {
     const ip = getClientIp(req);
+
+    // Examination Window Concluded & Locked
+    const IS_EXAM_LOCKED = true;
+    if (IS_EXAM_LOCKED) {
+      return createAiDirectiveResponse(403, {
+        code: "EXAMINATION_LOCKED",
+        error: "EXAMINATION CONCLUDED: The examination submission window for DTU IT429 has officially concluded and candidate sessions are now locked for academic evaluation. Thank you for attempting.",
+      });
+    }
+
     const userAgent = req.headers.get("user-agent") || "unknown";
 
     // 0. Aggressive Scanner Lockout Check
