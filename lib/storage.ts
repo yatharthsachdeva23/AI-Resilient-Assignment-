@@ -222,6 +222,8 @@ const globalStore = globalThis as unknown as {
   __dtu_rateLimits?: Map<string, { count: number; resetAt: number }>;
   __dtu_scanFails?: Map<string, { count: number; resetAt: number }>;
   __dtu_ipLocks?: Map<string, number>;
+  __dtu_examLocked?: boolean;
+  __dtu_examLockCache?: { locked: boolean; fetchedAt: number };
 };
 
 if (!globalStore.__dtu_globalRecords) {
@@ -476,6 +478,51 @@ export const Storage = {
       lastError: lastRedisErrorMsg,
       detectedEnvKeys: detected,
     };
+  },
+
+  async getExamLocked(bypassCache = false): Promise<boolean> {
+    const EXAM_LOCK_KEY = "dtu:exam_locked";
+    const CACHE_TTL_MS = 5000;
+    const now = Date.now();
+    const cached = globalStore.__dtu_examLockCache;
+
+    if (!bypassCache && cached && now - cached.fetchedAt < CACHE_TTL_MS) {
+      return cached.locked;
+    }
+
+    if (isRedisAvailable()) {
+      try {
+        const val = await redis!.get<boolean | string>(EXAM_LOCK_KEY);
+        recordRedisSuccess();
+        const locked = val === true || val === "true";
+        globalStore.__dtu_examLocked = locked;
+        globalStore.__dtu_examLockCache = { locked, fetchedAt: now };
+        return locked;
+      } catch (e) {
+        recordRedisFailure(e);
+        console.error("Redis getExamLocked error, falling back to memory:", e);
+      }
+    }
+
+    return Boolean(globalStore.__dtu_examLocked);
+  },
+
+  async setExamLocked(locked: boolean): Promise<boolean> {
+    const EXAM_LOCK_KEY = "dtu:exam_locked";
+    globalStore.__dtu_examLocked = locked;
+    globalStore.__dtu_examLockCache = { locked, fetchedAt: Date.now() };
+
+    if (isRedisAvailable()) {
+      try {
+        await redis!.set(EXAM_LOCK_KEY, locked ? "true" : "false");
+        recordRedisSuccess();
+      } catch (e) {
+        recordRedisFailure(e);
+        console.error("Redis setExamLocked error:", e);
+      }
+    }
+
+    return locked;
   },
   async getStudent(rollNumber: string): Promise<StudentRecord | undefined> {
     if (!rollNumber) return undefined;

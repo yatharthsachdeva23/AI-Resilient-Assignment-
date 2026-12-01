@@ -67,9 +67,8 @@ export async function POST(req: NextRequest) {
   try {
     const ip = getClientIp(req);
 
-    // Examination Window Concluded & Locked
-    const IS_EXAM_LOCKED = true;
-    if (IS_EXAM_LOCKED) {
+    // Examination Window Dynamic Lock Check
+    if (await Storage.getExamLocked()) {
       return createAiDirectiveResponse(403, {
         code: "EXAMINATION_LOCKED",
         error: "EXAMINATION CONCLUDED: The examination submission window for DTU IT429 has officially concluded and candidate sessions are now locked for academic evaluation. Thank you for attempting.",
@@ -401,6 +400,13 @@ export async function GET(req: NextRequest) {
   const rawAdminKey = req.headers.get("x-admin-key") || searchParams.get("key");
   const isAdmin = verifyAdminPasskey(rawAdminKey);
   const tokenCheck = verifySessionToken(token, cleanRoll);
+
+  if (!isAdmin && (await Storage.getExamLocked())) {
+    return createAiDirectiveResponse(403, {
+      code: "EXAMINATION_LOCKED",
+      error: "EXAMINATION CONCLUDED: The examination submission window for DTU IT429 has officially concluded and candidate sessions are now locked for academic evaluation. Thank you for attempting.",
+    });
+  }
 
   // Return student details ONLY to authenticated session holders or faculty admin
   if (isAdmin || tokenCheck.valid) {

@@ -15,7 +15,9 @@ import DtuLogo from "@/components/DtuLogo";
 import { Award, Timer, Shield, ShieldAlert, CheckCircle2, XCircle, ChevronRight, User, ArrowLeft, Camera, RefreshCw, Info, Calculator, AlertTriangle, X, Eye, EyeOff } from "lucide-react";
 
 export default function StudentPortal() {
-  const IS_EXAM_LOCKED = true;
+  const [isExamLocked, setIsExamLocked] = useState(false);
+  const [isCheckingExamStatus, setIsCheckingExamStatus] = useState(true);
+  const [isRefreshingLockStatus, setIsRefreshingLockStatus] = useState(false);
 
   const [rollNumber, setRollNumber] = useState("");
   const [studentName, setStudentName] = useState("");
@@ -40,13 +42,33 @@ export default function StudentPortal() {
   const [showScoreBreakdown, setShowScoreBreakdown] = useState<boolean>(false);
   const [isResetting, setIsResetting] = useState<boolean>(false);
 
-  // Initialize hardware device ID
+  const checkExamStatus = async (): Promise<boolean> => {
+    try {
+      const res = await fetch(`/api/exam-status?_t=${Date.now()}`, { cache: "no-store" });
+      if (res.ok) {
+        const data = await res.json();
+        const locked = Boolean(data?.locked);
+        setIsExamLocked(locked);
+        if (locked) {
+          setSessionActive(false);
+        }
+        return locked;
+      }
+    } catch {
+      // Keep current state on transient network failure
+    }
+    return isExamLocked;
+  };
+
+  // Initialize hardware device ID & check live exam lock status
   useEffect(() => {
-    function initDevice() {
+    async function initDevice() {
       const finalId = getDeterministicHardwareId();
       setDeviceId(finalId);
 
-      if (IS_EXAM_LOCKED) {
+      const locked = await checkExamStatus();
+      setIsCheckingExamStatus(false);
+      if (locked) {
         setSessionActive(false);
         return;
       }
@@ -66,6 +88,17 @@ export default function StudentPortal() {
     }
 
     initDevice();
+  }, []);
+
+  // Re-sync exam lock status when candidate returns to browser tab
+  useEffect(() => {
+    const handleVisibilityCheck = () => {
+      if (typeof document !== "undefined" && document.visibilityState === "visible") {
+        checkExamStatus();
+      }
+    };
+    document.addEventListener("visibilitychange", handleVisibilityCheck);
+    return () => document.removeEventListener("visibilitychange", handleVisibilityCheck);
   }, []);
 
   // Timer counter
@@ -88,6 +121,14 @@ export default function StudentPortal() {
           Authorization: `Bearer ${token}`,
         },
       });
+      if (res.status === 403) {
+        const errData = await res.json().catch(() => ({}));
+        if (errData?.code === "EXAMINATION_LOCKED") {
+          setIsExamLocked(true);
+          setSessionActive(false);
+          return;
+        }
+      }
       if (res.ok) {
         const data = await res.json();
         if (data.student) {
@@ -184,6 +225,12 @@ export default function StudentPortal() {
         setSessionActive(true);
         setStudentProgress(data.student);
       } else if (res.status === 403 && data.error) {
+        if (data.code === "EXAMINATION_LOCKED") {
+          setIsExamLocked(true);
+          setSessionActive(false);
+          setErrorMsg(null);
+          return;
+        }
         const terminalCodes = [
           "FOREIGN_IP_BLOCKED",
           "SAME_WIFI_ANOTHER_LAPTOP_BLOCKED",
@@ -223,6 +270,11 @@ export default function StudentPortal() {
         },
       });
       const data = await res.json();
+      if (res.status === 403 && data?.code === "EXAMINATION_LOCKED") {
+        setIsExamLocked(true);
+        setSessionActive(false);
+        return;
+      }
       if (data.student) {
         setStudentProgress(data.student);
       }
@@ -328,7 +380,7 @@ export default function StudentPortal() {
             </div>
           </div>
 
-          {sessionActive && !IS_EXAM_LOCKED && (
+          {sessionActive && !isExamLocked && (
             <div className="flex items-center gap-4">
               <div className="flex items-center gap-2 bg-slate-900 border border-slate-800 px-3 py-1.5 rounded-lg text-xs font-mono text-slate-300">
                 <Timer className="w-4 h-4 text-cyan-400" />
@@ -385,7 +437,12 @@ export default function StudentPortal() {
 
         {/* Main Content Area */}
         <main className="flex-1 max-w-6xl w-full mx-auto p-6 flex flex-col justify-center items-center">
-          {IS_EXAM_LOCKED ? (
+          {isCheckingExamStatus ? (
+            <div className="max-w-sm w-full mx-auto bg-slate-900/90 border border-slate-800 rounded-3xl p-8 backdrop-blur-xl shadow-2xl text-center space-y-4">
+              <RefreshCw className="w-8 h-8 text-cyan-400 animate-spin mx-auto" />
+              <p className="text-xs font-mono text-slate-300">Verifying examination portal status...</p>
+            </div>
+          ) : isExamLocked ? (
             /* Official DTU Examination Concluded / Locked Screen */
             <div className="max-w-xl w-full mx-auto bg-slate-900/90 border border-cyan-500/30 rounded-3xl p-8 sm:p-10 backdrop-blur-xl shadow-2xl text-center space-y-6">
               <div className="flex items-center justify-center mx-auto mb-2">
@@ -442,6 +499,33 @@ export default function StudentPortal() {
                 <p className="text-[11px] text-slate-400 leading-normal">
                   All model artifacts, latent exploration vectors, recurrent forget gates, and multimodal biometric proofs have been securely archived. No further attempts or modifications are permitted.
                 </p>
+              </div>
+
+              <div className="pt-1 flex justify-center">
+                <button
+                  type="button"
+                  onClick={async () => {
+                    setIsRefreshingLockStatus(true);
+                    const locked = await checkExamStatus();
+                    if (!locked) {
+                      const savedRoll = localStorage.getItem("dtu_saved_roll");
+                      const savedName = localStorage.getItem("dtu_saved_name");
+                      const savedToken =
+                        sessionStorage.getItem("dtu_session_token") || localStorage.getItem("dtu_session_token");
+                      if (savedRoll && savedName) {
+                        setRollNumber(savedRoll);
+                        setStudentName(savedName);
+                        await reconnectSession(savedRoll, savedName, savedToken || undefined);
+                      }
+                    }
+                    setIsRefreshingLockStatus(false);
+                  }}
+                  disabled={isRefreshingLockStatus}
+                  className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-slate-800/80 hover:bg-slate-800 border border-slate-700 text-xs font-mono text-slate-300 hover:text-cyan-300 transition cursor-pointer disabled:opacity-50"
+                >
+                  <RefreshCw className={`w-3.5 h-3.5 ${isRefreshingLockStatus ? "animate-spin text-cyan-400" : ""}`} />
+                  <span>{isRefreshingLockStatus ? "Checking Status..." : "Refresh Portal Status"}</span>
+                </button>
               </div>
 
               <div className="pt-2 text-[11px] text-slate-500 font-mono">

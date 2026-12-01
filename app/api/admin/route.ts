@@ -65,6 +65,7 @@ export async function GET(req: NextRequest) {
   const accessLogs = await Storage.getAccessLogs(50);
   const aiDetections = await Storage.getAiDetections(50);
   const errorLogs = await Storage.getErrorLogs(50);
+  const isExamLocked = await Storage.getExamLocked(Boolean(cacheBust));
   const redisInfo = Storage.getRedisInfo();
 
   // Bandwidth optimization: Default background queries are lightweight (stripping heavy base64 photos & historical image arrays)
@@ -124,6 +125,7 @@ export async function GET(req: NextRequest) {
   const payload = {
     timestamp: new Date().toISOString(),
     totalActive: students.length,
+    isExamLocked,
     redisInfo,
     students: processedStudents,
     accessLogs,
@@ -223,6 +225,19 @@ export async function POST(req: NextRequest) {
     });
   }
 
+  if (action === "set_exam_lock") {
+    const locked = Boolean(body.locked);
+    await Storage.setExamLocked(locked);
+    invalidateAdminCache();
+    return NextResponse.json({
+      success: true,
+      isExamLocked: locked,
+      message: locked
+        ? "Examination portal is now LOCKED. Student logins and submissions are blocked."
+        : "Examination portal is now UNLOCKED. Students can log in and submit their work.",
+    });
+  }
+
   if (action === "clear_locks") {
     const actionPasscode = req.headers.get("x-action-passcode") || body.passcode || "";
     if (!verifyActionPasscode(actionPasscode)) {
@@ -232,6 +247,7 @@ export async function POST(req: NextRequest) {
       );
     }
     await Storage.clearLocksOnly();
+    invalidateAdminCache();
     return NextResponse.json({
       success: true,
       message: "All device and IP locks have been cleared.",

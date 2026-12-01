@@ -13,6 +13,7 @@ import {
   CheckCircle2,
   XCircle,
   Trash2,
+  Lock,
   Unlock,
   Activity,
   LogIn,
@@ -64,6 +65,8 @@ export default function AdminDashboard() {
   const [isRefreshing, setIsRefreshing] = useState(false);
   const [isResetting, setIsResetting] = useState(false);
   const [isClearingLocks, setIsClearingLocks] = useState(false);
+  const [isExamLocked, setIsExamLocked] = useState(false);
+  const [isTogglingExamLock, setIsTogglingExamLock] = useState(false);
   const [authError, setAuthError] = useState<string | null>(null);
   const [zoomedPhoto, setZoomedPhoto] = useState<{ url: string; title: string } | null>(null);
 
@@ -163,6 +166,9 @@ export default function AdminDashboard() {
         if (data.redisInfo) {
           setRedisInfo(data.redisInfo);
         }
+        if (typeof data.isExamLocked === "boolean") {
+          setIsExamLocked(data.isExamLocked);
+        }
         setLastUpdated(new Date().toLocaleTimeString());
         setAuthError(null);
       } else {
@@ -192,6 +198,49 @@ export default function AdminDashboard() {
     setStudents([]);
     setAccessLogs([]);
     setAuthError(null);
+  };
+
+  const handleToggleExamLock = async () => {
+    const nextLocked = !isExamLocked;
+    const confirmMsg = nextLocked
+      ? "LOCK EXAMINATION PORTAL?\n\nStudents will immediately see the 'Thank You for Attempting' locked screen and all logins/submissions will be blocked."
+      : "UNLOCK / REOPEN EXAMINATION PORTAL?\n\nStudents will be able to log in, resume sessions, and submit labs again.";
+    if (!window.confirm(confirmMsg)) {
+      return;
+    }
+
+    const keyToUse = (
+      passkey ||
+      (typeof window !== "undefined" ? sessionStorage.getItem("dtu_admin_passkey") : "") ||
+      ""
+    ).trim();
+
+    setIsTogglingExamLock(true);
+    try {
+      const res = await fetch("/api/admin", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "x-admin-key": keyToUse,
+        },
+        body: JSON.stringify({
+          key: keyToUse,
+          action: "set_exam_lock",
+          locked: nextLocked,
+        }),
+      });
+      const data = await res.json();
+      if (res.ok && data.success) {
+        setIsExamLocked(Boolean(data.isExamLocked));
+        await fetchStudents(keyToUse, true, true);
+      } else {
+        alert(data.error || "Failed to update examination lock state.");
+      }
+    } catch {
+      alert("Network error while updating examination lock state.");
+    } finally {
+      setIsTogglingExamLock(false);
+    }
   };
 
   const handleClearLocks = async () => {
@@ -640,6 +689,43 @@ export default function AdminDashboard() {
               >
                 <RefreshCw className={`w-3 h-3 sm:w-3.5 sm:h-3.5 ${isRefreshing ? "animate-spin text-purple-400" : ""}`} />
                 <span className="hidden sm:inline">Refresh</span>
+              </button>
+
+              <button
+                onClick={handleToggleExamLock}
+                disabled={isTogglingExamLock || isResetting}
+                role="switch"
+                aria-checked={!isExamLocked}
+                className={`px-2.5 sm:px-3 py-1 sm:py-1.5 border text-[11px] sm:text-xs font-mono rounded-lg flex items-center gap-1.5 sm:gap-2 transition cursor-pointer shadow-sm disabled:opacity-50 ${
+                  isExamLocked
+                    ? "bg-red-950/70 hover:bg-emerald-950/70 border-red-700/80 hover:border-emerald-700/80 text-red-300 hover:text-emerald-300"
+                    : "bg-emerald-950/70 hover:bg-red-950/70 border-emerald-700/80 hover:border-red-700/80 text-emerald-300 hover:text-red-300"
+                }`}
+                title={
+                  isExamLocked
+                    ? "Test is currently LOCKED. Click to unlock/reopen student portal."
+                    : "Test is currently OPEN. Click to lock student portal."
+                }
+              >
+                {isExamLocked ? (
+                  <Lock className={`w-3 h-3 sm:w-3.5 sm:h-3.5 text-red-400 ${isTogglingExamLock ? "animate-pulse" : ""}`} />
+                ) : (
+                  <Unlock className={`w-3 h-3 sm:w-3.5 sm:h-3.5 text-emerald-400 ${isTogglingExamLock ? "animate-pulse" : ""}`} />
+                )}
+                <span>
+                  {isTogglingExamLock
+                    ? "Updating..."
+                    : isExamLocked
+                    ? "Test: Locked"
+                    : "Test: Open"}
+                </span>
+                <span
+                  className={`w-7 h-4 rounded-full p-0.5 flex items-center transition-colors ${
+                    isExamLocked ? "bg-red-900/90 justify-start" : "bg-emerald-600/90 justify-end"
+                  }`}
+                >
+                  <span className="w-3 h-3 rounded-full bg-white shadow" />
+                </span>
               </button>
 
               <button
