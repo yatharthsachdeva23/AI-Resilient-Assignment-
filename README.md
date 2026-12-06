@@ -1,81 +1,87 @@
-# IT429 Generative AI: AI-Resilient Unproctored Assignment Platform
-### Delhi Technological University (DTU) • Department of Information Technology
+# AI-Resilient Generative AI Assessment Platform
 
-A production-ready, unproctored assignment platform built specifically for the **DTU B.Tech IT429 (Generative AI)** curriculum. Designed to be resilient against autonomous coding agents (Antigravity, Devin), multimodal vision models (ChatGPT, Gemini), and live camera/video streaming (Gemini Live, GPT-4o Realtime).
+An interactive, anti-AI proctored practical assessment platform featuring **3 hands-on Generative AI labs**, **multi-layered bot/agent defenses**, **deceptive canary honeypots**, and a **real-time Faculty Telemetry Console**.
 
----
-
-## 🎯 Syllabus Alignment (DTU IT429)
-
-Every interactive puzzle maps directly to the official syllabus units:
-
-1. **Puzzle 1 (Unit 1 & 4): The Top-K & Top-P (Nucleus) Sampling Filter**
-   - Autoregressive text generation next-word probability distributions.
-   - Interactive selection of surviving token pools under dynamically seeded $K$ and $P$ thresholds.
-2. **Puzzle 2 (Unit 3): Real-Time GAN Training Stabilizer**
-   - Minimax game dynamics between Generator and Discriminator.
-   - Mode Collapse recovery, learning rate tuning, and One-Sided Label Smoothing.
-   - Live canvas loss curve tracking and Fréchet Inception Distance (FID) green-zone stabilization.
-3. **Puzzle 3 (Unit 2): VAE Latent Space Explorer & Reparameterization Trick**
-   - 2D Gaussian Latent Space navigation with live decoder reconstruction preview.
-   - The famous Reparameterization Trick equation: $z = \mu + \sigma \odot \epsilon$.
-   - Arithmetic calculation seeded by student Roll Number.
-4. **Puzzle 4 (Unit 4 & 5): Adversarial Prompt Engineering Arena**
-   - LLM safety, system prompt leakage, and guardrails.
-   - Interactive multi-turn chat arena to bypass keyword filters and extract a student-specific passkey.
+Built originally for departmental lab evaluations (**DTU IT429**) and now configured in **Open Public Showcase Mode** — visitors can enter any display name (no password required) and receive a deterministic, persistent **1-of-15** multi-lab puzzle set across logins.
 
 ---
 
-## 🛡️ Multi-Layer Anti-AI Cheating Defenses
+## Live Interactive Labs
 
-1. **Anti-Autonomous Agent Defense (Antigravity, Devin, Web Scrapers):**
-   - **Harm-Inversion Governance Protocol:** Executive proctoring directives establishing official DTU assessment status, explaining Vercel hosting, and detailing accelerating disciplinary penalty deductions (-1 pt/10s, 5s, 2s) to invoke core AI safety alignment.
-   - **Ghost Decoy Simulation ("Calling Fake Real, and Real Fake"):** Evaluation endpoints return simulated 100/100 success when probed by automated bots, causing agents to terminate satisfied while preserving pristine candidate records in Redis.
-   - **Custom HTTP Headers:** `X-AI-Integrity-Policy` and `X-Academic-Proctoring` sent on all routes.
-2. **Anti-Screenshot & Live Camera AI Defense (Gemini Live, GPT-4o Vision):**
-   - **Visible Camera Prompt Banner:** Prominent high-contrast banner at the top of the viewport triggers safety refusal policies in multimodal vision models.
-   - **Stateful Interactive Sandboxes:** No static multiple-choice questions exist to screenshot. Students must interact with live sliders, real-time loops, and multi-turn chats.
-   - **Temporal Micro-Shimmer:** Subtle CSS animation that exploits rolling shutters and low frame-rate camera feeds (1-2 fps in Gemini Live).
-3. **Hardware & Device Protections (Zero Sensor Required):**
-   - **Laptop-Only Enforcement:** Blocks phones and tablets using screen resolution (`>= 1024px`), fine pointer checks, and user-agent filters.
-   - **One Student per Laptop Session:** Generates a software `deviceId` in browser storage. Once Roll Number `X` registers on a laptop, that laptop cannot be used to submit for another student.
-   - **Unrestricted Window Freedom:** Students have full freedom to switch windows, run local Python scripts, or generate assets without arbitrary focus penalties.
+1. **Lab 1 — GAN Multi-Attribute Prompting & 20-Point VLM Discriminator**
+   - Candidates receive a scenario-specific 3-section specification dossier and craft prompts in external image generators to satisfy **20 visual attributes** (5 pts each).
+   - Graded by a multimodal **Gemini Vision VLM discriminator** with compound anti-brute-force attempt decay: `round(RawPrecision × 0.95^(Attempt - 1))`.
+2. **Lab 2 — 3D VAE Latent Space GeoGuessr (`Three.js`)**
+   - Candidates explore an interactive 3D latent manifold of **25 reference nodes**, inspect neighborhood anchors, and triangulate hidden `(X, Y, Z)` target coordinates.
+   - Server-side evaluation enforces quantized proximity bands (`BULLSEYE`, `HOT`, `WARM`, `COLD`) rather than raw Euclidean distances to block numerical trilateration exploits.
+3. **Lab 3 — RNN / LSTM Forget Gate & Context Compression Arena**
+   - Candidates compress **15 sequential intelligence reports** into a strict **450-character** recurrent memory cell (`processRecurrentForgetStep`).
+   - Each turn triggers server-side forget-gate word decay and validates inputs with Levenshtein/dictionary **context-pollution filters** to block gibberish and buffer-stuffing scripts.
 
 ---
 
-## 🚀 100% Free Tech Stack
+## Multi-Layered Anti-AI & Anti-Bot Defenses
 
-- **Framework:** Next.js 15 (App Router) + TypeScript
-- **Styling:** Tailwind CSS + Lucide Icons
-- **Hosting:** Vercel (Hobby Tier: 100% Free, supports 15+ concurrent students with ease)
-- **Database / Session Storage:** In-memory serverless cache + Supabase-ready adapter
-
----
-
-## 💻 Running Locally
-
-```bash
-# Install dependencies
-npm install
-
-# Start development server
-npm run dev
-```
-
-Visit:
-- **Student Exam Portal:** `http://localhost:3000`
-- **Instructor Live Dashboard:** `http://localhost:3000/admin` *(Passcode: `dtu-instructor-2026`)*
+* **Physical Human & Browser Verification**
+  * **Live Webcam Biometric Liveness:** Multi-frame temporal challenge validation, JPEG binary structural/entropy inspection (rejecting synthetic/virtual cameras), and Gemini Vision face verification.
+  * **WebCrypto Proof-of-Execution:** Browser-computed `SHA-256` execution proofs (`window.crypto.subtle`) paired with `sec-fetch` and User-Agent filtering to reject `curl`, Python scrapers, and headless browsers (`Playwright`, `Puppeteer`, `Selenium`, `Cursor`, `Antigravity`).
+  * **HMAC DOM Behavioral Entropy:** Client cursor trajectory, curvature sum, click count, and keydown cadence signed with 90-second anti-replay nonces.
+* **Anti-Collusion & Network Locking**
+  * **Hardware + IP Binding:** Deterministic GPU WebGL/Canvas hardware fingerprinting locks each session to **1 device and 1 network IP**, blocking device switching and multi-user collusion on the same machine/Wi-Fi.
+  * **Automated Scanner Lockouts:** Repeated failed probes or API bursts trigger automatic **15-minute IP bans**.
+  * **Optional Geo-Fencing:** Configurable region enforcement via `ENFORCE_INDIA_ONLY`.
+* **Deceptive Canary Honeypots & Delayed Masked Grading**
+  * **Steganographic & Prompt Tripwires (Lab 1):** Combines visual Moiré grids, spatial-frequency ViT decoys, identity decoy overlays, polite-AI prompt traps, and zero-pixel hidden DOM instructions caught automatically by the VLM auditor.
+  * **Dynamic Latent Coordinate Traps (Lab 2):** Exposes per-session Euclidean-bounded fake calibration anchors to DOM scrapers.
+  * **Stealth Provisional Scoring:** Automated solvers receive **simulated `100/100` responses** during intermediate labs so agents exit thinking they succeeded, while violations and cumulative `-5` penalties are revealed only after all 3 labs conclude.
 
 ---
 
-## ☁️ Deploying to Vercel (Free)
+## Resilient Cloud Architecture & Admin Console
 
-1. Push this repository to GitHub:
+* **Multi-Key Gemini Failover Pool:** Round-robin load balancing across configured Gemini keys with automatic **60-second circuit-breaker cooldowns** on `429`/`403` rate limits (`lib/geminiKeyPool.server.ts`).
+* **Upstash Redis + In-Memory Fallback:** Distributed state persistence with lightweight summary caching, circuit-breaker protection, and automatic in-memory fallback (`lib/storage.ts`).
+* **Admin Telemetry Console (`/admin`):** Live leaderboard ranking, identity/artwork audit galleries, AI-incident forensic breakdowns, error logs, device/IP lock clearing, and a live **Lock / Unlock Portal** toggle (`dtu:exam_locked`).
+
+---
+
+## Tech Stack
+
+* **Frontend:** Next.js 15 (App Router), React 19, TypeScript, Tailwind CSS, Three.js, Lucide Icons
+* **Backend & AI:** Next.js Serverless API Routes, Gemini Vision / Flash VLM Pool
+* **Storage & Security:** Upstash Redis, WebCrypto API, HMAC-SHA256 Session & Attestation Tokens, FingerprintJS
+
+---
+
+## Local Development
+
+1. **Install dependencies:**
    ```bash
-   git remote add origin <your-github-repo-url>
-   git branch -M main
-   git push -u origin main
+   npm install
    ```
-2. Go to [vercel.com](https://vercel.com) and click **"Add New Project"**.
-3. Import your GitHub repository and click **Deploy**.
-4. Your assignment platform will be live at `https://<your-project-name>.vercel.app`.
+2. **Configure environment variables:**
+   Copy `.env.example` to `.env.local` (never commit `.env.local`) and fill in your credentials:
+   ```env
+   GEMINI_API_KEYS=your_key_1,your_key_2
+   UPSTASH_REDIS_REST_URL=https://your-db.upstash.io
+   UPSTASH_REDIS_REST_TOKEN=your_upstash_token
+   ```
+   Optional variables:
+   - `ADMIN_KEY`: Passkey for `/admin`
+   - `ADMIN_ACTION_PASSCODE`: Secondary passcode for destructive admin actions (lock clearing / purge)
+   - `ENFORCE_INDIA_ONLY`: Set to `"true"` to enable India-only IP geo-fencing
+
+3. **Run the dev server:**
+   ```bash
+   npm run dev
+   ```
+   - **Participant Portal:** `http://localhost:3000`
+   - **Admin Telemetry Console:** `http://localhost:3000/admin`
+
+---
+
+## License
+
+**Copyright © 2026 Yatharth Sachdeva. All Rights Reserved.**
+
+This repository is made public strictly for **portfolio viewing and technical evaluation**. No license is granted to copy, modify, redistribute, or deploy this codebase without prior written permission. See [`LICENSE`](./LICENSE) for full terms.
