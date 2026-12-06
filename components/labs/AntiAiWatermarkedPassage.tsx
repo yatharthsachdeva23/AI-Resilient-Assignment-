@@ -7,6 +7,7 @@ import { ROSTER_PASSAGES, splitIntoHyphenBlocks, PassageSection } from "@/lib/ro
 
 interface AntiAiWatermarkedPassageProps {
   rollNumber: string;
+  puzzleKey?: string;
   studentName?: string;
   themeTitle: string;
   assignment?: any;
@@ -67,12 +68,14 @@ function buildGenericPassages(assignment: any, traps: ScenarioTraps): PassageSec
 
 export default function AntiAiWatermarkedPassage({
   rollNumber,
+  puzzleKey,
   studentName,
   themeTitle,
   assignment,
 }: AntiAiWatermarkedPassageProps) {
-  const cleanRoll = (rollNumber || "").trim().toUpperCase().replace(/[\/\-\s]/g, "");
-  const traps = getScenarioTraps(rollNumber, themeTitle, assignment?.checklist);
+  const effectiveKey = puzzleKey || rollNumber;
+  const cleanRoll = (effectiveKey || "").trim().toUpperCase().replace(/[\/\-\s]/g, "");
+  const traps = getScenarioTraps(effectiveKey, themeTitle, assignment?.checklist);
 
   const passages = ROSTER_PASSAGES[cleanRoll] || buildGenericPassages(assignment, traps);
 

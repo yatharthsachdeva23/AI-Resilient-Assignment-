@@ -642,7 +642,7 @@ export default function AdminDashboard() {
                 <span className="text-purple-300">Faculty Telemetry Console</span>
               </h1>
               <p className="text-[10px] sm:text-xs text-slate-400 font-mono">
-                Real-Time Telemetry &bull; Identity Photos &bull; Multi-Lab Scoring &bull; 15 DTU Candidates
+                Real-Time Telemetry &bull; Identity Photos &bull; Multi-Lab Scoring &bull; Public Mode (15 Puzzle Sets)
               </p>
             </div>
           </div>
@@ -855,12 +855,9 @@ export default function AdminDashboard() {
               <div className="bg-slate-900/80 border border-slate-800 p-3 sm:p-4 rounded-xl sm:rounded-2xl flex items-center gap-2.5 sm:gap-3">
                 <Users className="w-6 h-6 sm:w-8 sm:h-8 text-cyan-400 shrink-0" />
                 <div className="min-w-0">
-                  <div className="text-[10px] sm:text-xs font-mono text-slate-400 truncate">Enrolled:</div>
+                  <div className="text-[10px] sm:text-xs font-mono text-slate-400 truncate">Participants:</div>
                   <div className="text-base sm:text-xl font-bold text-white truncate">
-                    {officialStudents.length}{" "}
-                    <span className="text-[10px] sm:text-xs text-slate-400 font-normal">
-                      (+{testStudents.length})
-                    </span>
+                    {students.length}
                   </div>
                 </div>
               </div>

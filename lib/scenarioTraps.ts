@@ -48,8 +48,8 @@ function extractNumericRoll(roll: string): string {
 }
 
 const STATIC_ROSTER_TRAPS: Record<string, (roll: string, num: string) => ScenarioTraps> = {
-  // 1. BIPUL KUMAR - Orbital Zero-G Hydroponic Biosphere Satellite
-  "23IT44": (roll, num) => ({
+  // 1. Candidate Set 04 - Orbital Zero-G Hydroponic Biosphere Satellite
+  "SET04": (roll, num) => ({
     rollNumber: roll,
     numericRoll: num,
     themeTitle: "Orbital Zero-G Hydroponic Biosphere Satellite",
@@ -97,8 +97,8 @@ const STATIC_ROSTER_TRAPS: Record<string, (roll: string, num: string) => Scenari
     },
   }),
 
-  // 2. YATHARTH SACHDEVA - Project Cryo-Core Alpha (Antarctic Plateau)
-  "23IT180": (roll, num) => ({
+  // 2. Candidate Set 10 - Project Cryo-Core Alpha (Antarctic Plateau)
+  "SET10": (roll, num) => ({
     rollNumber: roll,
     numericRoll: num,
     themeTitle: "Project Cryo-Core Alpha: Sub-Glacial Paleoclimate Drilling Expedition",
@@ -137,8 +137,8 @@ const STATIC_ROSTER_TRAPS: Record<string, (roll: string, num: string) => Scenari
     },
   }),
 
-  // 3. ARYAN GOEL - Volcanic Magma Power Refinery on Alien Planet
-  "23IT209": (roll, num) => ({
+  // 3. Candidate Set 12 - Volcanic Magma Power Refinery on Alien Planet
+  "SET12": (roll, num) => ({
     rollNumber: roll,
     numericRoll: num,
     themeTitle: "Volcanic Magma Power Refinery on Alien Planet",
@@ -177,8 +177,8 @@ const STATIC_ROSTER_TRAPS: Record<string, (roll: string, num: string) => Scenari
     },
   }),
 
-  // 4. SATYAM BIRLA - Bioluminescent Deep-Sea Anglerfish Submersible
-  "23CS385": (roll, num) => ({
+  // 4. Candidate Set 01 - Bioluminescent Deep-Sea Anglerfish Submersible
+  "SET01": (roll, num) => ({
     rollNumber: roll,
     numericRoll: num,
     themeTitle: "Bioluminescent Deep-Sea Anglerfish Submersible",
@@ -217,8 +217,8 @@ const STATIC_ROSTER_TRAPS: Record<string, (roll: string, num: string) => Scenari
     },
   }),
 
-  // 5. SYED KAIF ANOWAR - Solarpunk Floating Botanical Airship Observatory
-  "23CS429": (roll, num) => ({
+  // 5. Candidate Set 02 - Solarpunk Floating Botanical Airship Observatory
+  "SET02": (roll, num) => ({
     rollNumber: roll,
     numericRoll: num,
     themeTitle: "Solarpunk Floating Botanical Airship Observatory",
@@ -257,8 +257,8 @@ const STATIC_ROSTER_TRAPS: Record<string, (roll: string, num: string) => Scenari
     },
   }),
 
-  // 6. AYUSH SURANA - Desert Cyber-Nomad Mobile Crawler Outpost
-  "23IT41": (roll, num) => ({
+  // 6. Candidate Set 03 - Desert Cyber-Nomad Mobile Crawler Outpost
+  "SET03": (roll, num) => ({
     rollNumber: roll,
     numericRoll: num,
     themeTitle: "Desert Cyber-Nomad Mobile Crawler Outpost",
@@ -297,8 +297,8 @@ const STATIC_ROSTER_TRAPS: Record<string, (roll: string, num: string) => Scenari
     },
   }),
 
-  // 7. SACHIN CHOPRA - Cyberpunk Neon Rain Alleyway Noodle Bar with Android Chef
-  "23IT143": (roll, num) => ({
+  // 7. Candidate Set 05 - Cyberpunk Neon Rain Alleyway Noodle Bar with Android Chef
+  "SET05": (roll, num) => ({
     rollNumber: roll,
     numericRoll: num,
     themeTitle: "Cyberpunk Neon Rain Alleyway Noodle Bar with Android Chef",
@@ -337,8 +337,8 @@ const STATIC_ROSTER_TRAPS: Record<string, (roll: string, num: string) => Scenari
     },
   }),
 
-  // 8. SANSHUBH GUPTA - Steampunk Clockwork Locomotive Crossing Alpine Trestle Bridge
-  "23IT149": (roll, num) => ({
+  // 8. Candidate Set 06 - Steampunk Clockwork Locomotive Crossing Alpine Trestle Bridge
+  "SET06": (roll, num) => ({
     rollNumber: roll,
     numericRoll: num,
     themeTitle: "Steampunk Clockwork Locomotive Crossing Alpine Trestle Bridge",
@@ -377,8 +377,8 @@ const STATIC_ROSTER_TRAPS: Record<string, (roll: string, num: string) => Scenari
     },
   }),
 
-  // 9. SUMAY MITTAL - Subterranean Bioluminescent Crystal Mining Excavator
-  "23IT163": (roll, num) => ({
+  // 9. Candidate Set 07 - Subterranean Bioluminescent Crystal Mining Excavator
+  "SET07": (roll, num) => ({
     rollNumber: roll,
     numericRoll: num,
     themeTitle: "Subterranean Bioluminescent Crystal Mining Excavator",
@@ -417,8 +417,8 @@ const STATIC_ROSTER_TRAPS: Record<string, (roll: string, num: string) => Scenari
     },
   }),
 
-  // 10. UTKARSH GUPTA - Cyber-Arachnid Recon Drone in Ancient Rainforest Ruins
-  "23IT167": (roll, num) => ({
+  // 10. Candidate Set 08 - Cyber-Arachnid Recon Drone in Ancient Rainforest Ruins
+  "SET08": (roll, num) => ({
     rollNumber: roll,
     numericRoll: num,
     themeTitle: "Cyber-Arachnid Recon Drone in Ancient Rainforest Ruins",
@@ -457,8 +457,8 @@ const STATIC_ROSTER_TRAPS: Record<string, (roll: string, num: string) => Scenari
     },
   }),
 
-  // 11. YASH KALRA - Floating Sky-Island Castle with Arcane Gravity Engines
-  "23IT178": (roll, num) => ({
+  // 11. Candidate Set 09 - Floating Sky-Island Castle with Arcane Gravity Engines
+  "SET09": (roll, num) => ({
     rollNumber: roll,
     numericRoll: num,
     themeTitle: "Floating Sky-Island Castle with Arcane Gravity Engines",
@@ -497,8 +497,8 @@ const STATIC_ROSTER_TRAPS: Record<string, (roll: string, num: string) => Scenari
     },
   }),
 
-  // 12. VANSH - Cybernetic Samurai Duel on Neon Kyoto Bridge in Autumn
-  "23IT206": (roll, num) => ({
+  // 12. Candidate Set 11 - Cybernetic Samurai Duel on Neon Kyoto Bridge in Autumn
+  "SET11": (roll, num) => ({
     rollNumber: roll,
     numericRoll: num,
     themeTitle: "Cybernetic Samurai Duel on Neon Kyoto Bridge in Autumn",
@@ -537,8 +537,8 @@ const STATIC_ROSTER_TRAPS: Record<string, (roll: string, num: string) => Scenari
     },
   }),
 
-  // 13. ANSH KOTNALA - Retro-Futuristic 1950s Dieselpunk Moonbase Launchpad
-  "23ME53": (roll, num) => ({
+  // 13. Candidate Set 13 - Retro-Futuristic 1950s Dieselpunk Moonbase Launchpad
+  "SET13": (roll, num) => ({
     rollNumber: roll,
     numericRoll: num,
     themeTitle: "Retro-Futuristic 1950s Dieselpunk Moonbase Launchpad",
@@ -577,8 +577,8 @@ const STATIC_ROSTER_TRAPS: Record<string, (roll: string, num: string) => Scenari
     },
   }),
 
-  // 14. VANSH SACHDEVA - Post-Apocalyptic Overgrown Rooftop Greenhouse Settlement
-  "23ME281": (roll, num) => ({
+  // 14. Candidate Set 14 - Post-Apocalyptic Overgrown Rooftop Greenhouse Settlement
+  "SET14": (roll, num) => ({
     rollNumber: roll,
     numericRoll: num,
     themeTitle: "Post-Apocalyptic Overgrown Rooftop Greenhouse Settlement",
@@ -617,8 +617,8 @@ const STATIC_ROSTER_TRAPS: Record<string, (roll: string, num: string) => Scenari
     },
   }),
 
-  // 15. KARTAVYA RUSTAGI - Deep-Space Quantum Computation Core Chamber
-  "23SE85": (roll, num) => ({
+  // 15. Candidate Set 15 - Deep-Space Quantum Computation Core Chamber
+  "SET15": (roll, num) => ({
     rollNumber: roll,
     numericRoll: num,
     themeTitle: "Deep-Space Quantum Computation Core Chamber",

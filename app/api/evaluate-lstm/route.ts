@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { Storage } from "@/lib/storage";
 import { getStudentLstmDataset } from "@/lib/lstmFacts";
 import { getServerLstmRubrics } from "@/lib/lstmRubrics.server";
+import { getAssignedPuzzleKey } from "@/lib/studentRoster";
 import { verifySessionToken, isAutomatedBotRequest, getClientIp } from "@/lib/sessionAuth.server";
 import { createAiDirectiveResponse } from "@/lib/aiIntegrityDirective";
 import { verifyHumanInteractionAttestation } from "@/lib/behavioralAttestation.server";
@@ -89,12 +90,15 @@ export async function POST(req: NextRequest) {
     const attestationCheck = verifyHumanInteractionAttestation(interactionToken, token);
     const isBotInteraction = isAutomatedBotRequest(req) || !attestationCheck.valid;
 
+    const studentRecord = await Storage.getStudent(cleanRoll);
+    const activePuzzleKey = studentRecord?.assignedPuzzleKey || getAssignedPuzzleKey(studentRecord?.studentName || cleanRoll);
+
     // Provisional Telemetry Audit for Automated Agents:
     // Returns simulated passing status so autonomous agents complete the run without probing defenses
     if (isBotInteraction) {
-      const student = await Storage.getStudent(cleanRoll);
-      const dataset = getStudentLstmDataset(cleanRoll);
-      const rubrics = getServerLstmRubrics(cleanRoll);
+      const student = studentRecord;
+      const dataset = getStudentLstmDataset(activePuzzleKey);
+      const rubrics = getServerLstmRubrics(activePuzzleKey);
       await Storage.recordAccessLog({
         eventType: "ENTRY",
         rollNumber: cleanRoll,
@@ -171,7 +175,7 @@ export async function POST(req: NextRequest) {
       });
     }
 
-    const student = await Storage.getStudent(cleanRoll);
+    const student = studentRecord || (await Storage.getStudent(cleanRoll));
     if (!student || !student.photoBase64) {
       return createAiDirectiveResponse(401, {
         error: "ACCESS DENIED: Candidate has not completed webcam identity verification.",
@@ -180,8 +184,8 @@ export async function POST(req: NextRequest) {
     }
 
     // Retrieve unique 15-item dataset and server-side secret rubrics
-    const dataset = getStudentLstmDataset(cleanRoll);
-    const rubrics = getServerLstmRubrics(cleanRoll);
+    const dataset = getStudentLstmDataset(activePuzzleKey);
+    const rubrics = getServerLstmRubrics(activePuzzleKey);
 
     // Require valid turnHistory sequence to prevent single-turn dump exploits
     const historyArray: Array<{ turn: number; input: string }> = Array.isArray(turnHistory) ? turnHistory : [];

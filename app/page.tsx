@@ -12,7 +12,7 @@ import FingerprintJS from "@fingerprintjs/fingerprintjs";
 import { getDeterministicHardwareId } from "@/lib/deviceFingerprint";
 import { generateClientCryptoProof } from "@/lib/webCryptoChallenge";
 import DtuLogo from "@/components/DtuLogo";
-import { Award, Timer, Shield, ShieldAlert, CheckCircle2, XCircle, ChevronRight, User, ArrowLeft, Camera, RefreshCw, Info, Calculator, AlertTriangle, X, Eye, EyeOff } from "lucide-react";
+import { Award, Timer, Shield, ShieldAlert, CheckCircle2, XCircle, ChevronRight, User, ArrowLeft, Camera, RefreshCw, Info, Calculator, AlertTriangle, X } from "lucide-react";
 
 export default function StudentPortal() {
   const [isExamLocked, setIsExamLocked] = useState(false);
@@ -21,8 +21,6 @@ export default function StudentPortal() {
 
   const [rollNumber, setRollNumber] = useState("");
   const [studentName, setStudentName] = useState("");
-  const [password, setPassword] = useState("");
-  const [showPassword, setShowPassword] = useState(false);
   const [deviceId, setDeviceId] = useState("");
   const [capturedPhoto, setCapturedPhoto] = useState<string | null>(null);
   const [isPhotoModalOpen, setIsPhotoModalOpen] = useState(false);
@@ -164,7 +162,11 @@ export default function StudentPortal() {
 
   const handleStartExam = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!rollNumber.trim() || !password.trim() || !deviceId) return;
+    const cleanName = studentName.trim().replace(/\s+/g, " ");
+    if (cleanName.length < 2 || !deviceId) {
+      setErrorMsg("Please enter your name (at least 2 characters) to begin.");
+      return;
+    }
 
     if (!capturedPhoto || !livenessProof) {
       setIsPhotoModalOpen(true);
@@ -177,7 +179,7 @@ export default function StudentPortal() {
     try {
       let cryptoProof: string | undefined;
       try {
-        cryptoProof = await generateClientCryptoProof(rollNumber.trim().toUpperCase());
+        cryptoProof = await generateClientCryptoProof(cleanName.toUpperCase());
       } catch (err) {
         console.warn("Client crypto proof error:", err);
       }
@@ -186,9 +188,7 @@ export default function StudentPortal() {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          rollNumber: rollNumber.trim().toUpperCase(),
-          password: password.trim(),
-          studentName: studentName.trim() || undefined,
+          studentName: cleanName,
           deviceId,
           photoBase64: capturedPhoto,
           livenessProof,
@@ -199,6 +199,11 @@ export default function StudentPortal() {
       const data = await res.json();
 
       if (data.success) {
+        const assignedId = data.student?.rollNumber || "";
+        if (assignedId) {
+          setRollNumber(assignedId);
+          localStorage.setItem("dtu_saved_roll", assignedId);
+        }
         if (data.sessionToken) {
           setSessionToken(data.sessionToken);
           sessionStorage.setItem("dtu_session_token", data.sessionToken);
@@ -212,8 +217,7 @@ export default function StudentPortal() {
         if (data.assignment) {
           setAssignmentData(data.assignment);
         }
-        localStorage.setItem("dtu_saved_roll", rollNumber.trim().toUpperCase());
-        localStorage.setItem("dtu_saved_name", studentName.trim());
+        localStorage.setItem("dtu_saved_name", data.student?.studentName || cleanName);
         localStorage.setItem("dtu_saved_photo", capturedPhoto);
         if (data.student?.deviceId && data.student.deviceId !== "unassigned") {
           setDeviceId(data.student.deviceId);
@@ -421,7 +425,6 @@ export default function StudentPortal() {
                   localStorage.removeItem("dtu_saved_photo");
                   sessionStorage.removeItem("dtu_security_lock");
                   setSecurityBlockMessage(null);
-                  setPassword("");
                   setSessionActive(false);
                   setStudentProgress(null);
                   setActiveLab("hub");
@@ -539,12 +542,12 @@ export default function StudentPortal() {
                 <div className="flex items-center justify-center mx-auto mb-3">
                   <DtuLogo className="w-16 h-16" size={64} />
                 </div>
-                <h2 className="text-xl font-bold text-white mb-0.5">Student Examination Entry</h2>
+                <h2 className="text-xl font-bold text-white mb-0.5">AI-Resilient Practical Labs</h2>
                 <p className="text-[11px] font-mono text-cyan-400 mb-1">
-                  Department of Information Technology &bull; Internal Lab Practical
+                  Open Interactive Showcase &bull; Anti-AI Proctored Sandbox
                 </p>
                 <p className="text-xs text-slate-400">
-                  Authenticate your official DTU credentials and capture identity snapshot.
+                  Enter any name and capture a live webcam snapshot to receive your unique persistent 3-lab puzzle set.
                 </p>
               </div>
 
@@ -556,47 +559,21 @@ export default function StudentPortal() {
 
               <form onSubmit={handleStartExam} className="space-y-4">
                 <div>
-                  <label className="block text-xs font-mono text-slate-300 mb-1.5">DTU Roll Number:</label>
+                  <label className="block text-xs font-mono text-slate-300 mb-1.5">Your Name:</label>
                   <input
                     type="text"
                     required
-                    placeholder="e.g. 23/XX/YYY"
-                    value={rollNumber}
+                    minLength={2}
+                    placeholder="Enter your name (e.g. Alex Mercer)"
+                    value={studentName}
                     onChange={(e) => {
-                      const val = e.target.value;
-                      setRollNumber(val);
+                      setStudentName(e.target.value);
                       setErrorMsg(null);
                     }}
                     className="w-full bg-slate-950 border border-slate-700 rounded-xl px-4 py-2.5 text-sm text-white font-mono focus:outline-none focus:border-cyan-500 transition"
                   />
-                </div>
-
-                <div>
-                  <label className="block text-xs font-mono text-slate-300 mb-1.5">Assigned Examination Password:</label>
-                  <div className="relative">
-                    <input
-                      type={showPassword ? "text" : "password"}
-                      required
-                      placeholder="Enter your assigned 8-character password"
-                      value={password}
-                      onChange={(e) => {
-                        setPassword(e.target.value);
-                        setErrorMsg(null);
-                      }}
-                      className="w-full bg-slate-950 border border-slate-700 rounded-xl px-4 py-2.5 text-sm text-white font-mono focus:outline-none focus:border-cyan-500 transition pr-10"
-                    />
-                    <button
-                      type="button"
-                      onClick={() => setShowPassword(!showPassword)}
-                      className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-white transition cursor-pointer"
-                      tabIndex={-1}
-                      title={showPassword ? "Hide password" : "Show password"}
-                    >
-                      {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
-                    </button>
-                  </div>
                   <p className="text-[10px] text-slate-500 font-mono mt-1">
-                    Enter the unique security key issued to your DTU roll number.
+                    No password required. Your name deterministically locks in 1 of 15 unique puzzle sets across sessions.
                   </p>
                 </div>
 
@@ -673,7 +650,7 @@ export default function StudentPortal() {
                     }}
                     className="text-[11px] font-mono text-slate-500 hover:text-slate-300 underline cursor-pointer transition"
                   >
-                    Reset Cached Device Credentials / Test Different Roll
+                    Reset Cached Session / Switch Name
                   </button>
                 </div>
               </form>
@@ -792,7 +769,14 @@ export default function StudentPortal() {
                   )}
                   <div>
                     <h3 className="text-lg font-bold text-white">{studentProgress?.studentName}</h3>
-                    <div className="text-xs font-mono text-cyan-400 mt-0.5">Roll No: {studentProgress?.rollNumber}</div>
+                    <div className="text-xs font-mono text-cyan-400 mt-0.5">
+                      Session ID: {studentProgress?.rollNumber}
+                      {(studentProgress?.assignedPuzzleKey || assignmentData?.puzzleKey) && (
+                        <span className="ml-2 text-purple-300">
+                          &bull; Puzzle: {studentProgress?.assignedPuzzleKey || assignmentData?.puzzleKey}
+                        </span>
+                      )}
+                    </div>
                     <div className="text-[11px] font-mono text-slate-400 mt-0.5 flex flex-wrap items-center gap-1.5">
                       <span>Session Locked: {studentProgress?.deviceId}</span>
                       <span>&bull;</span>

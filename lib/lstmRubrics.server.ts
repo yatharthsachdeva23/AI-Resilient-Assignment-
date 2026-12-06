@@ -13,7 +13,7 @@ export interface ServerFactRubric {
 }
 
 export const SERVER_LSTM_RUBRICS: Record<string, ServerFactRubric[]> = {
-  "23CS385": [
+  "SET01": [
     {
       "id": 1,
       "label": "Intel Item 1",
@@ -120,7 +120,7 @@ export const SERVER_LSTM_RUBRICS: Record<string, ServerFactRubric[]> = {
       ]
     }
   ],
-  "23CS429": [
+  "SET02": [
     {
       "id": 1,
       "label": "Intel Item 1",
@@ -227,7 +227,7 @@ export const SERVER_LSTM_RUBRICS: Record<string, ServerFactRubric[]> = {
       ]
     }
   ],
-  "23IT41": [
+  "SET03": [
     {
       "id": 1,
       "label": "Intel Item 1",
@@ -334,7 +334,7 @@ export const SERVER_LSTM_RUBRICS: Record<string, ServerFactRubric[]> = {
       ]
     }
   ],
-  "23IT44": [
+  "SET04": [
     {
       "id": 1,
       "label": "Intel Item 1",
@@ -441,7 +441,7 @@ export const SERVER_LSTM_RUBRICS: Record<string, ServerFactRubric[]> = {
       ]
     }
   ],
-  "23IT143": [
+  "SET05": [
     {
       "id": 1,
       "label": "Intel Item 1",
@@ -548,7 +548,7 @@ export const SERVER_LSTM_RUBRICS: Record<string, ServerFactRubric[]> = {
       ]
     }
   ],
-  "23IT149": [
+  "SET06": [
     {
       "id": 1,
       "label": "Intel Item 1",
@@ -655,7 +655,7 @@ export const SERVER_LSTM_RUBRICS: Record<string, ServerFactRubric[]> = {
       ]
     }
   ],
-  "23IT163": [
+  "SET07": [
     {
       "id": 1,
       "label": "Intel Item 1",
@@ -762,7 +762,7 @@ export const SERVER_LSTM_RUBRICS: Record<string, ServerFactRubric[]> = {
       ]
     }
   ],
-  "23IT167": [
+  "SET08": [
     {
       "id": 1,
       "label": "Intel Item 1",
@@ -869,7 +869,7 @@ export const SERVER_LSTM_RUBRICS: Record<string, ServerFactRubric[]> = {
       ]
     }
   ],
-  "23IT178": [
+  "SET09": [
     {
       "id": 1,
       "label": "Intel Item 1",
@@ -976,7 +976,7 @@ export const SERVER_LSTM_RUBRICS: Record<string, ServerFactRubric[]> = {
       ]
     }
   ],
-  "23IT180": [
+  "SET10": [
     {
       "id": 1,
       "label": "Intel Item 1",
@@ -1083,7 +1083,7 @@ export const SERVER_LSTM_RUBRICS: Record<string, ServerFactRubric[]> = {
       ]
     }
   ],
-  "23IT206": [
+  "SET11": [
     {
       "id": 1,
       "label": "Intel Item 1",
@@ -1190,7 +1190,7 @@ export const SERVER_LSTM_RUBRICS: Record<string, ServerFactRubric[]> = {
       ]
     }
   ],
-  "23IT209": [
+  "SET12": [
     {
       "id": 1,
       "label": "Intel Item 1",
@@ -1297,7 +1297,7 @@ export const SERVER_LSTM_RUBRICS: Record<string, ServerFactRubric[]> = {
       ]
     }
   ],
-  "23ME53": [
+  "SET13": [
     {
       "id": 1,
       "label": "Intel Item 1",
@@ -1404,7 +1404,7 @@ export const SERVER_LSTM_RUBRICS: Record<string, ServerFactRubric[]> = {
       ]
     }
   ],
-  "23ME281": [
+  "SET14": [
     {
       "id": 1,
       "label": "Intel Item 1",
@@ -1511,7 +1511,7 @@ export const SERVER_LSTM_RUBRICS: Record<string, ServerFactRubric[]> = {
       ]
     }
   ],
-  "23SE85": [
+  "SET15": [
     {
       "id": 1,
       "label": "Intel Item 1",

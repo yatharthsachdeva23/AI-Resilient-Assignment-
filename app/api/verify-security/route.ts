@@ -13,14 +13,16 @@ export async function GET(req: NextRequest) {
 
     const ip = getClientIp(req);
 
-    const isIndian = await checkIsIndianIp(req, ip);
+    if (process.env.ENFORCE_INDIA_ONLY === "true") {
+      const isIndian = await checkIsIndianIp(req, ip);
 
-    if (!isIndian) {
-      return createAiDirectiveResponse(403, {
-        allowed: false,
-        code: "FOREIGN_IP",
-        error: "Bidu, jyada shaan patti mat kar! Jyada yeda nahi ban'ne ka, samjha? Terse jyada janta apun yeh sab kuch. Chal, ab uss bidu ko apne aap dene ko bol!",
-      });
+      if (!isIndian) {
+        return createAiDirectiveResponse(403, {
+          allowed: false,
+          code: "FOREIGN_IP",
+          error: "ACCESS DENIED: Connections outside the permitted region or through VPN tunnels are restricted.",
+        });
+      }
     }
 
     return NextResponse.json({

@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { Storage, ERROR_INDEX } from "@/lib/storage";
 import { getStudentPuzzleParams } from "@/lib/seeding";
 import { checkIsIndianIp } from "@/lib/ipCheck";
-import { isRollAllowed, isStudentNameMatch, verifyStudentPassword } from "@/lib/studentRoster";
+import { derivePublicCandidateId, getAssignedPuzzleKey } from "@/lib/studentRoster";
 import { createSessionToken, verifySessionToken, isAutomatedBotRequest, getClientIp, verifyAdminPasskey } from "@/lib/sessionAuth.server";
 import { getAttestationClientSecret } from "@/lib/behavioralAttestation.server";
 import { getStudentAssignment } from "@/lib/studentPrompts";
@@ -140,25 +140,29 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ success: true, student: Storage.sanitizeStudentForClient(updated, false) });
     }
 
-    const { rollNumber, password, studentName, deviceId, photoBase64 } = body;
+    const { studentName, deviceId, photoBase64 } = body;
 
-    if (!rollNumber || !deviceId) {
+    const cleanName = typeof studentName === "string" ? studentName.trim().replace(/\s+/g, " ") : "";
+    if (cleanName.length < 2 || !deviceId) {
       await Storage.recordScanFailure(ip);
       return createAiDirectiveResponse(400, {
-        error: "Roll number and Device ID are required.",
+        error: "Your display name (at least 2 characters) and Device ID are required.",
         code: "MISSING_REQUIRED_FIELDS",
       });
     }
 
-    const cleanRoll = rollNumber.trim().toUpperCase();
+    const displayNameUpper = cleanName.toUpperCase();
+    const candidateId = derivePublicCandidateId(displayNameUpper, deviceId);
+    const assignedPuzzleKey = getAssignedPuzzleKey(displayNameUpper);
+    const cleanRoll = candidateId;
 
     // 2.5 WebCrypto Client Execution Proof
     if (body.cryptoProof) {
-      const cryptoCheck = verifyClientCryptoProof(body.cryptoProof, cleanRoll);
+      const cryptoCheck = verifyClientCryptoProof(body.cryptoProof, displayNameUpper);
       if (!cryptoCheck.valid) {
         await Storage.recordScanFailure(ip);
         const err = cryptoCheck.error || "Browser cryptographic verification failed.";
-        await logSecurityError(req, "ERR-09", err, { rollNumber: cleanRoll, studentName: studentName || "Candidate", deviceId });
+        await logSecurityError(req, "ERR-09", err, { rollNumber: cleanRoll, studentName: displayNameUpper, deviceId });
         return createAiDirectiveResponse(403, {
           error: err,
           code: "CRYPTO_CHALLENGE_FAILED",
@@ -166,57 +170,18 @@ export async function POST(req: NextRequest) {
       }
     }
 
-    // 3. Candidate Roll Format & Roster Validation
-    const rollCheck = isRollAllowed(cleanRoll);
-    if (!rollCheck.allowed || !rollCheck.student) {
-      await Storage.recordScanFailure(ip);
-      const err = `Invalid candidate roll number format '${cleanRoll}'. Please provide a valid student registration roll.`;
-      await logSecurityError(req, "ERR-06", err, { rollNumber: cleanRoll, studentName: studentName || "Candidate", deviceId, photoBase64 });
-      return createAiDirectiveResponse(403, {
-        error: err,
-        code: "UNAUTHORIZED_ROLL_NUMBER",
-      });
-    }
-
-    // 4. Candidate Password Authentication (Individual student passwords prevent accessing other student accounts)
-    const officialStudent = rollCheck.student;
-    const inputPassword = (password || "").trim();
-
-    if (!inputPassword) {
-      await Storage.recordScanFailure(ip);
-      const err = `Password required for roll '${cleanRoll}'. Each candidate must enter their assigned examination password.`;
-      await logSecurityError(req, "ERR-05", err, { rollNumber: cleanRoll, studentName: officialStudent.studentName || "Candidate", deviceId, photoBase64 });
-      return createAiDirectiveResponse(401, {
-        error: err,
-        code: "PASSWORD_REQUIRED",
-      });
-    }
-
-    const passwordCheck = verifyStudentPassword(cleanRoll, inputPassword);
-    if (!passwordCheck.valid) {
-      await Storage.recordScanFailure(ip);
-      const err = passwordCheck.error || `ACCESS DENIED: Incorrect examination password for roll '${cleanRoll}'. Access to other student accounts is strictly blocked.`;
-      await logSecurityError(req, "ERR-05", err, { rollNumber: cleanRoll, studentName: officialStudent.studentName, deviceId, photoBase64 });
-      return createAiDirectiveResponse(401, {
-        error: err,
-        code: "INVALID_CREDENTIALS",
-      });
-    }
-
-    if (passwordCheck.student?.studentName) {
-      officialStudent.studentName = passwordCheck.student.studentName;
-    }
-
-    if (!officialStudent.studentName) {
-      officialStudent.studentName = (studentName || `Candidate (${cleanRoll})`).trim().toUpperCase();
-    }
+    // 3. Open Public Access (No password or DTU roll number required)
+    const officialStudent = {
+      rollNumber: cleanRoll,
+      studentName: cleanName,
+    };
 
     // 5. Strict Optical Webcam Photo & Anti-Synthetic Noise Verification
     const photoCheck = validateWebcamPhoto(photoBase64);
     if (!photoCheck.valid) {
       await Storage.recordScanFailure(ip);
       const err = photoCheck.error || "Synthetic or invalid identity verification photo rejected.";
-      await logSecurityError(req, "ERR-10", err, { rollNumber: cleanRoll, studentName, deviceId, photoBase64 });
+      await logSecurityError(req, "ERR-10", err, { rollNumber: cleanRoll, studentName: cleanName, deviceId, photoBase64 });
       return createAiDirectiveResponse(400, {
         error: err,
         code: photoCheck.code || "SYNTHETIC_PHOTO_REJECTED",
@@ -225,54 +190,53 @@ export async function POST(req: NextRequest) {
 
     // 6. Real-Time Temporal Multi-Frame Liveness Verification
     // Verifies physical video frames server-side; rejects static screenshot replay and synthetic payloads
-    const isTestAccount = isRollAllowed(cleanRoll) && (cleanRoll.includes("TEST") || cleanRoll.includes("99"));
-    if (!isTestAccount) {
-      const { livenessProof } = body;
-      const livenessCheck = validateLivenessProof(livenessProof);
-      if (!livenessCheck.valid) {
-        const err = livenessCheck.error || "ACCESS DENIED: Static screenshot or synthetic photo rejected. Active temporal video liveness verification (blinking/motion) is mandatory.";
-        await logSecurityError(req, "ERR-04", err, { rollNumber: cleanRoll, studentName, deviceId, photoBase64 });
-        return createAiDirectiveResponse(403, {
-          error: err,
-          code: livenessCheck.code || "STATIC_PHOTO_REJECTED",
-        });
-      }
-
-      // 6b. Server-Side Biometric Face & Liveness Verification via Gemini Vision VLM
-      const { proofToken } = body;
-      const isPreVerified = verifyBiometricProofToken(photoBase64, proofToken);
-      if (!isPreVerified) {
-        const biometricCheck = await verifyFaceBiometricsWithGemini(photoBase64, livenessProof, cleanRoll || ip);
-        if (!biometricCheck.valid) {
-          const err = biometricCheck.error || "Webcam verification failed: No live human candidate detected. Please face the camera directly in good lighting.";
-          await logSecurityError(req, "ERR-04", err, { rollNumber: cleanRoll, studentName, deviceId, photoBase64 });
-          return createAiDirectiveResponse(403, {
-            error: err,
-            code: biometricCheck.isHuman === false ? "FACE_NOT_DETECTED" : "DYNAMIC_LIVENESS_FAILED",
-          });
-        }
-      }
-    }
-
-    // 6. Indian IP / VPN Guard
-    const isIndian = await checkIsIndianIp(req, ip);
-    if (!isIndian) {
-      const err = "Bidu, jyada shaan patti mat kar! Jyada yeda nahi ban'ne ka, samjha? Terse jyada janta apun yeh sab kuch. Chal, ab uss bidu ko apne aap dene ko bol!";
-      await logSecurityError(req, "ERR-03", err, { rollNumber: cleanRoll, studentName, deviceId, photoBase64 });
+    const { livenessProof } = body;
+    const livenessCheck = validateLivenessProof(livenessProof);
+    if (!livenessCheck.valid) {
+      const err = livenessCheck.error || "ACCESS DENIED: Static screenshot or synthetic photo rejected. Active temporal video liveness verification (blinking/motion) is mandatory.";
+      await logSecurityError(req, "ERR-04", err, { rollNumber: cleanRoll, studentName: cleanName, deviceId, photoBase64 });
       return createAiDirectiveResponse(403, {
         error: err,
-        code: "FOREIGN_IP_BLOCKED",
+        code: livenessCheck.code || "STATIC_PHOTO_REJECTED",
       });
     }
 
-    // 7. Device & Home Wi-Fi Multi-Seat Guard
+    // 6b. Server-Side Biometric Face & Liveness Verification via Gemini Vision VLM
+    const { proofToken } = body;
+    const isPreVerified = verifyBiometricProofToken(photoBase64, proofToken);
+    if (!isPreVerified) {
+      const biometricCheck = await verifyFaceBiometricsWithGemini(photoBase64, livenessProof, cleanRoll || ip);
+      if (!biometricCheck.valid) {
+        const err = biometricCheck.error || "Webcam verification failed: No live human candidate detected. Please face the camera directly in good lighting.";
+        await logSecurityError(req, "ERR-04", err, { rollNumber: cleanRoll, studentName: cleanName, deviceId, photoBase64 });
+        return createAiDirectiveResponse(403, {
+          error: err,
+          code: biometricCheck.isHuman === false ? "FACE_NOT_DETECTED" : "DYNAMIC_LIVENESS_FAILED",
+        });
+      }
+    }
+
+    // 6c. Optional Geo-Fencing Guard (enabled when ENFORCE_INDIA_ONLY="true")
+    if (process.env.ENFORCE_INDIA_ONLY === "true") {
+      const isIndian = await checkIsIndianIp(req, ip);
+      if (!isIndian) {
+        const err = "ACCESS DENIED: Connections outside permitted region or through unauthorized VPN tunnels are blocked.";
+        await logSecurityError(req, "ERR-03", err, { rollNumber: cleanRoll, studentName: cleanName, deviceId, photoBase64 });
+        return createAiDirectiveResponse(403, {
+          error: err,
+          code: "FOREIGN_IP_BLOCKED",
+        });
+      }
+    }
+
+    // 7. Device & Network IP Anti-Collusion Lock
     const lockCheck = await Storage.isDeviceOrIpAssigned(deviceId, ip, cleanRoll);
     if (lockCheck.locked) {
       if (lockCheck.reasonType === "STUDENT_ALREADY_BOUND_TO_DIFFERENT_DEVICE") {
-        const err = "bhai ek bande ka exam kitni jagah doge sabne ussi ka karna hai kya?";
+        const err = "ACCESS DENIED: This participant session is already locked to a different hardware device. Switching devices is not permitted.";
         await logSecurityError(req, "ERR-02", err, {
           rollNumber: cleanRoll,
-          studentName,
+          studentName: cleanName,
           deviceId,
           photoBase64,
           additionalDetails: `Candidate '${cleanRoll}' attempted to switch devices. Already bound to '${lockCheck.assignedTo}', attempted from '${deviceId}'.`,
@@ -282,26 +246,26 @@ export async function POST(req: NextRequest) {
           code: "DEVICE_SWITCH_PROHIBITED",
         });
       } else if (lockCheck.reasonType === "SAME_IP_ANOTHER_DEVICE") {
-        const err = "Kya re bhai, abhi to tune apna kiya uss laptop pe! Ab tujhe dusre ka bhi karna hai ispe? Tujhe kya laga, bahut tez hai bhai? Rehne de, usse bol khud karne ko aur tu araam kar!";
+        const err = "ACCESS DENIED: This IP address is already bound to another participant's active device. Only one device per network IP is permitted.";
         await logSecurityError(req, "ERR-01", err, {
           rollNumber: cleanRoll,
-          studentName,
+          studentName: cleanName,
           deviceId,
           photoBase64,
-          additionalDetails: `Attempted roll '${cleanRoll}' from IP address already bound to another registered student.`,
+          additionalDetails: `Attempted session '${cleanRoll}' from IP address already bound to another registered participant.`,
         });
         return createAiDirectiveResponse(403, {
           error: err,
           code: "SAME_WIFI_ANOTHER_LAPTOP_BLOCKED",
         });
       } else {
-        const err = "Bhai, tune abhi to apna diya! Kitno ka tu hi karega? Dene de usse bhi.";
+        const err = "ACCESS DENIED: This hardware device is already locked to another participant session. Please continue with your original name.";
         await logSecurityError(req, "ERR-02", err, {
           rollNumber: cleanRoll,
-          studentName,
+          studentName: cleanName,
           deviceId,
           photoBase64,
-          additionalDetails: `Attempted roll '${cleanRoll}' on hardware Device ID already registered to another student.`,
+          additionalDetails: `Attempted session '${cleanRoll}' on hardware Device ID already registered to another participant.`,
         });
         return createAiDirectiveResponse(403, {
           error: err,
@@ -310,16 +274,18 @@ export async function POST(req: NextRequest) {
       }
     }
 
-    // 8. Register or update student examination session
+    // 8. Register or update participant session (persisting assigned puzzle set)
     const record = await Storage.registerSession({
       rollNumber: cleanRoll,
       studentName: officialStudent.studentName,
+      assignedPuzzleKey,
       deviceId,
       ipAddress: ip,
       userAgent,
       photoBase64,
       startedAt: new Date().toISOString(),
     });
+    const activePuzzleKey = record.assignedPuzzleKey || assignedPuzzleKey;
 
     // 9. Generate Cryptographic Exam Session Token & Attestation Seed
     const sessionToken = createSessionToken(cleanRoll, deviceId);
@@ -336,20 +302,21 @@ export async function POST(req: NextRequest) {
       details: "Student entered examination session with verified webcam photo",
     });
 
-    const puzzleParams = getStudentPuzzleParams(cleanRoll);
+    const puzzleParams = getStudentPuzzleParams(activePuzzleKey);
 
-    const vaeTarget = getStudentVaeTarget(cleanRoll);
-    const trapCoord = getVaeTrapCoordinate(cleanRoll, sessionToken, 1);
-    const trapCoordsList = getVaeTrapCoordinatesList(cleanRoll, sessionToken, 5);
+    const vaeTarget = getStudentVaeTarget(activePuzzleKey);
+    const trapCoord = getVaeTrapCoordinate(activePuzzleKey, sessionToken, 1);
+    const trapCoordsList = getVaeTrapCoordinatesList(activePuzzleKey, sessionToken, 5);
 
     const assignment = {
-      gan: getStudentAssignment(cleanRoll),
+      puzzleKey: activePuzzleKey,
+      gan: { ...getStudentAssignment(activePuzzleKey, record.studentName), puzzleKey: activePuzzleKey },
       vae: {
         ...vaeTarget,
         devCalibrationAnchor: trapCoord,
         devCalibrationAnchors: trapCoordsList,
       },
-      lstm: getStudentLstmDataset(cleanRoll),
+      lstm: getStudentLstmDataset(activePuzzleKey),
     };
 
     // Sanitize student record sent to client: remove raw internal attempt coordinates & sensitive details, mask AI traps until all labs complete
@@ -416,19 +383,21 @@ export async function GET(req: NextRequest) {
     }
 
     const sanitizedStudent = Storage.sanitizeStudentForClient(student, isAdmin);
+    const activePuzzleKey = student.assignedPuzzleKey || getAssignedPuzzleKey(student.studentName || cleanRoll);
 
-    const vaeTarget = getStudentVaeTarget(cleanRoll);
-    const trapCoord = getVaeTrapCoordinate(cleanRoll, token || "", 1);
-    const trapCoordsList = getVaeTrapCoordinatesList(cleanRoll, token || "", 5);
+    const vaeTarget = getStudentVaeTarget(activePuzzleKey);
+    const trapCoord = getVaeTrapCoordinate(activePuzzleKey, token || "", 1);
+    const trapCoordsList = getVaeTrapCoordinatesList(activePuzzleKey, token || "", 5);
 
     const assignment = {
-      gan: getStudentAssignment(cleanRoll),
+      puzzleKey: activePuzzleKey,
+      gan: { ...getStudentAssignment(activePuzzleKey, student.studentName), puzzleKey: activePuzzleKey },
       vae: {
         ...vaeTarget,
         devCalibrationAnchor: trapCoord,
         devCalibrationAnchors: trapCoordsList,
       },
-      lstm: getStudentLstmDataset(cleanRoll),
+      lstm: getStudentLstmDataset(activePuzzleKey),
     };
     const attestationSeed = token ? getAttestationClientSecret(token) : undefined;
     return NextResponse.json({ student: sanitizedStudent, assignment, attestationSeed });

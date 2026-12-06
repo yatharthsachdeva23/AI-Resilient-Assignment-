@@ -13,8 +13,8 @@ export interface StudentLstmDataset {
 
 export const ROSTER_LSTM_DATASETS: StudentLstmDataset[] = [
   {
-    "rollNumber": "23/CS/385",
-    "normalizedRoll": "23CS385",
+    "rollNumber": "SET-01",
+    "normalizedRoll": "SET01",
     "themeTitle": "Hadal Trench Deep-Submersible Telemetry Log",
     "facts": [
       {
@@ -95,8 +95,8 @@ export const ROSTER_LSTM_DATASETS: StudentLstmDataset[] = [
     ]
   },
   {
-    "rollNumber": "23/CS/429",
-    "normalizedRoll": "23CS429",
+    "rollNumber": "SET-02",
+    "normalizedRoll": "SET02",
     "themeTitle": "Stratospheric Botanical Airship Flight Dispatch",
     "facts": [
       {
@@ -177,8 +177,8 @@ export const ROSTER_LSTM_DATASETS: StudentLstmDataset[] = [
     ]
   },
   {
-    "rollNumber": "23/IT/41",
-    "normalizedRoll": "23IT41",
+    "rollNumber": "SET-03",
+    "normalizedRoll": "SET03",
     "themeTitle": "Great Erg Sand-Crawler Expedition Recon Log",
     "facts": [
       {
@@ -259,8 +259,8 @@ export const ROSTER_LSTM_DATASETS: StudentLstmDataset[] = [
     ]
   },
   {
-    "rollNumber": "23/IT/44",
-    "normalizedRoll": "23IT44",
+    "rollNumber": "SET-04",
+    "normalizedRoll": "SET04",
     "themeTitle": "Zero-Gravity Biosphere Orbital Telemetry Stream",
     "facts": [
       {
@@ -341,8 +341,8 @@ export const ROSTER_LSTM_DATASETS: StudentLstmDataset[] = [
     ]
   },
   {
-    "rollNumber": "23/IT/143",
-    "normalizedRoll": "23IT143",
+    "rollNumber": "SET-05",
+    "normalizedRoll": "SET05",
     "themeTitle": "Neo-Tokyo Cyber-Syndicate Intercept Log",
     "facts": [
       {
@@ -423,8 +423,8 @@ export const ROSTER_LSTM_DATASETS: StudentLstmDataset[] = [
     ]
   },
   {
-    "rollNumber": "23/IT/149",
-    "normalizedRoll": "23IT149",
+    "rollNumber": "SET-06",
+    "normalizedRoll": "SET06",
     "themeTitle": "Trans-Siberian Armored Clockwork Express Log",
     "facts": [
       {
@@ -505,8 +505,8 @@ export const ROSTER_LSTM_DATASETS: StudentLstmDataset[] = [
     ]
   },
   {
-    "rollNumber": "23/IT/163",
-    "normalizedRoll": "23IT163",
+    "rollNumber": "SET-07",
+    "normalizedRoll": "SET07",
     "themeTitle": "Subterranean Geode Extraction Terminal Dispatch",
     "facts": [
       {
@@ -587,8 +587,8 @@ export const ROSTER_LSTM_DATASETS: StudentLstmDataset[] = [
     ]
   },
   {
-    "rollNumber": "23/IT/167",
-    "normalizedRoll": "23IT167",
+    "rollNumber": "SET-08",
+    "normalizedRoll": "SET08",
     "themeTitle": "Jungle Ruins Biomechanical Reconnaissance Feed",
     "facts": [
       {
@@ -669,8 +669,8 @@ export const ROSTER_LSTM_DATASETS: StudentLstmDataset[] = [
     ]
   },
   {
-    "rollNumber": "23/IT/178",
-    "normalizedRoll": "23IT178",
+    "rollNumber": "SET-09",
+    "normalizedRoll": "SET09",
     "themeTitle": "Floating Sky-Island Arcane Defense Chronicle",
     "facts": [
       {
@@ -751,8 +751,8 @@ export const ROSTER_LSTM_DATASETS: StudentLstmDataset[] = [
     ]
   },
   {
-    "rollNumber": "23/IT/180",
-    "normalizedRoll": "23IT180",
+    "rollNumber": "SET-10",
+    "normalizedRoll": "SET10",
     "themeTitle": "Antarctic Ice-Core Drilling Telemetry Record",
     "facts": [
       {
@@ -833,8 +833,8 @@ export const ROSTER_LSTM_DATASETS: StudentLstmDataset[] = [
     ]
   },
   {
-    "rollNumber": "23/IT/206",
-    "normalizedRoll": "23IT206",
+    "rollNumber": "SET-11",
+    "normalizedRoll": "SET11",
     "themeTitle": "Kyoto Cyber-Ronin Perimeter Defense Dispatch",
     "facts": [
       {
@@ -915,8 +915,8 @@ export const ROSTER_LSTM_DATASETS: StudentLstmDataset[] = [
     ]
   },
   {
-    "rollNumber": "23/IT/209",
-    "normalizedRoll": "23IT209",
+    "rollNumber": "SET-12",
+    "normalizedRoll": "SET12",
     "themeTitle": "Planetary Magma Extraction Plant Telemetry",
     "facts": [
       {
@@ -997,8 +997,8 @@ export const ROSTER_LSTM_DATASETS: StudentLstmDataset[] = [
     ]
   },
   {
-    "rollNumber": "23/ME/53",
-    "normalizedRoll": "23ME53",
+    "rollNumber": "SET-13",
+    "normalizedRoll": "SET13",
     "themeTitle": "1950s Lunar Base Rocket Gantry Launch Log",
     "facts": [
       {
@@ -1079,8 +1079,8 @@ export const ROSTER_LSTM_DATASETS: StudentLstmDataset[] = [
     ]
   },
   {
-    "rollNumber": "23/ME/281",
-    "normalizedRoll": "23ME281",
+    "rollNumber": "SET-14",
+    "normalizedRoll": "SET14",
     "themeTitle": "Overgrown Metropolis Rooftop Colony Journal",
     "facts": [
       {
@@ -1161,8 +1161,8 @@ export const ROSTER_LSTM_DATASETS: StudentLstmDataset[] = [
     ]
   },
   {
-    "rollNumber": "23/SE/85",
-    "normalizedRoll": "23SE85",
+    "rollNumber": "SET-15",
+    "normalizedRoll": "SET15",
     "themeTitle": "Deep-Space Quantum Dilution Computer Terminal",
     "facts": [
       {

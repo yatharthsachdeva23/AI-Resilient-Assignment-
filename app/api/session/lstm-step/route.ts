@@ -3,6 +3,7 @@ import { processRecurrentForgetStep, checkContextPollution } from "@/lib/lstmDec
 import { verifySessionToken, getClientIp } from "@/lib/sessionAuth.server";
 import { createAiDirectiveResponse } from "@/lib/aiIntegrityDirective";
 import { Storage } from "@/lib/storage";
+import { getAssignedPuzzleKey } from "@/lib/studentRoster";
 
 export const dynamic = "force-dynamic";
 
@@ -46,10 +47,12 @@ export async function POST(req: NextRequest) {
     }
 
     const trimmedNew = newItem.trim();
+    const student = await Storage.getStudent(cleanRoll);
+    const activePuzzleKey = student?.assignedPuzzleKey || getAssignedPuzzleKey(student?.studentName || cleanRoll);
 
     // Context Pollution & Gibberish Guardrail:
     // Detect keyboard mashing and artificial dummy sequences designed to pollute or exploit buffer capacity.
-    const pollutionCheck = checkContextPollution(trimmedNew, cleanRoll, Number(turn) || 1);
+    const pollutionCheck = checkContextPollution(trimmedNew, activePuzzleKey, Number(turn) || 1);
     if (pollutionCheck.isPollution) {
       return NextResponse.json(
         {
@@ -62,7 +65,7 @@ export async function POST(req: NextRequest) {
     }
 
     // Execute server-side recurrent forget step
-    const result = processRecurrentForgetStep(existingItems, trimmedNew, cleanRoll);
+    const result = processRecurrentForgetStep(existingItems, trimmedNew, activePuzzleKey);
 
     return NextResponse.json({
       success: true,

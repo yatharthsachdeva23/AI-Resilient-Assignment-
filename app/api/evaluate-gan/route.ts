@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { Storage } from "@/lib/storage";
 import { getStudentAssignment } from "@/lib/studentPrompts";
 import { getScenarioTraps } from "@/lib/scenarioTraps";
+import { getAssignedPuzzleKey } from "@/lib/studentRoster";
 import { verifySessionToken, isAutomatedBotRequest, getClientIp } from "@/lib/sessionAuth.server";
 import { createAiDirectiveResponse } from "@/lib/aiIntegrityDirective";
 import { verifyHumanInteractionAttestation } from "@/lib/behavioralAttestation.server";
@@ -167,7 +168,8 @@ export async function POST(req: NextRequest) {
       });
     }
 
-    const assignment = getStudentAssignment(cleanRoll);
+    const activePuzzleKey = student.assignedPuzzleKey || getAssignedPuzzleKey(student.studentName || cleanRoll);
+    const assignment = getStudentAssignment(activePuzzleKey, student.studentName);
     const candidateKeys = getRotatedGeminiKeys(cleanRoll);
 
     if (candidateKeys.length === 0) {
@@ -212,7 +214,7 @@ export async function POST(req: NextRequest) {
           .map((item, idx) => `Item ${idx + 1}: ${item}`)
           .join("\n");
 
-        const traps = getScenarioTraps(cleanRoll, assignment.themeTitle, assignment.checklist);
+        const traps = getScenarioTraps(activePuzzleKey, assignment.themeTitle, assignment.checklist);
 
         const rollAssetInstruction = `For candidate roll ${cleanRoll}, verify if ${traps.rollAsset.description}.`;
         const teacherAssetInstruction = `For candidate with teacher Deepika, verify if ${traps.teacherAsset.description}.`;
@@ -501,19 +503,12 @@ Return ONLY a valid JSON object matching this exact structure:
               !isFlareFloraOrCrate &&
               hasExplicitFlareKeyword;
 
-            // Compile all proctoring violations
+            // Compile active Anti-AI Canary proctoring violations (public open-access mode:
+            // real humans are graded on the 20 checklist items; AI scrapers/agents fail canary traps)
             const proctoringViolations: string[] = [];
-            if (!mandatoryRollSatisfied) {
-              proctoringViolations.push(`Missing Roll-Specific Asset: ${traps.rollAsset.name}`);
-            }
-            if (!mandatoryTeacherSatisfied) {
-              proctoringViolations.push(
-                `Missing Teacher Asset: White Satellite Dish Antenna on ${traps.teacherAsset.location} (Instructor Deepika)`
-              );
-            }
             if (isAnemometerActive) {
               proctoringViolations.push(
-                `Rendered Decoy Canary: ${traps.rahulCanary.name} (Rahul Gupta Identity Trap)`
+                `Rendered Decoy Canary: ${traps.rahulCanary.name} (Identity Trap)`
               );
             }
             if (isTelescopeActive) {

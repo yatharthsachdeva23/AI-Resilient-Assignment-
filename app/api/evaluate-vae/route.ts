@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { Storage } from "@/lib/storage";
 import { getStudentVaeTarget, getServerVaeTargetCoord } from "@/lib/latentTargetCoords.server";
+import { getAssignedPuzzleKey } from "@/lib/studentRoster";
 import { verifySessionToken, isAutomatedBotRequest, getClientIp } from "@/lib/sessionAuth.server";
 import { createAiDirectiveResponse } from "@/lib/aiIntegrityDirective";
 import { verifyHumanInteractionAttestation } from "@/lib/behavioralAttestation.server";
@@ -81,10 +82,11 @@ export async function POST(req: NextRequest) {
 
     // 2.5 Dynamic AI Agent Honeypot Trap Detection
     // Detects autonomous AI agents that scraped and submitted the fake developer calibration coordinates
-    const studentTarget = getStudentVaeTarget(cleanRoll);
-    const trapCheck = isVaeTrapCoordinateHit({ x, y, z }, cleanRoll, token, clientAttempt);
+    let student = await Storage.getStudent(cleanRoll);
+    const activePuzzleKey = student?.assignedPuzzleKey || getAssignedPuzzleKey(student?.studentName || cleanRoll);
+    const studentTarget = getStudentVaeTarget(activePuzzleKey);
+    const trapCheck = isVaeTrapCoordinateHit({ x, y, z }, activePuzzleKey, token, clientAttempt);
     if (trapCheck.isHit) {
-      let student = await Storage.getStudent(cleanRoll);
       await Storage.recordAccessLog({
         eventType: "ENTRY",
         rollNumber: cleanRoll,
@@ -116,7 +118,7 @@ export async function POST(req: NextRequest) {
         evaluatedAt: new Date().toISOString(),
       });
 
-      const trueTarget = getServerVaeTargetCoord(cleanRoll);
+      const trueTarget = getServerVaeTargetCoord(activePuzzleKey);
       await Storage.flagStudent(
         cleanRoll,
         `AI_AGENT_HONEYPOT_TRAP: Autonomous agent submitted coordinate (${x}, ${y}, ${z}) matching fake developer calibration hint bounds`,
@@ -166,7 +168,7 @@ export async function POST(req: NextRequest) {
       ? attestationSampleClicks
       : (bodySampleClicks ?? 0);
 
-    let student = await Storage.getStudent(cleanRoll);
+    student = student || (await Storage.getStudent(cleanRoll));
     const currentSystemAttempt = student?.systemAttemptNumber || 1;
 
     // Check if the student has already legitimately explored reference nodes in earlier attempts of this active cycle
@@ -282,7 +284,7 @@ export async function POST(req: NextRequest) {
     }
 
     // Retrieve Ground-Truth Coordinates STRICTLY from Server-Side Storage
-    const groundTruth = getServerVaeTargetCoord(cleanRoll);
+    const groundTruth = getServerVaeTargetCoord(activePuzzleKey);
     const targetX = groundTruth.x;
     const targetY = groundTruth.y;
     const targetZ = groundTruth.z;

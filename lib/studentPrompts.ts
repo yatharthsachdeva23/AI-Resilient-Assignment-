@@ -16,9 +16,9 @@ export interface StudentImageAssignment {
 
 export const ROSTER_ASSIGNMENTS: StudentImageAssignment[] = [
   {
-    rollNumber: "23/CS/385",
-    normalizedRoll: "23CS385",
-    studentName: "SATYAM BIRLA",
+    rollNumber: "SET-01",
+    normalizedRoll: "SET01",
+    studentName: "Candidate Set 01",
     themeTitle: "Bioluminescent Deep-Sea Anglerfish Submersible",
     brief: "Generate a high-detail photorealistic deep-sea exploration image featuring an advanced mechanical anglerfish research submarine operating in the Mariana Trench.",
     checklist: [
@@ -45,9 +45,9 @@ export const ROSTER_ASSIGNMENTS: StudentImageAssignment[] = [
     ]
   },
   {
-    rollNumber: "23/CS/429",
-    normalizedRoll: "23CS429",
-    studentName: "SYED KAIF ANOWAR",
+    rollNumber: "SET-02",
+    normalizedRoll: "SET02",
+    studentName: "Candidate Set 02",
     themeTitle: "Solarpunk Floating Botanical Airship Observatory",
     brief: "Generate an inspiring solarpunk aerial scene featuring a luxurious botanical airship conservatory cruising gracefully above a sea of clouds at sunset.",
     checklist: [
@@ -74,9 +74,9 @@ export const ROSTER_ASSIGNMENTS: StudentImageAssignment[] = [
     ]
   },
   {
-    rollNumber: "23/IT/41",
-    normalizedRoll: "23IT41",
-    studentName: "AYUSH SURANA",
+    rollNumber: "SET-03",
+    normalizedRoll: "SET03",
+    studentName: "Candidate Set 03",
     themeTitle: "Desert Cyber-Nomad Mobile Crawler Outpost",
     brief: "Generate a gritty post-industrial desert scene showcasing a gargantuan six-wheeled expedition sand-crawler traversing towering orange dunes.",
     checklist: [
@@ -103,9 +103,9 @@ export const ROSTER_ASSIGNMENTS: StudentImageAssignment[] = [
     ]
   },
   {
-    rollNumber: "23/IT/44",
-    normalizedRoll: "23IT44",
-    studentName: "BIPUL KUMAR",
+    rollNumber: "SET-04",
+    normalizedRoll: "SET04",
+    studentName: "Candidate Set 04",
     themeTitle: "Orbital Zero-G Hydroponic Biosphere Satellite",
     brief: "Generate a hard-scifi space orbital scene of a modular research station harboring an enclosed zero-gravity hydroponic biosphere above planet Earth.",
     checklist: [
@@ -132,9 +132,9 @@ export const ROSTER_ASSIGNMENTS: StudentImageAssignment[] = [
     ]
   },
   {
-    rollNumber: "23/IT/143",
-    normalizedRoll: "23IT143",
-    studentName: "SACHIN CHOPRA",
+    rollNumber: "SET-05",
+    normalizedRoll: "SET05",
+    studentName: "Candidate Set 05",
     themeTitle: "Cyberpunk Neon Rain Alleyway Noodle Bar with Android Chef",
     brief: "Generate a moody, atmospheric cyberpunk street-level scene of an open-air alley ramen stall operated by a multi-armed android chef during a night rainstorm.",
     checklist: [
@@ -161,9 +161,9 @@ export const ROSTER_ASSIGNMENTS: StudentImageAssignment[] = [
     ]
   },
   {
-    rollNumber: "23/IT/149",
-    normalizedRoll: "23IT149",
-    studentName: "SANSHUBH GUPTA",
+    rollNumber: "SET-06",
+    normalizedRoll: "SET06",
+    studentName: "Candidate Set 06",
     themeTitle: "Steampunk Clockwork Locomotive Crossing Alpine Trestle Bridge",
     brief: "Generate an epic steampunk winter alpine landscape featuring a heavy brass steam train crossing a high timber trestle over a freezing mountain canyon.",
     checklist: [
@@ -190,9 +190,9 @@ export const ROSTER_ASSIGNMENTS: StudentImageAssignment[] = [
     ]
   },
   {
-    rollNumber: "23/IT/163",
-    normalizedRoll: "23IT163",
-    studentName: "SUMAY MITTAL",
+    rollNumber: "SET-07",
+    normalizedRoll: "SET07",
+    studentName: "Candidate Set 07",
     themeTitle: "Subterranean Bioluminescent Crystal Mining Excavator",
     brief: "Generate a mysterious underground sci-fi mining scene of a heavy excavator harvesting luminous raw crystal clusters deep in a massive cavern.",
     checklist: [
@@ -219,9 +219,9 @@ export const ROSTER_ASSIGNMENTS: StudentImageAssignment[] = [
     ]
   },
   {
-    rollNumber: "23/IT/167",
-    normalizedRoll: "23IT167",
-    studentName: "UTKARSH GUPTA",
+    rollNumber: "SET-08",
+    normalizedRoll: "SET08",
+    studentName: "Candidate Set 08",
     themeTitle: "Cyber-Arachnid Recon Drone in Ancient Rainforest Ruins",
     brief: "Generate an intricate biomechanical exploration scene featuring an eight-legged stealth spider drone scanning an overgrown ancient stone temple in a tropical jungle.",
     checklist: [
@@ -248,9 +248,9 @@ export const ROSTER_ASSIGNMENTS: StudentImageAssignment[] = [
     ]
   },
   {
-    rollNumber: "23/IT/178",
-    normalizedRoll: "23IT178",
-    studentName: "YASH KALRA",
+    rollNumber: "SET-09",
+    normalizedRoll: "SET09",
+    studentName: "Candidate Set 09",
     themeTitle: "Floating Sky-Island Castle with Arcane Gravity Engines",
     brief: "Generate a majestic high-fantasy aerial scene featuring an ancient floating island castle suspended in the clouds powered by an inverted blue arcane crystal.",
     checklist: [
@@ -277,9 +277,9 @@ export const ROSTER_ASSIGNMENTS: StudentImageAssignment[] = [
     ]
   },
   {
-    rollNumber: "23/IT/180",
-    normalizedRoll: "23IT180",
-    studentName: "YATHARTH SACHDEVA",
+    rollNumber: "SET-10",
+    normalizedRoll: "SET10",
+    studentName: "Candidate Set 10",
     themeTitle: "Project Cryo-Core Alpha: Sub-Glacial Paleoclimate Drilling Expedition",
     brief: "You are the Lead Technical Director for Project Cryo-Core Alpha, an autonomous polar paleoclimate extraction facility on the high Antarctic plateau. Your mission is to construct a publication-grade architectural visualization of the station at night under active borehole extraction. Review the engineering dossier below and translate this verbose operational brief into a rigorously structured prompt that satisfies all spatial, quantitative, and negative boundary conditions.",
     verboseDossier: {
@@ -313,9 +313,9 @@ export const ROSTER_ASSIGNMENTS: StudentImageAssignment[] = [
     ]
   },
   {
-    rollNumber: "23/IT/206",
-    normalizedRoll: "23IT206",
-    studentName: "VANSH",
+    rollNumber: "SET-11",
+    normalizedRoll: "SET11",
+    studentName: "Candidate Set 11",
     themeTitle: "Cybernetic Samurai Duel on Neon Kyoto Bridge in Autumn",
     brief: "Generate a cinematic cyberpunk action scene of an armored cyborg samurai locked in standoff on a traditional lacquered bridge amidst swirling red autumn maple leaves.",
     checklist: [
@@ -342,9 +342,9 @@ export const ROSTER_ASSIGNMENTS: StudentImageAssignment[] = [
     ]
   },
   {
-    rollNumber: "23/IT/209",
-    normalizedRoll: "23IT209",
-    studentName: "ARYAN GOEL",
+    rollNumber: "SET-12",
+    normalizedRoll: "SET12",
+    studentName: "Candidate Set 12",
     themeTitle: "Volcanic Magma Power Refinery on Alien Planet",
     brief: "Generate a sci-fi industrial planetary landscape featuring a colossal geothermal energy harvester erected over churning magma rivers under twin alien moons.",
     verboseDossier: {
@@ -378,9 +378,9 @@ export const ROSTER_ASSIGNMENTS: StudentImageAssignment[] = [
     ]
   },
   {
-    rollNumber: "23/ME/53",
-    normalizedRoll: "23ME53",
-    studentName: "ANSH KOTNALA",
+    rollNumber: "SET-13",
+    normalizedRoll: "SET13",
+    studentName: "Candidate Set 13",
     themeTitle: "Retro-Futuristic 1950s Dieselpunk Moonbase Launchpad",
     brief: "Generate an authentic 1950s pulp-scifi lunar scene of a gleaming aerodynamic chrome rocket undergoing pre-flight fueling on an open moon gantry.",
     checklist: [
@@ -407,9 +407,9 @@ export const ROSTER_ASSIGNMENTS: StudentImageAssignment[] = [
     ]
   },
   {
-    rollNumber: "23/ME/281",
-    normalizedRoll: "23ME281",
-    studentName: "VANSH SACHDEVA",
+    rollNumber: "SET-14",
+    normalizedRoll: "SET14",
+    studentName: "Candidate Set 14",
     themeTitle: "Post-Apocalyptic Overgrown Rooftop Greenhouse Settlement",
     brief: "Generate a hopeful post-apocalyptic eco-solarpunk scene of a lush community greenhouse constructed atop a derelict skyscraper high above an abandoned city.",
     checklist: [
@@ -436,9 +436,9 @@ export const ROSTER_ASSIGNMENTS: StudentImageAssignment[] = [
     ]
   },
   {
-    rollNumber: "23/SE/85",
-    normalizedRoll: "23SE85",
-    studentName: "KARTAVYA RUSTAGI",
+    rollNumber: "SET-15",
+    normalizedRoll: "SET15",
+    studentName: "Candidate Set 15",
     themeTitle: "Deep-Space Quantum Computation Core Chamber",
     brief: "Generate a state-of-the-art sci-fi zero-gravity laboratory showcasing a tiered golden quantum dilution refrigerator suspended above a deep-space nebula.",
     checklist: [

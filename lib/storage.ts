@@ -170,6 +170,7 @@ export interface AccessLogEntry {
 export interface StudentRecord {
   rollNumber: string;
   studentName: string;
+  assignedPuzzleKey?: string;
   deviceId: string;
   ipAddress: string;
   userAgent: string;
@@ -898,6 +899,7 @@ export const Storage = {
   async registerSession(record: {
     rollNumber: string;
     studentName: string;
+    assignedPuzzleKey?: string;
     deviceId: string;
     ipAddress: string;
     userAgent: string;
@@ -909,6 +911,9 @@ export const Storage = {
 
     let existing = await Storage.getStudent(cleanRoll);
     if (existing) {
+      if (record.assignedPuzzleKey && !existing.assignedPuzzleKey) {
+        existing.assignedPuzzleKey = record.assignedPuzzleKey;
+      }
       if (record.photoBase64) {
         existing.photoBase64 = record.photoBase64;
         if (!existing.allFacePhotos) existing.allFacePhotos = [];
@@ -975,6 +980,7 @@ export const Storage = {
     const newRecord: StudentRecord = {
       rollNumber: cleanRoll,
       studentName: record.studentName.trim(),
+      assignedPuzzleKey: record.assignedPuzzleKey,
       deviceId: record.deviceId,
       ipAddress: record.ipAddress,
       userAgent: record.userAgent,
@@ -1015,26 +1021,27 @@ export const Storage = {
 
     if (redis) {
       try {
-        await redis.set(`dtu:student:${cleanRoll}`, newRecord);
-        await redis.set(`dtu:device:${record.deviceId}`, cleanRoll);
+        await redis.set(`dtu:student:${canonicalKey}`, newRecord);
+        await redis.set(`dtu:device:${record.deviceId}`, canonicalKey);
         if (record.ipAddress && record.ipAddress !== "unknown") {
           await redis.set(`dtu:ip:${record.ipAddress}`, {
-            rollNumber: cleanRoll,
+            rollNumber: canonicalKey,
             deviceId: record.deviceId,
           });
         }
-        await redis.sadd("dtu:all_rolls", cleanRoll);
+        await redis.sadd("dtu:all_rolls", canonicalKey);
         await invalidateStudentsSummary();
       } catch (e) {
         console.error("Redis registerSession error:", e);
       }
     }
 
+    globalRecords.set(canonicalKey, newRecord);
     globalRecords.set(cleanRoll, newRecord);
-    deviceToRollMap.set(record.deviceId, cleanRoll);
+    deviceToRollMap.set(record.deviceId, canonicalKey);
     if (record.ipAddress && record.ipAddress !== "unknown") {
       ipToRollMap.set(record.ipAddress, {
-        rollNumber: cleanRoll,
+        rollNumber: canonicalKey,
         deviceId: record.deviceId,
       });
     }
@@ -1671,7 +1678,8 @@ export const Storage = {
     // Completely reset candidate's attempt records to initial pristine unattempted state
     const cleanStudent: StudentRecord = {
       rollNumber: existing ? existing.rollNumber : cleanRoll,
-      studentName: existing ? existing.studentName : (ALLOWED_STUDENTS.find(s => normalizeKey(s.rollNumber) === key)?.studentName || "Candidate"),
+      studentName: existing ? existing.studentName : "Candidate",
+      assignedPuzzleKey: existing?.assignedPuzzleKey,
       deviceId: "unassigned",
       ipAddress: "unassigned",
       userAgent: "unassigned",

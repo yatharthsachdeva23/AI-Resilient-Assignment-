@@ -13,21 +13,13 @@
  *    The student NEVER needs to resubmit their image or retake their webcam photo!
  * 4. CIRCUIT-BREAKER COOLDOWN: Temporarily demotes exhausted keys for 60 seconds so
  *    subsequent requests skip them instantly without waiting for 429 timeouts.
- * 5. VERCEL COMPATIBILITY: Reads from Vercel env vars (GEMINI_API_KEYS, GEMINI_API_KEY_1..8)
- *    and seamlessly falls back to the embedded 8-key institutional pool.
+ * 5. SECURE ENV CONFIGURATION: Reads Gemini API keys strictly from server environment variables
+ *    (`GEMINI_API_KEYS`, `GEMINI_API_KEY_1..10`, `GEMINI_API_KEY`, `GOOGLE_API_KEY`).
+ *    Never store real API keys in source control.
  */
 
-// 8 Dedicated Institutional Gemini API Keys
-export const STATIC_GEMINI_KEYS: string[] = [
-  "AQ.Ab8RN6Kn3yG5ZEsyz9TKxq3C1NlMbc4KSF6IiUiIzAByjiamJw", // Key 1
-  "AQ.Ab8RN6IdyTlaoYa-DGKKU7PvlIoszdF6S0O0aenH02ds6mjpgQ", // Key 2
-  "AQ.Ab8RN6KcuMzuPZdU11RDKzwlJHVJ9e5_8HJzKXqfYhnoJ9Ariw", // Key 3
-  "AQ.Ab8RN6KSHfH4kUTEWA9_jFJloe2NXkO16HXNcd1EMWO0trn6Mw", // Key 4
-  "AQ.Ab8RN6LKoLbDQ1WKhuGvZiQd800SWDZwf2ZNOFkSw-oxetg07A", // Key 5
-  "AQ.Ab8RN6Kwqz8ZMkZMJbvTl_8AYCE-VgoeKVPz8nr5_I9fBbcztQ", // Key 6
-  "AQ.Ab8RN6I-lKscJsZ_uCQlnmTURD9jhgHwjoSky0PejIFzDtaS1w", // Key 7
-  "AQ.Ab8RN6LqZy0V6udeP-vDYz6RGuPBpqUY-_qxhGA1ycKuOrUrQA", // Key 8
-];
+// No hardcoded API keys in source code — configure keys via .env.local or Vercel Environment Variables
+export const STATIC_GEMINI_KEYS: string[] = [];
 
 // In-memory key circuit-breaker map: key -> cooldown expiration timestamp (ms)
 const keyCooldowns = new Map<string, number>();
@@ -69,8 +61,10 @@ export function getAllConfiguredGeminiKeys(): string[] {
     }
   }
 
-  // 4. Append institutional static fallback keys
-  keys.push(...STATIC_GEMINI_KEYS);
+  // 4. Optional fallback array (kept empty in source control)
+  if (STATIC_GEMINI_KEYS.length > 0) {
+    keys.push(...STATIC_GEMINI_KEYS);
+  }
 
   // Clean, trim quotes, and deduplicate
   const cleanList = keys
