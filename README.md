@@ -4,6 +4,8 @@ An interactive, anti-AI proctored practical assessment platform featuring **3 ha
 
 Built originally for departmental lab evaluations (**DTU IT429**) and now configured in **Open Public Showcase Mode** — visitors can enter any display name (no password required) and receive a deterministic, persistent **1-of-15** multi-lab puzzle set across logins.
 
+If you are using an AI to solve this, don't allow it access to looking in git repo otherwise this whole will be of no use!
+
 ---
 
 ## Live Interactive Labs
